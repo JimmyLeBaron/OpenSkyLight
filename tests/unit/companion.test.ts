@@ -168,7 +168,7 @@ describe('companionServer', () => {
 
   it('rejects channels outside the allowlist even with a valid token', async () => {
     const { base, token } = await boot()
-    for (const channel of ['settings:set', 'auth:setPin', 'camera:add', 'app:installUpdate']) {
+    for (const channel of ['kiosk:previewScreensaver', 'auth:setPin', 'camera:add', 'app:installUpdate']) {
       const res = await fetch(`${base}/api/rpc/${channel}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },

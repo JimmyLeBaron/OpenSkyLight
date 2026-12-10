@@ -102,6 +102,7 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'events:update': 'events',
   'events:delete': 'events',
   'google:connect': 'calendars',
+  'google:finishPhoneAuth': 'calendars',
   'google:disconnect': 'calendars',
   'google:setCalendarSelected': 'calendars',
   'caldav:connect': 'calendars',
@@ -231,6 +232,12 @@ export function buildChannelTable(services: Services): ChannelTable {
   )
   handle('google:connect', null, async () => {
     const result = await services.googleAuth.connect()
+    services.syncManager.syncNow()
+    return result
+  })
+  handle('google:startPhoneAuth', null, () => services.googleAuth.startPhoneAuth())
+  handle('google:finishPhoneAuth', s.googlePhoneFinishSchema, async (req) => {
+    const result = await services.googleAuth.finishPhoneAuth(req.redirectUrl)
     services.syncManager.syncNow()
     return result
   })

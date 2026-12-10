@@ -68,6 +68,8 @@ export type IpcContract = {
   }
   'google:setCredentials': { req: { clientId: string; clientSecret: string }; res: void }
   'google:connect': { req: void; res: { email: string } }
+  'google:startPhoneAuth': { req: void; res: { authUrl: string } }
+  'google:finishPhoneAuth': { req: { redirectUrl: string }; res: { email: string } }
   'google:disconnect': { req: { accountId: string }; res: void }
   'google:listRemoteCalendars': {
     req: { accountId: string }
