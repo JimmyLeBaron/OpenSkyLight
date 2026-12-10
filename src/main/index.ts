@@ -32,6 +32,7 @@ import { createGoogleAuth } from './sync/googleAuth'
 import { createGoogleSync } from './sync/googleSync'
 import { createOutboxWorker } from './sync/outboxWorker'
 import { createIcsSync } from './sync/icsSync'
+import { createCaldavSync } from './sync/caldavSync'
 import { createSyncManager } from './sync/scheduler'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
@@ -63,9 +64,11 @@ if (!gotLock) {
     const choresService = createChoresService(db, deviceTz)
     const googleAuth = createGoogleAuth(db, settings)
     const googleSync = createGoogleSync({ db, auth: googleAuth, deviceTz })
+    const caldavSync = createCaldavSync({ db, deviceTz })
     const outbox = createOutboxWorker({
       db,
       sync: googleSync,
+      caldav: caldavSync,
       onConflict: (title) => broadcast('push:syncConflict', { title })
     })
     const icsSync = createIcsSync({ db, deviceTz })
@@ -73,6 +76,7 @@ if (!gotLock) {
       db,
       auth: googleAuth,
       google: googleSync,
+      caldav: caldavSync,
       outbox,
       ics: icsSync,
       broadcast
@@ -97,6 +101,7 @@ if (!gotLock) {
       events: createEventService(db),
       googleAuth,
       googleSync,
+      caldavSync,
       icsSync,
       syncManager,
       weather: createWeatherService(settings),

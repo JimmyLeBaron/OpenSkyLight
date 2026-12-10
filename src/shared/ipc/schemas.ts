@@ -141,7 +141,7 @@ export const settingsPatchSchema = z.object({
   patch: z
     .object({
       weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
-      defaultView: z.enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists']).optional(),
+      defaultView: z.enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'recipes']).optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
       temperatureUnit: z.enum(['f', 'c']).optional(),
@@ -150,7 +150,9 @@ export const settingsPatchSchema = z.object({
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),
       launchOnStartup: z.boolean().optional(),
-      companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional()
+      companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
+      recipesMode: z.enum(['paprika', 'mealie']).optional(),
+      mealieUrl: z.string().trim().url().max(500).optional()
     })
     .strict()
 })
@@ -178,6 +180,23 @@ export const icsAddSchema = z.object({
   url: z.string().trim().url().max(2000),
   name: z.string().trim().min(1).max(80),
   color: hexColor
+})
+
+export const themeSetSchema = z.object({ dark: z.boolean() })
+
+export const caldavConnectSchema = z.object({
+  serverUrl: z.string().trim().url().max(500).optional(),
+  username: z.string().trim().min(1).max(200),
+  password: z.string().trim().min(1).max(200)
+})
+
+export const caldavCalendarSelectSchema = z.object({
+  accountId: id,
+  caldavUrl: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  color: hexColor,
+  readOnly: z.boolean(),
+  selected: z.boolean()
 })
 
 const routine = z.enum(['morning', 'evening']).nullable()

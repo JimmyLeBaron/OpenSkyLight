@@ -6,6 +6,7 @@ import type { GoogleSync } from './googleSync'
 import { httpStatus } from './googleSync'
 import type { IcsSync } from './icsSync'
 import type { OutboxWorker } from './outboxWorker'
+import type { CaldavSync } from './caldavSync'
 
 const GOOGLE_INTERVAL_MS = 60_000
 const ICS_EVERY_N_TICKS = 30 // ≈ every 30 minutes
@@ -20,11 +21,12 @@ export function createSyncManager(deps: {
   db: AppDb
   auth: GoogleAuth
   google: GoogleSync
+  caldav?: CaldavSync
   outbox: OutboxWorker
   ics: IcsSync
   broadcast: (channel: string, payload: unknown) => void
 }) {
-  const { db, auth, google, outbox, ics, broadcast } = deps
+  const { db, auth, google, caldav, outbox, ics, broadcast } = deps
   let running = false
   let state: SyncStatus['state'] = 'idle'
   let lastError: string | null = null
@@ -67,6 +69,24 @@ export function createSyncManager(deps: {
           db.update(calendars).set({ syncError: message }).where(eq(calendars.id, cal.id)).run()
           if (httpStatus(err) === 401 && cal.googleAccountId) {
             auth.markAuthError(cal.googleAccountId, 'Sign-in expired — reconnect this account')
+          }
+        }
+      }
+
+      // 2b. pull each CalDAV (Apple iCloud) calendar
+      if (caldav) {
+        const caldavCals = db
+          .select()
+          .from(calendars)
+          .where(and(eq(calendars.provider, 'caldav'), isNull(calendars.deletedAt)))
+          .all()
+        for (const cal of caldavCals) {
+          try {
+            anyChange = (await caldav.pullCalendar(cal)) || anyChange
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'caldav sync failed'
+            anyError = message
+            db.update(calendars).set({ syncError: message }).where(eq(calendars.id, cal.id)).run()
           }
         }
       }

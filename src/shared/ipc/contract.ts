@@ -87,6 +87,31 @@ export type IpcContract = {
 
   'ics:add': { req: { url: string; name: string; color: string }; res: CalendarDto }
 
+  'caldav:getStatus': {
+    req: void
+    res: { accounts: { id: string; serverUrl: string; username: string; error: string | null }[] }
+  }
+  'caldav:connect': {
+    req: { serverUrl?: string; username: string; password: string }
+    res: { id: string; username: string }
+  }
+  'caldav:disconnect': { req: { accountId: string }; res: void }
+  'caldav:listRemoteCalendars': {
+    req: { accountId: string }
+    res: { url: string; name: string; color: string; readOnly: boolean; selected: boolean }[]
+  }
+  'caldav:setCalendarSelected': {
+    req: {
+      accountId: string
+      caldavUrl: string
+      name: string
+      color: string
+      readOnly: boolean
+      selected: boolean
+    }
+    res: void
+  }
+
   'chores:list': { req: void; res: ChoreDto[] }
   'chores:create': { req: ChoreCreateInput; res: ChoreDto }
   'chores:update': { req: ChoreUpdateInput; res: ChoreDto }
@@ -173,6 +198,9 @@ export type IpcContract = {
   'kiosk:previewScreensaver': { req: void; res: void }
   /** Renderer-reported user activity (throttled); drives idle detection on Linux. */
   'kiosk:activity': { req: void; res: void }
+  'kiosk:openRecipes': { req: void; res: void }
+  'kiosk:openGnomeSettings': { req: void; res: void }
+  'kiosk:setTheme': { req: { dark: boolean }; res: void }
 
   'companion:getStatus': {
     req: void
@@ -216,6 +244,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'calendars:',
   'events:',
   'google:',
+  'caldav:',
   'ics:',
   'sync:',
   'weather:',

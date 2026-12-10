@@ -22,11 +22,23 @@ export const googleAccounts = sqliteTable('google_accounts', {
   lastRefreshError: text('last_refresh_error')
 })
 
+export const caldavAccounts = sqliteTable('caldav_accounts', {
+  id: text('id').primaryKey(),
+  serverUrl: text('server_url').notNull().default('https://caldav.icloud.com/'),
+  username: text('username').notNull(),
+  passwordEnc: blob('password_enc', { mode: 'buffer' }),
+  connectedAt: text('connected_at'),
+  lastError: text('last_error')
+})
+
 export const calendars = sqliteTable('calendars', {
   id: text('id').primaryKey(),
-  provider: text('provider', { enum: ['local', 'google', 'ics'] }).notNull().default('local'),
+  provider: text('provider', { enum: ['local', 'google', 'ics', 'caldav'] }).notNull().default('local'),
   googleAccountId: text('google_account_id').references(() => googleAccounts.id),
   googleCalendarId: text('google_calendar_id'),
+  caldavAccountId: text('caldav_account_id').references(() => caldavAccounts.id),
+  caldavUrl: text('caldav_url'),
+  caldavCtag: text('caldav_ctag'),
   icsUrl: text('ics_url'),
   name: text('name').notNull(),
   color: text('color').notNull().default('#0091FF'),

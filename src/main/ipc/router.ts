@@ -1,4 +1,5 @@
-import { app, ipcMain, BrowserWindow } from 'electron'
+import { app, ipcMain, BrowserWindow, nativeTheme } from 'electron'
+import { spawn } from 'node:child_process'
 import { DateTime } from 'luxon'
 import type { ZodType } from 'zod'
 import { ZodError } from 'zod'
@@ -12,6 +13,7 @@ import type { EventService } from '../services/eventService'
 import type { GoogleAuth } from '../sync/googleAuth'
 import type { GoogleSync } from '../sync/googleSync'
 import type { IcsSync } from '../sync/icsSync'
+import type { CaldavSync } from '../sync/caldavSync'
 import type { SyncManager } from '../sync/scheduler'
 import type { WeatherService } from '../services/weatherService'
 import type { AuthService } from '../services/authService'
@@ -34,6 +36,7 @@ export interface Services {
   events: EventService
   googleAuth: GoogleAuth
   googleSync: GoogleSync
+  caldavSync: CaldavSync
   icsSync: IcsSync
   syncManager: SyncManager
   weather: WeatherService
@@ -61,6 +64,9 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'google:connect',
   'google:disconnect',
   'google:setCalendarSelected',
+  'caldav:connect',
+  'caldav:disconnect',
+  'caldav:setCalendarSelected',
   'ics:add',
   'calendars:create',
   'calendars:update',
@@ -98,6 +104,9 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'google:connect': 'calendars',
   'google:disconnect': 'calendars',
   'google:setCalendarSelected': 'calendars',
+  'caldav:connect': 'calendars',
+  'caldav:disconnect': 'calendars',
+  'caldav:setCalendarSelected': 'calendars',
   'ics:add': 'calendars',
   'lists:create': 'lists',
   'lists:update': 'lists',
@@ -247,6 +256,23 @@ export function buildChannelTable(services: Services): ChannelTable {
     }
   })
 
+  handle('caldav:getStatus', null, () => ({
+    accounts: services.caldavSync.listAccounts()
+  }))
+  handle('caldav:connect', s.caldavConnectSchema, async (req) => {
+    const res = await services.caldavSync.connectAccount(req)
+    services.syncManager.syncNow()
+    return res
+  })
+  handle('caldav:disconnect', s.accountIdSchema, (req) => services.caldavSync.disconnectAccount(req.accountId))
+  handle('caldav:listRemoteCalendars', s.accountIdSchema, (req) =>
+    services.caldavSync.listRemoteCalendars(req.accountId)
+  )
+  handle('caldav:setCalendarSelected', s.caldavCalendarSelectSchema, (req) => {
+    services.caldavSync.setCalendarSelected(req)
+    if (req.selected) services.syncManager.syncNow()
+  })
+
   handle('sync:now', null, () => services.syncManager.syncNow())
   handle('sync:getStatus', null, () => services.syncManager.getStatus())
 
@@ -297,6 +323,28 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('screensaver:listPhotos', null, () => services.kiosk.listPhotos())
   handle('kiosk:previewScreensaver', null, () => services.kiosk.previewScreensaver())
   handle('kiosk:activity', null, () => services.kiosk.reportActivity())
+  handle('kiosk:openRecipes', null, () => {
+    const child = spawn('/usr/local/bin/waydroid-kiosk-ctl', ['open', 'paprika'], {
+      detached: true,
+      stdio: 'ignore'
+    })
+    child.unref()
+  })
+  handle('kiosk:openGnomeSettings', null, () => {
+    const child = spawn('gnome-control-center', [], {
+      detached: true,
+      stdio: 'ignore'
+    })
+    child.unref()
+  })
+  handle('kiosk:setTheme', s.themeSetSchema, (req) => {
+    nativeTheme.themeSource = req.dark ? 'dark' : 'light'
+    void fetch('http://127.0.0.1:8099/api/theme', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dark: req.dark })
+    }).catch(() => undefined)
+  })
 
   handle('companion:getStatus', null, () => services.companion.getStatus())
   handle('companion:issueToken', null, () => services.companion.issueToken())

@@ -193,6 +193,20 @@ const MIGRATIONS: string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  `,
+  // 002 — CalDAV accounts and calendar columns (two-way Apple iCloud / CalDAV)
+  `
+  CREATE TABLE caldav_accounts (
+    id TEXT PRIMARY KEY,
+    server_url TEXT NOT NULL DEFAULT 'https://caldav.icloud.com/',
+    username TEXT NOT NULL,
+    password_enc BLOB,
+    connected_at TEXT,
+    last_error TEXT
+  );
+  ALTER TABLE calendars ADD COLUMN caldav_account_id TEXT REFERENCES caldav_accounts(id);
+  ALTER TABLE calendars ADD COLUMN caldav_url TEXT;
+  ALTER TABLE calendars ADD COLUMN caldav_ctag TEXT;
   `
 ]
 
