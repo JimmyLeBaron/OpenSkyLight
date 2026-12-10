@@ -18,6 +18,9 @@ import {
   useRewards,
   useGoogleMutations,
   useGoogleStatus,
+  useCaldavMutations,
+  useCaldavRemoteCalendars,
+  useCaldavStatus,
   useIcsMutations,
   usePeople,
   usePeopleMutations,
@@ -354,6 +357,110 @@ function GoogleSection() {
   )
 }
 
+function CaldavSection() {
+  const { data: status } = useCaldavStatus()
+  const caldav = useCaldavMutations()
+  const [serverUrl, setServerUrl] = useState('https://caldav.icloud.com/')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [expandedAccount, setExpandedAccount] = useState<string | null>(null)
+  const { data: remoteCals = [], isLoading: remoteLoading } = useCaldavRemoteCalendars(expandedAccount)
+
+  if (!status) return null
+
+  const connect = (): void => {
+    setErrorMsg(null)
+    caldav.connect.mutate(
+      { serverUrl: serverUrl.trim() || undefined, username, password },
+      {
+        onSuccess: (res) => {
+          setUsername('')
+          setPassword('')
+          setExpandedAccount(res.id)
+        },
+        onError: (err) => {
+          setErrorMsg(err instanceof Error ? err.message : 'Could not connect to CalDAV server')
+        }
+      }
+    )
+  }
+
+  return (
+    <div>
+      <FieldLabel>Apple iCloud / CalDAV (Two-Way)</FieldLabel>
+      <div className="flex flex-col gap-3">
+        {status.accounts.map((account) => (
+          <div key={account.id} className="rounded-2xl bg-paper-deep/50 p-3">
+            <div className="flex items-center gap-3">
+              <span className="flex-1">
+                <span className="block text-lg font-bold">{account.username}</span>
+                <span className="block text-xs font-semibold text-ink-faint">{account.serverUrl}</span>
+                {account.error && <span className="block text-sm font-bold text-ember-deep">{account.error}</span>}
+              </span>
+              <button
+                type="button"
+                onClick={() => setExpandedAccount(expandedAccount === account.id ? null : account.id)}
+                className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
+              >
+                {expandedAccount === account.id ? 'Hide calendars' : 'Choose calendars'}
+              </button>
+              <button
+                type="button"
+                onClick={() => caldav.disconnect.mutate({ accountId: account.id })}
+                className="pressable rounded-full border-2 border-ember-soft px-4 py-1.5 text-sm font-bold text-ember-deep"
+              >
+                Disconnect
+              </button>
+            </div>
+            {expandedAccount === account.id && (
+              <div className="mt-3 flex flex-col gap-2">
+                {remoteLoading && <p className="text-sm font-bold text-ink-faint">Loading calendars…</p>}
+                {remoteCals.map((rc) => (
+                  <div key={rc.url} className="flex items-center gap-3 rounded-xl bg-card px-3 py-2">
+                    <span className="h-5 w-5 rounded-full" style={{ backgroundColor: rc.color }} />
+                    <span className="min-w-0 flex-1 truncate text-base font-bold">
+                      {rc.name}
+                      {rc.readOnly && <span className="ml-2 text-xs font-extrabold text-ink-faint">READ-ONLY</span>}
+                    </span>
+                    <Toggle
+                      checked={rc.selected}
+                      onChange={(selected) =>
+                        caldav.setCalendarSelected.mutate({
+                          accountId: account.id,
+                          caldavUrl: rc.url,
+                          name: rc.name,
+                          color: rc.color,
+                          readOnly: rc.readOnly,
+                          selected
+                        })
+                      }
+                      label={`Sync ${rc.name}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+          <p className="text-base font-semibold text-ink-soft">
+            Connect Apple iCloud (or any CalDAV server). For iCloud, use your Apple ID email and an{' '}
+            <span className="font-extrabold">app-specific password</span> from account.apple.com.
+          </p>
+          {errorMsg && <p className="text-sm font-bold text-ember-deep">{errorMsg}</p>}
+          <OskInput value={username} onChange={setUsername} placeholder="Apple ID / CalDAV username" />
+          <OskInput value={password} onChange={setPassword} placeholder="App-specific password" />
+          <OskInput value={serverUrl} onChange={setServerUrl} placeholder="https://caldav.icloud.com/" />
+          <BigButton onClick={connect} disabled={!username.trim() || !password.trim() || caldav.connect.isPending}>
+            {caldav.connect.isPending ? 'Connecting…' : 'Connect iCloud / CalDAV'}
+          </BigButton>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function IcsSection() {
   const { data: calendars = [] } = useCalendars()
   const calendarMutations = useCalendarMutations()
@@ -434,6 +541,7 @@ function CalendarsTab() {
       <SyncStatusRow />
       <PlaintextSecretsNotice />
       <GoogleSection />
+      <CaldavSection />
       <IcsSection />
       <div>
         <FieldLabel>Calendars on this display</FieldLabel>
@@ -1165,9 +1273,43 @@ function SleepSection() {
 function GeneralTab() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  const [mealieDraft, setMealieDraft] = useState<string | null>(null)
   if (!settings) return null
   return (
     <div className="flex max-w-xl flex-col gap-6">
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <FieldLabel>Device & System Settings</FieldLabel>
+        <p className="text-base font-semibold text-ink-soft">
+          Configure Wi-Fi, display brightness, audio volume, and system options in GNOME Settings.
+        </p>
+        <BigButton
+          onClick={() => {
+            setSettingsOpen(false)
+            void ipcInvoke('kiosk:openGnomeSettings', undefined)
+          }}
+        >
+          Open Device Settings (Wi-Fi, Display, Audio)
+        </BigButton>
+      </div>
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <FieldLabel>Mealie Server URL</FieldLabel>
+        <OskInput
+          value={mealieDraft ?? settings.mealieUrl}
+          onChange={setMealieDraft}
+          placeholder="https://mealie.lebaron-server.duckdns.org"
+        />
+        {mealieDraft !== null && mealieDraft !== settings.mealieUrl && (
+          <BigButton
+            onClick={() => {
+              mutation.mutate({ mealieUrl: mealieDraft.trim() })
+              setMealieDraft(null)
+            }}
+          >
+            Save Mealie URL
+          </BigButton>
+        )}
+      </div>
       <div>
         <FieldLabel>Appearance</FieldLabel>
         <SegmentedControl

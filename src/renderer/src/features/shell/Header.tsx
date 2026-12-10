@@ -5,6 +5,7 @@ import { useUi, ZONE } from '../../stores/uiStore'
 import { SegmentedControl, IconButton } from '../../components/ui'
 import { ChevronLeftIcon, ChevronRightIcon, GearIcon, PlusIcon } from '../../components/icons'
 import { WeatherButton } from '../weather/WeatherHeader'
+import { RecipesButton } from '../recipes/RecipesButton'
 import { initials, textOn } from '../../lib/format'
 import type { CalendarViewKind } from '@shared/types'
 
@@ -19,7 +20,7 @@ function useNow(): DateTime {
 
 function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 0 | 1): string {
   const d = DateTime.fromISO(focusedDate, { zone: ZONE })
-  if (view === 'home' || view === 'lists') return ''
+  if (view === 'home' || view === 'lists' || view === 'recipes') return ''
   if (view === 'day' || view === 'chores') return d.toFormat('LLL d')
   if (view === 'month') return d.toFormat('LLLL yyyy')
   if (view === 'agenda') return `From ${d.toFormat('LLL d')}`
@@ -102,7 +103,7 @@ export function Header() {
       )}
 
       {/* period nav (removed from layout where it isn't meaningful — space matters here) */}
-      {view !== 'lists' && view !== 'home' && (
+      {view !== 'lists' && view !== 'home' && view !== 'recipes' && (
         <div className="flex shrink-0 items-center gap-1 rounded-2xl bg-paper-deep/70 p-1">
           <IconButton label="Previous" onClick={() => step(-1)}>
             <ChevronLeftIcon />
@@ -121,7 +122,7 @@ export function Header() {
       )}
 
       <SegmentedControl
-        value={view}
+        value={view === 'recipes' ? 'home' : view}
         onChange={setView}
         options={[
           { value: 'home', label: 'Home' },
@@ -133,6 +134,8 @@ export function Header() {
           { value: 'lists', label: 'Lists' }
         ]}
       />
+
+      <RecipesButton />
 
       <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
         <GearIcon size={26} />

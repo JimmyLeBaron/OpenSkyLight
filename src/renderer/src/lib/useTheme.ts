@@ -3,7 +3,10 @@ import { DateTime } from 'luxon'
 import { isNightAt } from '@shared/sun'
 import type { AppSettings } from '@shared/types'
 import { useSettings } from '../api/hooks'
+import { ipcInvoke } from '../api/client'
 import { ZONE } from '../stores/uiStore'
+
+let lastSyncedDark: boolean | null = null
 
 function applyTheme(settings: AppSettings | undefined): void {
   // do nothing until settings load — applying the 'auto' fallback early would
@@ -14,6 +17,10 @@ function applyTheme(settings: AppSettings | undefined): void {
     settings.theme === 'dark' ||
     (settings.theme === 'auto' && isNightAt(DateTime.now().setZone(ZONE), weather))
   document.documentElement.classList.toggle('dark', dark)
+  if (lastSyncedDark !== dark) {
+    lastSyncedDark = dark
+    void ipcInvoke('kiosk:setTheme', { dark }).catch(() => undefined)
+  }
 }
 
 /**

@@ -5,6 +5,7 @@ import { calendars, eventPeople, events } from '../db/schema'
 import type { GoogleSync } from './googleSync'
 import { httpStatus } from './googleSync'
 import { instanceProviderId, rowToGResource } from './googleMap'
+import type { CaldavSync } from './caldavSync'
 
 type EventRow = typeof events.$inferSelect
 
@@ -16,9 +17,10 @@ type EventRow = typeof events.$inferSelect
 export function createOutboxWorker(deps: {
   db: AppDb
   sync: GoogleSync
+  caldav?: CaldavSync
   onConflict: (title: string) => void
 }) {
-  const { db, sync } = deps
+  const { db, sync, caldav } = deps
   // transient retry state, in memory only
   const retries = new Map<string, { attempts: number; nextAtMs: number }>()
 
@@ -114,16 +116,17 @@ export function createOutboxWorker(deps: {
 
   /** Returns true if any row was pushed (i.e. remote state changed). */
   async function drain(): Promise<boolean> {
-    const googleCals = db
+    const syncableCals = db
       .select()
       .from(calendars)
-      .where(and(eq(calendars.provider, 'google'), isNull(calendars.deletedAt), eq(calendars.readOnly, false)))
+      .where(and(isNull(calendars.deletedAt), eq(calendars.readOnly, false)))
       .all()
-    if (googleCals.length === 0) return false
+      .filter((c) => c.provider === 'google' || (c.provider === 'caldav' && Boolean(caldav)))
+    if (syncableCals.length === 0) return false
 
     let pushedAny = false
     const nowMs = DateTime.utc().toMillis()
-    for (const cal of googleCals) {
+    for (const cal of syncableCals) {
       const dirtyRows = db
         .select()
         .from(events)
@@ -137,11 +140,16 @@ export function createOutboxWorker(deps: {
         const retry = retries.get(row.id)
         if (retry && retry.nextAtMs > nowMs) continue
         try {
-          await pushRow(cal, row)
+          if (cal.provider === 'caldav' && caldav) {
+            const patch = await caldav.pushEvent(cal, row)
+            finishRow(row, patch)
+          } else {
+            await pushRow(cal, row)
+          }
           pushedAny = true
         } catch (err) {
           const status = httpStatus(err)
-          if (status === 412) {
+          if (cal.provider === 'google' && status === 412) {
             await resolveConflict(cal, row).catch(() => undefined)
             pushedAny = true
           } else {

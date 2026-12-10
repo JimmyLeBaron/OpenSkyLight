@@ -22,7 +22,7 @@ export interface PersonUpdateInput {
   sortOrder?: number
 }
 
-export type CalendarProvider = 'local' | 'google' | 'ics'
+export type CalendarProvider = 'local' | 'google' | 'ics' | 'caldav'
 
 export interface CalendarDto {
   id: string
@@ -144,7 +144,7 @@ export interface EventDeleteInput {
   occurrenceStart?: string
 }
 
-export type CalendarViewKind = 'home' | 'day' | 'week' | 'month' | 'agenda' | 'chores' | 'lists'
+export type CalendarViewKind = 'home' | 'day' | 'week' | 'month' | 'agenda' | 'chores' | 'lists' | 'recipes'
 
 export type HomeTileType =
   | 'todayEvents'
@@ -303,6 +303,9 @@ export interface AppSettings {
   homeLayout: HomeTile[]
   /** LAN companion web app (phones editing lists/meals/chores) */
   companion: { enabled: boolean; port: number }
+  /** Recipes tab default mode and Mealie URL */
+  recipesMode: 'paprika' | 'mealie'
+  mealieUrl: string
 }
 
 import { DEFAULT_HOME_LAYOUT } from '../home'
@@ -318,7 +321,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   screensaver: { folder: null, idleMinutes: 10 },
   launchOnStartup: false,
   homeLayout: DEFAULT_HOME_LAYOUT,
-  companion: { enabled: false, port: 8420 }
+  companion: { enabled: false, port: 8420 },
+  recipesMode: 'paprika',
+  mealieUrl: 'https://mealie.lebaron-server.duckdns.org'
 }
 
 /** Touch-friendly person color palette (Skylight-style) */
