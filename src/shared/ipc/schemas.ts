@@ -165,6 +165,10 @@ export const googleCredentialsSchema = z.object({
   clientSecret: z.string().trim().min(5)
 })
 
+export const googlePhoneFinishSchema = z.object({
+  redirectUrl: z.string().trim().min(10).max(4000)
+})
+
 export const accountIdSchema = z.object({ accountId: id })
 
 export const googleCalendarSelectSchema = z.object({

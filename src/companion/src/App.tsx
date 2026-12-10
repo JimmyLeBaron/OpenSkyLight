@@ -5,15 +5,17 @@ import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
 import { AgendaPage } from './pages/AgendaPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type TabId = 'lists' | 'meals' | 'chores' | 'agenda'
+type TabId = 'lists' | 'meals' | 'chores' | 'agenda' | 'settings'
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'lists', label: 'Lists', icon: '✓' },
   { id: 'meals', label: 'Meals', icon: '🍽' },
   { id: 'chores', label: 'Chores', icon: '★' },
-  { id: 'agenda', label: 'Agenda', icon: '▤' }
+  { id: 'agenda', label: 'Agenda', icon: '▤' },
+  { id: 'settings', label: 'Settings', icon: '⚙' }
 ]
 
 export default function App() {
@@ -40,6 +42,7 @@ export default function App() {
           {tab === 'meals' && <MealsPage />}
           {tab === 'chores' && <ChoresPage />}
           {tab === 'agenda' && <AgendaPage />}
+          {tab === 'settings' && <SettingsPage />}
         </div>
       </main>
 

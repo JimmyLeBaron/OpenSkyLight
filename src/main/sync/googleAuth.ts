@@ -38,6 +38,7 @@ function b64url(buf: Buffer): string {
 
 export function createGoogleAuth(db: AppDb, settings: SettingsService) {
   let connectInFlight = false
+  let pendingPhoneAuth: { verifier: string; redirectUri: string; expiresAt: number } | null = null
 
   function getCredentials(): { clientId: string; clientSecret: string } | null {
     const clientId = settings.getRaw(KEY_CLIENT_ID)
@@ -231,7 +232,50 @@ export function createGoogleAuth(db: AppDb, settings: SettingsService) {
     })
   }
 
-  return { isConfigured, getNotice, setCredentials, connect, listAccounts, getAuthedClient, markAuthError, disconnect }
+  function startPhoneAuth(): { authUrl: string } {
+    const creds = getCredentials()
+    if (!creds) throw new AppError('NOT_CONFIGURED', 'Set Google client ID & secret first')
+    const verifier = b64url(crypto.randomBytes(32))
+    const challenge = b64url(crypto.createHash('sha256').update(verifier).digest())
+    const redirectUri = 'http://127.0.0.1:53682'
+    pendingPhoneAuth = { verifier, redirectUri, expiresAt: Date.now() + CONNECT_TIMEOUT_MS }
+    const client = new OAuth2Client({
+      clientId: creds.clientId,
+      clientSecret: creds.clientSecret,
+      redirectUri
+    })
+    const authUrl = client.generateAuthUrl({
+      access_type: 'offline',
+      prompt: 'consent',
+      scope: SCOPES,
+      code_challenge_method: CodeChallengeMethod.S256,
+      code_challenge: challenge
+    })
+    return { authUrl }
+  }
+
+  async function finishPhoneAuth(pastedUrl: string): Promise<{ email: string }> {
+    const creds = getCredentials()
+    if (!creds) throw new AppError('NOT_CONFIGURED', 'Set Google client ID & secret first')
+    if (!pendingPhoneAuth || Date.now() > pendingPhoneAuth.expiresAt) {
+      pendingPhoneAuth = null
+      throw new AppError('AUTH_TIMEOUT', 'Google sign-in session expired — tap Start Sign-In again')
+    }
+    let code: string | null = null
+    try {
+      const parsed = new URL(pastedUrl.trim())
+      code = parsed.searchParams.get('code')
+    } catch {
+      throw new AppError('INVALID_INPUT', 'Paste the full http://127.0.0.1:53682/... URL from your browser')
+    }
+    if (!code) throw new AppError('INVALID_INPUT', 'No authorization code found in that URL')
+    const { verifier, redirectUri } = pendingPhoneAuth
+    pendingPhoneAuth = null
+    const account = await exchangeAndStore(creds, code, redirectUri, verifier)
+    return { email: account.email }
+  }
+
+  return { isConfigured, getNotice, setCredentials, connect, startPhoneAuth, finishPhoneAuth, listAccounts, getAuthedClient, markAuthError, disconnect }
 }
 
 export type GoogleAuth = ReturnType<typeof createGoogleAuth>

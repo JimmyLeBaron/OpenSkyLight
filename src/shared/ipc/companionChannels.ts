@@ -1,10 +1,9 @@
 import type { IpcChannel } from './contract'
 
 /**
- * The ONLY channels the companion HTTP API will dispatch. Everything else
- * (settings, auth, google, camera, screensaver, updater…) returns 404 even
- * with a valid bearer token — a paired phone edits family data, it does not
- * administer the kiosk.
+ * Channels the phone companion HTTP API will dispatch once paired.
+ * Includes family data (lists, meals, chores, events) as well as
+ * household calendar & display settings so setup can be done from a phone.
  */
 export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'lists:getAll',
@@ -25,5 +24,30 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'chores:uncomplete',
   'stars:balances',
   'events:getOccurrences',
-  'people:list'
+  'people:list',
+  'people:create',
+  'people:update',
+  'people:delete',
+  'settings:getAll',
+  'settings:set',
+  'weather:searchCity',
+  'sync:now',
+  'sync:getStatus',
+  'calendars:list',
+  'calendars:create',
+  'calendars:update',
+  'calendars:delete',
+  'ics:add',
+  'caldav:getStatus',
+  'caldav:connect',
+  'caldav:disconnect',
+  'caldav:listRemoteCalendars',
+  'caldav:setCalendarSelected',
+  'google:getStatus',
+  'google:setCredentials',
+  'google:startPhoneAuth',
+  'google:finishPhoneAuth',
+  'google:disconnect',
+  'google:listRemoteCalendars',
+  'google:setCalendarSelected'
 ])
