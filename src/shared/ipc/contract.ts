@@ -135,6 +135,19 @@ export type IpcContract = {
 
   'meals:getRange': { req: { start: string; end: string }; res: MealSlotDto[] }
   'meals:set': { req: { date: string; slot: MealSlotKind; text: string | null }; res: void }
+  'meals:getSyncStatus': {
+    req: void
+    res: {
+      recipesMode: 'paprika' | 'mealie'
+      mealieConfigured: boolean
+      paprikaEmail: string | null
+      lastSyncedAt: string | null
+      lastError: string | null
+    }
+  }
+  'meals:setMealieToken': { req: { token: string | null }; res: void }
+  'meals:connectPaprika': { req: { email: string; password: string }; res: { email: string } }
+  'meals:disconnectPaprika': { req: void; res: void }
 
   'rewards:list': { req: void; res: RewardDto[] }
   'rewards:create': { req: { title: string; costStars: number }; res: RewardDto }
@@ -203,6 +216,8 @@ export type IpcContract = {
   'kiosk:openRecipes': { req: void; res: void }
   'kiosk:openGnomeSettings': { req: void; res: void }
   'kiosk:setTheme': { req: { dark: boolean }; res: void }
+  'kiosk:getBrightness': { req: void; res: { supported: boolean; value: number | null; error?: string } }
+  'kiosk:setBrightness': { req: { value: number }; res: { value: number } }
 
   'companion:getStatus': {
     req: void

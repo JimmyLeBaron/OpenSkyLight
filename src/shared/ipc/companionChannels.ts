@@ -16,6 +16,10 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'listItems:clearChecked',
   'meals:getRange',
   'meals:set',
+  'meals:getSyncStatus',
+  'meals:setMealieToken',
+  'meals:connectPaprika',
+  'meals:disconnectPaprika',
   'chores:list',
   'chores:create',
   'chores:update',
@@ -49,5 +53,7 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'google:finishPhoneAuth',
   'google:disconnect',
   'google:listRemoteCalendars',
-  'google:setCalendarSelected'
+  'google:setCalendarSelected',
+  'kiosk:getBrightness',
+  'kiosk:setBrightness'
 ])

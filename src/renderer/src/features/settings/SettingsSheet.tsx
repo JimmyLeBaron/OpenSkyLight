@@ -22,6 +22,8 @@ import {
   useCaldavRemoteCalendars,
   useCaldavStatus,
   useIcsMutations,
+  useMealSyncMutations,
+  useMealSyncStatus,
   usePeople,
   usePeopleMutations,
   useRemoteCalendars,
@@ -1273,8 +1275,14 @@ function SleepSection() {
 function GeneralTab() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
+  const { data: mealSync } = useMealSyncStatus()
+  const mealSyncMut = useMealSyncMutations()
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const [mealieDraft, setMealieDraft] = useState<string | null>(null)
+  const [mealieToken, setMealieToken] = useState('')
+  const [paprikaEmail, setPaprikaEmail] = useState('')
+  const [paprikaPassword, setPaprikaPassword] = useState('')
+  const [paprikaErr, setPaprikaErr] = useState<string | null>(null)
   if (!settings) return null
   return (
     <div className="flex max-w-xl flex-col gap-6">
@@ -1309,6 +1317,115 @@ function GeneralTab() {
             Save Mealie URL
           </BigButton>
         )}
+      </div>
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel>Meal Plan Sync (Meals Today)</FieldLabel>
+          <span className="rounded-full bg-card px-3 py-1 text-xs font-extrabold text-ink-soft">
+            Active: {settings.recipesMode === 'mealie' ? 'Mealie' : 'Paprika'}
+          </span>
+        </div>
+        <p className="text-sm font-semibold text-ink-soft">
+          Automatically pulls your meal plan for the active Recipes app into the Meals Today card and week strip.
+          Long-press the Recipes button on the sidebar to switch between Mealie and Paprika.
+        </p>
+        {mealSync?.lastError && (
+          <p role="status" aria-live="polite" className="text-sm font-bold text-ember-deep">
+            Last sync error: {mealSync.lastError}
+          </p>
+        )}
+        {mealSync?.lastSyncedAt && !mealSync.lastError && (
+          <p className="text-xs font-bold text-ink-faint">
+            Last synced: {new Date(mealSync.lastSyncedAt).toLocaleString()}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-2 rounded-xl bg-card p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-extrabold text-ink">Mealie API Token</span>
+            <span className="text-xs font-bold text-ink-faint">
+              {mealSync?.mealieConfigured ? 'Configured' : 'Not set'}
+            </span>
+          </div>
+          <OskInput
+            value={mealieToken}
+            onChange={setMealieToken}
+            placeholder={mealSync?.mealieConfigured ? 'Enter new token to replace' : 'Paste Mealie long-lived API token'}
+          />
+          <div className="flex flex-wrap gap-2">
+            <BigButton
+              onClick={() => {
+                if (!mealieToken.trim()) return
+                mealSyncMut.setMealieToken.mutate(
+                  { token: mealieToken.trim() },
+                  { onSuccess: () => setMealieToken('') }
+                )
+              }}
+              disabled={!mealieToken.trim() || mealSyncMut.setMealieToken.isPending}
+            >
+              {mealSyncMut.setMealieToken.isPending ? 'Saving…' : 'Save Mealie token'}
+            </BigButton>
+            {mealSync?.mealieConfigured && (
+              <BigButton
+                variant="ghost"
+                onClick={() => mealSyncMut.setMealieToken.mutate({ token: null })}
+                disabled={mealSyncMut.setMealieToken.isPending}
+              >
+                Clear token
+              </BigButton>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-xl bg-card p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-extrabold text-ink">Paprika Cloud Sync</span>
+            <span className="text-xs font-bold text-ink-faint">
+              {mealSync?.paprikaEmail ? mealSync.paprikaEmail : 'Not connected'}
+            </span>
+          </div>
+          {mealSync?.paprikaEmail ? (
+            <BigButton
+              variant="ghost"
+              onClick={() => mealSyncMut.disconnectPaprika.mutate(undefined)}
+              disabled={mealSyncMut.disconnectPaprika.isPending}
+            >
+              Disconnect Paprika
+            </BigButton>
+          ) : (
+            <>
+              <OskInput
+                value={paprikaEmail}
+                onChange={setPaprikaEmail}
+                placeholder="Paprika account email"
+              />
+              <OskInput
+                value={paprikaPassword}
+                onChange={setPaprikaPassword}
+                placeholder="Paprika password"
+              />
+              {paprikaErr && <p className="text-sm font-bold text-ember-deep">{paprikaErr}</p>}
+              <BigButton
+                onClick={() => {
+                  setPaprikaErr(null)
+                  mealSyncMut.connectPaprika.mutate(
+                    { email: paprikaEmail.trim(), password: paprikaPassword },
+                    {
+                      onSuccess: () => {
+                        setPaprikaEmail('')
+                        setPaprikaPassword('')
+                      },
+                      onError: (err) => setPaprikaErr(err instanceof Error ? err.message : 'Sign-in failed')
+                    }
+                  )
+                }}
+                disabled={!paprikaEmail.trim() || !paprikaPassword || mealSyncMut.connectPaprika.isPending}
+              >
+                {mealSyncMut.connectPaprika.isPending ? 'Signing in…' : 'Connect Paprika'}
+              </BigButton>
+            </>
+          )}
+        </div>
       </div>
       <div>
         <FieldLabel>Appearance</FieldLabel>

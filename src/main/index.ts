@@ -33,6 +33,7 @@ import { createGoogleSync } from './sync/googleSync'
 import { createOutboxWorker } from './sync/outboxWorker'
 import { createIcsSync } from './sync/icsSync'
 import { createCaldavSync } from './sync/caldavSync'
+import { createMealSync } from './sync/mealSync'
 import { createSyncManager } from './sync/scheduler'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
@@ -72,6 +73,7 @@ if (!gotLock) {
       onConflict: (title) => broadcast('push:syncConflict', { title })
     })
     const icsSync = createIcsSync({ db, deviceTz })
+    const mealSync = createMealSync({ db, settings, deviceTz })
     const syncManager = createSyncManager({
       db,
       auth: googleAuth,
@@ -79,6 +81,7 @@ if (!gotLock) {
       caldav: caldavSync,
       outbox,
       ics: icsSync,
+      meals: mealSync,
       broadcast
     })
 
@@ -103,6 +106,7 @@ if (!gotLock) {
       googleSync,
       caldavSync,
       icsSync,
+      mealSync,
       syncManager,
       weather: createWeatherService(settings),
       auth: createAuthService(settings),
