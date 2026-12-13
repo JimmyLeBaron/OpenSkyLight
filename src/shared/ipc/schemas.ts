@@ -188,6 +188,19 @@ export const icsAddSchema = z.object({
 
 export const themeSetSchema = z.object({ dark: z.boolean() })
 
+export const brightnessSetSchema = z.object({
+  value: z.number().int().min(0).max(100)
+})
+
+export const mealieTokenSchema = z.object({
+  token: z.string().trim().max(1000).nullable()
+})
+
+export const paprikaConnectSchema = z.object({
+  email: z.string().trim().email().max(200),
+  password: z.string().min(1).max(200)
+})
+
 export const caldavConnectSchema = z.object({
   serverUrl: z.string().trim().url().max(500).optional(),
   username: z.string().trim().min(1).max(200),

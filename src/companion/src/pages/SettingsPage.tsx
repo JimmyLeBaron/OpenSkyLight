@@ -34,6 +34,10 @@ export function SettingsPage() {
     queryKey: ['caldavStatus'],
     queryFn: () => rpc('caldav:getStatus', undefined)
   })
+  const { data: mealSyncStatus } = useQuery({
+    queryKey: ['mealSyncStatus'],
+    queryFn: () => rpc('meals:getSyncStatus', undefined)
+  })
 
   const patchSettings = useMutation({
     mutationFn: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) =>
@@ -76,6 +80,13 @@ export function SettingsPage() {
           onSelect={(loc) => patchSettings.mutate({ weather: loc })}
         />
       )}
+
+      {/* 2. Meal Plan Sync (Mealie & Paprika) */}
+      <MealSyncPhoneSection
+        status={mealSyncStatus ?? null}
+        onNotify={setStatusMsg}
+        onRefresh={() => invalidate(['mealSyncStatus'])}
+      />
 
       {/* 3. Apple iCloud / CalDAV (Two-Way) */}
       <CaldavPhoneSection
@@ -277,6 +288,196 @@ function DisplaySection({
             Save Mealie URL
           </button>
         </form>
+      </div>
+    </section>
+  )
+}
+
+function MealSyncPhoneSection({
+  status,
+  onNotify,
+  onRefresh
+}: {
+  status: Awaited<ReturnType<typeof rpc<'meals:getSyncStatus'>>> | null
+  onNotify: (msg: string) => void
+  onRefresh: () => void
+}) {
+  const [mealieToken, setMealieToken] = useState('')
+  const [paprikaEmail, setPaprikaEmail] = useState('')
+  const [paprikaPassword, setPaprikaPassword] = useState('')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const mealieTokenId = useId()
+  const paprikaEmailId = useId()
+  const paprikaPassId = useId()
+
+  const saveMealieToken = useMutation({
+    mutationFn: (token: string | null) => rpc('meals:setMealieToken', { token }),
+    onSuccess: (_data, token) => {
+      setMealieToken('')
+      setErrorMsg(null)
+      onNotify(token ? 'Mealie API token saved and sync started.' : 'Mealie API token cleared.')
+      onRefresh()
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to save Mealie token')
+  })
+
+  const connectPaprika = useMutation({
+    mutationFn: () => rpc('meals:connectPaprika', { email: paprikaEmail.trim(), password: paprikaPassword }),
+    onSuccess: (res) => {
+      setPaprikaEmail('')
+      setPaprikaPassword('')
+      setErrorMsg(null)
+      onNotify(`Connected Paprika (${res.email}) and started sync.`)
+      onRefresh()
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Paprika sign-in failed')
+  })
+
+  const disconnectPaprika = useMutation({
+    mutationFn: () => rpc('meals:disconnectPaprika', undefined),
+    onSuccess: () => {
+      setErrorMsg(null)
+      onNotify('Disconnected Paprika.')
+      onRefresh()
+    }
+  })
+
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-semibold">Meal Plan Sync</h2>
+        {status && (
+          <span className="rounded-full bg-paper-deep px-3 py-1 text-xs font-extrabold text-ink-soft">
+            Active: {status.recipesMode === 'mealie' ? 'Mealie' : 'Paprika'}
+          </span>
+        )}
+      </div>
+      <p className="mb-3 text-xs font-semibold text-ink-soft">
+        Syncs your meal plan for the active Recipes app into the kiosk&apos;s Meals Today card.
+      </p>
+
+      {(errorMsg || status?.lastError) && (
+        <p role="status" aria-live="polite" className="mb-3 rounded-xl bg-ember/10 px-3 py-2 text-xs font-bold text-ember-deep">
+          {errorMsg ?? status?.lastError}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (mealieToken.trim()) saveMealieToken.mutate(mealieToken.trim())
+          }}
+          className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-3"
+        >
+          <div className="flex items-center justify-between">
+            <label htmlFor={mealieTokenId} className="text-sm font-extrabold text-ink">
+              Mealie API Token
+            </label>
+            <span className="text-xs font-bold text-ink-faint">
+              {status?.mealieConfigured ? 'Configured' : 'Not set'}
+            </span>
+          </div>
+          <input
+            id={mealieTokenId}
+            name="mealieToken"
+            type="password"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={status?.mealieConfigured ? 'Enter new token to replace' : 'Paste Mealie long-lived API token'}
+            value={mealieToken}
+            onChange={(e) => setMealieToken(e.target.value)}
+            className="min-h-12 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={!mealieToken.trim() || saveMealieToken.isPending}
+              className="pressable min-h-12 flex-1 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-50"
+            >
+              {saveMealieToken.isPending ? 'Saving…' : 'Save Mealie Token'}
+            </button>
+            {status?.mealieConfigured && (
+              <button
+                type="button"
+                onClick={() => saveMealieToken.mutate(null)}
+                disabled={saveMealieToken.isPending}
+                className="pressable min-h-12 rounded-xl border-2 border-line bg-card px-4 text-sm font-bold text-ink-soft"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </form>
+
+        <div className="flex flex-col gap-2 rounded-xl border border-line bg-paper p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-extrabold text-ink">Paprika Cloud Sync</span>
+            <span className="text-xs font-bold text-ink-faint">
+              {status?.paprikaEmail ? status.paprikaEmail : 'Not connected'}
+            </span>
+          </div>
+          {status?.paprikaEmail ? (
+            <button
+              type="button"
+              onClick={() => disconnectPaprika.mutate()}
+              disabled={disconnectPaprika.isPending}
+              className="pressable min-h-12 rounded-xl border-2 border-ember-soft bg-card px-4 text-sm font-extrabold text-ember-deep"
+            >
+              {disconnectPaprika.isPending ? 'Disconnecting…' : 'Disconnect Paprika'}
+            </button>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (paprikaEmail.trim() && paprikaPassword) connectPaprika.mutate()
+              }}
+              className="flex flex-col gap-2"
+            >
+              <label htmlFor={paprikaEmailId} className="text-xs font-extrabold text-ink-soft">
+                Paprika Email
+              </label>
+              <input
+                id={paprikaEmailId}
+                name="paprikaEmail"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={paprikaEmail}
+                onChange={(e) => setPaprikaEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="min-h-12 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              />
+              <label htmlFor={paprikaPassId} className="text-xs font-extrabold text-ink-soft">
+                Paprika Password
+              </label>
+              <input
+                id={paprikaPassId}
+                name="paprikaPassword"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={paprikaPassword}
+                onChange={(e) => setPaprikaPassword(e.target.value)}
+                placeholder="Paprika Cloud Sync password"
+                className="min-h-12 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              />
+              <button
+                type="submit"
+                disabled={!paprikaEmail.trim() || !paprikaPassword || connectPaprika.isPending}
+                className="pressable min-h-12 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-50"
+              >
+                {connectPaprika.isPending ? 'Signing in…' : 'Connect Paprika'}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </section>
   )

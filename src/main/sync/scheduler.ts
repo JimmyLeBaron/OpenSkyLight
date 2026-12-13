@@ -7,6 +7,7 @@ import { httpStatus } from './googleSync'
 import type { IcsSync } from './icsSync'
 import type { OutboxWorker } from './outboxWorker'
 import type { CaldavSync } from './caldavSync'
+import type { MealSync } from './mealSync'
 
 const GOOGLE_INTERVAL_MS = 60_000
 const ICS_EVERY_N_TICKS = 30 // ≈ every 30 minutes
@@ -24,9 +25,10 @@ export function createSyncManager(deps: {
   caldav?: CaldavSync
   outbox: OutboxWorker
   ics: IcsSync
+  meals?: MealSync
   broadcast: (channel: string, payload: unknown) => void
 }) {
-  const { db, auth, google, caldav, outbox, ics, broadcast } = deps
+  const { db, auth, google, caldav, outbox, ics, meals, broadcast } = deps
   let running = false
   let state: SyncStatus['state'] = 'idle'
   let lastError: string | null = null
@@ -44,6 +46,7 @@ export function createSyncManager(deps: {
     if (running) return
     running = true
     let anyChange = false
+    let mealsChanged = false
     let anyError: string | null = null
     setState('syncing')
     try {
@@ -108,9 +111,18 @@ export function createSyncManager(deps: {
           }
         }
       }
+      // 4. Active meal-plan sync (Mealie / Paprika)
+      if (meals) {
+        try {
+          mealsChanged = await meals.pullActive()
+        } catch (err) {
+          anyError = err instanceof Error ? err.message : 'meal sync failed'
+        }
+      }
     } finally {
       running = false
       if (anyChange) broadcast('push:dataChanged', { domain: 'events' })
+      if (mealsChanged) broadcast('push:dataChanged', { domain: 'meals' })
       setState(anyError ? 'error' : 'idle', anyError ?? undefined)
     }
   }

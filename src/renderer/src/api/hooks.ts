@@ -314,6 +314,31 @@ export function useMealMutations() {
   }
 }
 
+export function useMealSyncStatus() {
+  return useQuery({
+    queryKey: ['mealSyncStatus'],
+    queryFn: () => ipcInvoke('meals:getSyncStatus', undefined)
+  })
+}
+
+export function useMealSyncMutations() {
+  const keys = [['mealSyncStatus'], ['meals'], ['syncStatus']]
+  return {
+    setMealieToken: useInvalidatingMutation(
+      (input: { token: string | null }) => ipcInvoke('meals:setMealieToken', input),
+      keys
+    ),
+    connectPaprika: useInvalidatingMutation(
+      (input: { email: string; password: string }) => ipcInvoke('meals:connectPaprika', input),
+      keys
+    ),
+    disconnectPaprika: useInvalidatingMutation(
+      () => ipcInvoke('meals:disconnectPaprika', undefined),
+      keys
+    )
+  }
+}
+
 export function useWeather() {
   return useQuery({
     queryKey: ['weather'],

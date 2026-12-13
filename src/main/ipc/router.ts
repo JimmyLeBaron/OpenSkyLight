@@ -14,6 +14,7 @@ import type { GoogleAuth } from '../sync/googleAuth'
 import type { GoogleSync } from '../sync/googleSync'
 import type { IcsSync } from '../sync/icsSync'
 import type { CaldavSync } from '../sync/caldavSync'
+import type { MealSync } from '../sync/mealSync'
 import type { SyncManager } from '../sync/scheduler'
 import type { WeatherService } from '../services/weatherService'
 import type { AuthService } from '../services/authService'
@@ -22,6 +23,7 @@ import type { RewardsService } from '../services/rewardsService'
 import type { ListsService } from '../services/listsService'
 import type { MealsService } from '../services/mealsService'
 import type { Kiosk } from '../kiosk/kiosk'
+import { getDdcBrightness, setDdcBrightness } from '../kiosk/brightness'
 import { secretsStoredAsPlainText } from '../secretStorage'
 import type { Updater } from '../updater'
 import type { RssService } from '../services/rssService'
@@ -38,6 +40,7 @@ export interface Services {
   googleSync: GoogleSync
   caldavSync: CaldavSync
   icsSync: IcsSync
+  mealSync: MealSync
   syncManager: SyncManager
   weather: WeatherService
   auth: AuthService
@@ -85,7 +88,10 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'camera:add',
   'camera:remove',
   'companion:issueToken',
-  'companion:unpairAll'
+  'companion:unpairAll',
+  'meals:setMealieToken',
+  'meals:connectPaprika',
+  'meals:disconnectPaprika'
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
@@ -117,6 +123,9 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'listItems:delete': 'lists',
   'listItems:clearChecked': 'lists',
   'meals:set': 'meals',
+  'meals:setMealieToken': 'meals',
+  'meals:connectPaprika': 'meals',
+  'meals:disconnectPaprika': 'meals',
   'chores:create': 'chores',
   'chores:update': 'chores',
   'chores:delete': 'chores',
@@ -312,6 +321,17 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('meals:getRange', s.mealsRangeSchema, (req) => services.meals.getRange(req.start, req.end))
   handle('meals:set', s.mealSetSchema, (req) => services.meals.set(req.date, req.slot, req.text))
+  handle('meals:getSyncStatus', null, () => services.mealSync.getStatus())
+  handle('meals:setMealieToken', s.mealieTokenSchema, (req) => {
+    services.mealSync.setMealieToken(req.token)
+    services.syncManager.syncNow()
+  })
+  handle('meals:connectPaprika', s.paprikaConnectSchema, async (req) => {
+    const res = await services.mealSync.connectPaprika(req)
+    services.syncManager.syncNow()
+    return res
+  })
+  handle('meals:disconnectPaprika', null, () => services.mealSync.disconnectPaprika())
 
   handle('rss:getFeed', s.rssFeedSchema, (req) => services.rss.getFeed(req.feedId))
 
@@ -352,6 +372,8 @@ export function buildChannelTable(services: Services): ChannelTable {
       body: JSON.stringify({ dark: req.dark })
     }).catch(() => undefined)
   })
+  handle('kiosk:getBrightness', null, () => getDdcBrightness())
+  handle('kiosk:setBrightness', s.brightnessSetSchema, (req) => setDdcBrightness(req.value))
 
   handle('companion:getStatus', null, () => services.companion.getStatus())
   handle('companion:issueToken', null, () => services.companion.issueToken())
