@@ -30,7 +30,9 @@ import {
   useSettings,
   useSettingsMutation,
   useSyncNow,
-  useSyncStatus
+  useSyncStatus,
+  useBrightness,
+  useSetBrightness
 } from '../../api/hooks'
 import { PinDialog } from '../../components/PinDialog'
 import { TimeField } from '../../components/DateTimePickers'
@@ -1277,15 +1279,67 @@ function GeneralTab() {
   const mutation = useSettingsMutation()
   const { data: mealSync } = useMealSyncStatus()
   const mealSyncMut = useMealSyncMutations()
+  const { data: brightness, isLoading: brightnessLoading, refetch: refetchBrightness } = useBrightness()
+  const setBrightness = useSetBrightness()
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
   const [mealieDraft, setMealieDraft] = useState<string | null>(null)
   const [mealieToken, setMealieToken] = useState('')
   const [paprikaEmail, setPaprikaEmail] = useState('')
   const [paprikaPassword, setPaprikaPassword] = useState('')
   const [paprikaErr, setPaprikaErr] = useState<string | null>(null)
   if (!settings) return null
+  const displayBrightness = brightnessDraft ?? brightness?.value ?? 50
+  const commitBrightness = (value: number) => {
+    setBrightnessDraft(value)
+    setBrightness.mutate(
+      { value },
+      {
+        onSettled: () => setBrightnessDraft(null)
+      }
+    )
+  }
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <FieldLabel>Display Brightness</FieldLabel>
+          <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+            {brightness?.supported ? `${displayBrightness}%` : brightnessLoading ? 'Checking…' : 'Unavailable'}
+          </span>
+        </div>
+        {brightness?.supported ? (
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              aria-label="Display brightness"
+              value={displayBrightness}
+              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+              onPointerUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
+              onKeyUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
+              className="h-12 w-full cursor-pointer accent-ember"
+            />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-ink-soft">
+              {brightnessLoading
+                ? 'Detecting DDC/CI monitor…'
+                : (brightness?.error ?? 'No DDC/CI external display detected.')}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetchBrightness()}
+              className="pressable shrink-0 rounded-full border-2 border-line bg-card px-4 py-2 text-sm font-bold text-ink-soft"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
         <FieldLabel>Device & System Settings</FieldLabel>
         <p className="text-base font-semibold text-ink-soft">

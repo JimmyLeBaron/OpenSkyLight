@@ -38,6 +38,15 @@ export function SettingsPage() {
     queryKey: ['mealSyncStatus'],
     queryFn: () => rpc('meals:getSyncStatus', undefined)
   })
+  const { data: brightness } = useQuery({
+    queryKey: ['kioskBrightness'],
+    queryFn: () => rpc('kiosk:getBrightness', undefined),
+    staleTime: 10_000
+  })
+  const setBrightness = useMutation({
+    mutationFn: (value: number) => rpc('kiosk:setBrightness', { value }),
+    onSuccess: () => invalidate(['kioskBrightness'])
+  })
 
   const patchSettings = useMutation({
     mutationFn: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) =>
@@ -70,6 +79,8 @@ export function SettingsPage() {
         <DisplaySection
           settings={settings}
           onSave={(patch) => patchSettings.mutate(patch)}
+          brightness={brightness ?? null}
+          onBrightnessChange={(value) => setBrightness.mutate(value)}
         />
       )}
 
@@ -122,18 +133,62 @@ export function SettingsPage() {
 
 function DisplaySection({
   settings,
-  onSave
+  onSave,
+  brightness,
+  onBrightnessChange
 }: {
   settings: Awaited<ReturnType<typeof rpc<'settings:getAll'>>>
   onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
+  brightness: { supported: boolean; value: number | null; error?: string } | null
+  onBrightnessChange: (value: number) => void
 }) {
   const [mealieUrl, setMealieUrl] = useState(settings.mealieUrl)
+  const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
   const mealieInputId = useId()
+  const brightnessId = useId()
+  const displayBrightness = brightnessDraft ?? brightness?.value ?? 50
 
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="mb-3 font-display text-lg font-semibold">Display &amp; Recipes</h2>
       <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
+              Display Brightness
+            </label>
+            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
+            </span>
+          </div>
+          {brightness?.supported ? (
+            <input
+              id={brightnessId}
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={displayBrightness}
+              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+              onPointerUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              onKeyUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              className="h-12 w-full cursor-pointer accent-ember"
+            />
+          ) : (
+            <p className="text-xs font-semibold text-ink-faint">
+              {brightness?.error ?? 'No DDC/CI external display detected.'}
+            </p>
+          )}
+        </div>
+
         <fieldset>
           <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Theme</legend>
           <div className="grid grid-cols-3 gap-2">
@@ -165,6 +220,43 @@ function DisplaySection({
             ))}
           </div>
         </fieldset>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
+              Display Brightness
+            </label>
+            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
+            </span>
+          </div>
+          {brightness?.supported ? (
+            <input
+              id={brightnessId}
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={displayBrightness}
+              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+              onPointerUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              onKeyUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              className="h-12 w-full cursor-pointer accent-ember"
+            />
+          ) : (
+            <p className="text-xs font-semibold text-ink-faint">
+              {brightness?.error ?? 'No DDC/CI external display detected.'}
+            </p>
+          )}
+        </div>
 
         <fieldset>
           <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Default Recipes App</legend>
@@ -198,7 +290,44 @@ function DisplaySection({
         </fieldset>
 
         <div className="grid grid-cols-2 gap-3">
-          <fieldset>
+          <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
+              Display Brightness
+            </label>
+            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
+            </span>
+          </div>
+          {brightness?.supported ? (
+            <input
+              id={brightnessId}
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={displayBrightness}
+              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+              onPointerUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              onKeyUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              className="h-12 w-full cursor-pointer accent-ember"
+            />
+          ) : (
+            <p className="text-xs font-semibold text-ink-faint">
+              {brightness?.error ?? 'No DDC/CI external display detected.'}
+            </p>
+          )}
+        </div>
+
+        <fieldset>
             <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Time Format</legend>
             <div className="grid grid-cols-2 gap-1.5">
               {(['12h', '24h'] as const).map((fmt) => (
@@ -224,7 +353,44 @@ function DisplaySection({
             </div>
           </fieldset>
 
-          <fieldset>
+          <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
+              Display Brightness
+            </label>
+            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
+            </span>
+          </div>
+          {brightness?.supported ? (
+            <input
+              id={brightnessId}
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={displayBrightness}
+              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+              onPointerUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              onKeyUp={(e) => {
+                const v = Number((e.target as HTMLInputElement).value)
+                setBrightnessDraft(null)
+                onBrightnessChange(v)
+              }}
+              className="h-12 w-full cursor-pointer accent-ember"
+            />
+          ) : (
+            <p className="text-xs font-semibold text-ink-faint">
+              {brightness?.error ?? 'No DDC/CI external display detected.'}
+            </p>
+          )}
+        </div>
+
+        <fieldset>
             <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Week Starts</legend>
             <div className="grid grid-cols-2 gap-1.5">
               {(
