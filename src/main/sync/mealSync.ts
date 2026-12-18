@@ -14,10 +14,11 @@ const KEY_PAPRIKA_EMAIL = 'meals.paprikaEmail'
 const KEY_PAPRIKA_TOKEN = 'meals.paprikaTokenEnc'
 
 const PAPRIKA_LOGIN_URLS = [
-  'https://www.paprikaapp.com/api/v1/sync/login/',
-  'https://www.paprikaapp.com/api/v2/account/login'
+  'https://www.paprikaapp.com/api/v2/account/login',
+  'https://www.paprikaapp.com/api/v1/sync/login/'
 ]
 const PAPRIKA_MEALS_URL = 'https://www.paprikaapp.com/api/v2/sync/meals/'
+const PAPRIKA_USER_AGENT = 'Paprika Recipe Manager 3/3.0.0'
 
 const PAPRIKA_TYPE_TO_SLOT: Record<number, MealSlotKind> = {
   0: 'breakfast',
@@ -78,7 +79,10 @@ export function createMealSync(deps: { db: AppDb; settings: SettingsService; dev
         const body = new URLSearchParams({ email, password })
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'User-Agent': PAPRIKA_USER_AGENT
+          },
           body: body.toString()
         })
         const json = (await res.json()) as { result?: { token?: string }; error?: { message?: string } }
@@ -204,7 +208,10 @@ export function createMealSync(deps: { db: AppDb; settings: SettingsService; dev
     if (!token) return false
 
     const res = await fetch(PAPRIKA_MEALS_URL, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'User-Agent': PAPRIKA_USER_AGENT
+      }
     })
     if (res.status === 401) {
       throw new Error('Paprika sign-in expired — reconnect in Settings')
