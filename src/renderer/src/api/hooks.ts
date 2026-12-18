@@ -383,6 +383,21 @@ export function useCompanionMutations() {
   }
 }
 
+export function useBrightness() {
+  return useQuery({
+    queryKey: ['kioskBrightness'],
+    queryFn: () => ipcInvoke('kiosk:getBrightness', undefined),
+    staleTime: 10_000
+  })
+}
+
+export function useSetBrightness() {
+  return useInvalidatingMutation(
+    (input: { value: number }) => ipcInvoke('kiosk:setBrightness', input),
+    [['kioskBrightness']]
+  )
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()

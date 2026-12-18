@@ -135,7 +135,7 @@ export function createCaldavSync(deps: { db: AppDb; deviceTz: () => string }) {
     db.transaction((tx) => {
       if (calIds.length > 0) {
         tx.update(events).set({ deletedAt: now }).where(inArray(events.calendarId, calIds)).run()
-        tx.update(calendars).set({ deletedAt: now }).where(inArray(calendars.id, calIds)).run()
+        tx.update(calendars).set({ deletedAt: now, caldavAccountId: null }).where(inArray(calendars.id, calIds)).run()
       }
       tx.delete(caldavAccounts).where(eq(caldavAccounts.id, accountId)).run()
     })

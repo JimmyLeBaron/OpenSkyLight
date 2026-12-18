@@ -222,11 +222,11 @@ export function createGoogleAuth(db: AppDb, settings: SettingsService) {
       const cals = tx
         .select()
         .from(calendars)
-        .where(and(eq(calendars.googleAccountId, accountId), isNull(calendars.deletedAt)))
+        .where(eq(calendars.googleAccountId, accountId))
         .all()
       for (const cal of cals) {
         tx.update(events).set({ deletedAt: now }).where(and(eq(events.calendarId, cal.id), isNull(events.deletedAt))).run()
-        tx.update(calendars).set({ deletedAt: now }).where(eq(calendars.id, cal.id)).run()
+        tx.update(calendars).set({ deletedAt: cal.deletedAt ?? now, googleAccountId: null }).where(eq(calendars.id, cal.id)).run()
       }
       tx.delete(googleAccounts).where(eq(googleAccounts.id, accountId)).run()
     })
