@@ -13,10 +13,7 @@ const KEY_MEALIE_TOKEN = 'meals.mealieTokenEnc'
 const KEY_PAPRIKA_EMAIL = 'meals.paprikaEmail'
 const KEY_PAPRIKA_TOKEN = 'meals.paprikaTokenEnc'
 
-const PAPRIKA_LOGIN_URLS = [
-  'https://www.paprikaapp.com/api/v2/account/login',
-  'https://www.paprikaapp.com/api/v1/sync/login/'
-]
+const PAPRIKA_LOGIN_URLS = ['https://www.paprikaapp.com/api/v2/account/login']
 const PAPRIKA_MEALS_URL = 'https://www.paprikaapp.com/api/v2/sync/meals/'
 const PAPRIKA_USER_AGENT = 'Paprika Recipe Manager 3/3.0.0'
 
