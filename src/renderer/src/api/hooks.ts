@@ -7,6 +7,7 @@ import type {
   EventCreateInput,
   EventDeleteInput,
   EventUpdateInput,
+  GratitudeCreateInput,
   PersonCreateInput,
   PersonUpdateInput,
   AppSettings
@@ -398,6 +399,132 @@ export function useSetBrightness() {
   )
 }
 
+export function useFamilyHubStatus() {
+  return useQuery({
+    queryKey: ['familyHubStatus'],
+    queryFn: () => ipcInvoke('familyHub:getStatus', undefined),
+    refetchInterval: 30_000
+  })
+}
+
+export function useFamilyHubMutations() {
+  const keys = [['familyHubStatus'], ['templeMonth']]
+  return {
+    join: useInvalidatingMutation(
+      (input: { serverUrl: string; inviteCode: string; displayName: string }) =>
+        ipcInvoke('familyHub:join', input),
+      keys
+    ),
+    updateDisplayName: useInvalidatingMutation(
+      (input: { displayName: string }) => ipcInvoke('familyHub:updateDisplayName', input),
+      [['familyHubStatus']]
+    ),
+    disconnect: useInvalidatingMutation(() => ipcInvoke('familyHub:disconnect', undefined), keys)
+  }
+}
+
+export function useTempleMonth(month: string) {
+  return useQuery({
+    queryKey: ['templeMonth', month],
+    queryFn: () => ipcInvoke('goals:getTempleMonth', { month }),
+    refetchInterval: 60_000,
+    placeholderData: (prev) => prev
+  })
+}
+
+export function useTempleMutations() {
+  const keys = [['templeMonth'], ['familyHubStatus']]
+  return {
+    setGoal: useInvalidatingMutation(
+      (input: { month: string; targetCount: number }) => ipcInvoke('goals:setTempleGoal', input),
+      keys
+    ),
+    adjustCount: useInvalidatingMutation(
+      (input: { month: string; delta: 1 | -1 }) => ipcInvoke('goals:adjustTempleCount', input),
+      keys
+    )
+  }
+}
+
+export function useScriptureTracks() {
+  return useQuery({
+    queryKey: ['scriptureTracks'],
+    queryFn: () => ipcInvoke('goals:listScriptureTracks', undefined)
+  })
+}
+
+export function useScriptureMonth(month: string) {
+  return useQuery({
+    queryKey: ['scriptureMonth', month],
+    queryFn: () => ipcInvoke('goals:getScriptureMonth', { month }),
+    placeholderData: (prev) => prev
+  })
+}
+
+export function useScriptureMutations() {
+  const keys = [['scriptureTracks'], ['scriptureMonth']]
+  return {
+    createTrack: useInvalidatingMutation(
+      (input: { label: string; personId?: string | null; color?: string }) =>
+        ipcInvoke('goals:createScriptureTrack', input),
+      keys
+    ),
+    updateTrack: useInvalidatingMutation(
+      (input: { id: string; label?: string; color?: string; active?: boolean; sortOrder?: number }) =>
+        ipcInvoke('goals:updateScriptureTrack', input),
+      keys
+    ),
+    deleteTrack: useInvalidatingMutation(
+      (input: { id: string }) => ipcInvoke('goals:deleteScriptureTrack', input),
+      keys
+    ),
+    toggleLog: useInvalidatingMutation(
+      (input: { trackId: string; date: string }) => ipcInvoke('goals:toggleScriptureLog', input),
+      [['scriptureMonth']]
+    )
+  }
+}
+
+export function useGratitudeHouseholds(year: number) {
+  return useQuery({
+    queryKey: ['gratitudeHouseholds', year],
+    queryFn: () => ipcInvoke('gratitude:listHouseholds', { year }),
+    refetchInterval: 60_000
+  })
+}
+
+export function useGratitudeTree(householdId: string | null, year: number) {
+  return useQuery({
+    queryKey: ['gratitudeTree', householdId ?? 'local', year],
+    queryFn: () => ipcInvoke('gratitude:getTree', { householdId: householdId ?? undefined, year }),
+    refetchInterval: 60_000,
+    placeholderData: (prev) => prev
+  })
+}
+
+export function useGratitudeMedia(leafId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['gratitudeMedia', leafId],
+    queryFn: () => ipcInvoke('gratitude:getMedia', { leafId: leafId! }),
+    enabled: enabled && leafId !== null,
+    staleTime: 5 * 60_000
+  })
+}
+
+export function useGratitudeMutations() {
+  const keys = [['gratitudeTree'], ['gratitudeHouseholds']]
+  return {
+    createLeaf: useInvalidatingMutation(
+      (input: GratitudeCreateInput) => ipcInvoke('gratitude:createLeaf', input),
+      keys
+    ),
+    deleteLeaf: useInvalidatingMutation(
+      (input: { id: string }) => ipcInvoke('gratitude:deleteLeaf', input),
+      keys
+    )
+  }
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()
@@ -413,6 +540,24 @@ export function usePushInvalidation(): void {
         void queryClient.invalidateQueries({ queryKey: ['choresDay'] })
         void queryClient.invalidateQueries({ queryKey: ['balances'] })
       }
+      if (domain === 'goals') {
+        void queryClient.invalidateQueries({ queryKey: ['templeMonth'] })
+        void queryClient.invalidateQueries({ queryKey: ['scriptureMonth'] })
+        void queryClient.invalidateQueries({ queryKey: ['scriptureTracks'] })
+      }
+      if (domain === 'familyHub') {
+        void queryClient.invalidateQueries({ queryKey: ['familyHubStatus'] })
+        void queryClient.invalidateQueries({ queryKey: ['templeMonth'] })
+        void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
+        void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
+      }
+      if (domain === 'gratitude') {
+        void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
+        void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
+      }
+    })
+    const offAuth = window.osl.on('push:authChanged', () => {
+      void queryClient.invalidateQueries({ queryKey: ['authStatus'] })
     })
     const offStatus = window.osl.on('push:syncStatus', () => {
       void queryClient.invalidateQueries({ queryKey: ['syncStatus'] })
@@ -423,6 +568,7 @@ export function usePushInvalidation(): void {
     })
     return () => {
       offData()
+      offAuth()
       offStatus()
       offConflict()
     }

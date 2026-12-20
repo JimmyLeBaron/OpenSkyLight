@@ -13,6 +13,38 @@
   opacity: 0.25;
 }
 
+:root {
+  --app-text-scale: 1;
+  --text-scale: var(--app-text-scale);
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-sm: calc(0.875rem * var(--text-scale));
+  --text-base: calc(1rem * var(--text-scale));
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-xl: calc(1.25rem * var(--text-scale));
+  --text-2xl: calc(1.5rem * var(--text-scale));
+  --text-3xl: calc(1.875rem * var(--text-scale));
+  --text-4xl: calc(2.25rem * var(--text-scale));
+  --text-5xl: calc(3rem * var(--text-scale));
+  --text-7xl: calc(4.5rem * var(--text-scale));
+}
+
+/* Keep the single-row top bar readable without overflowing horizontally on narrower displays */
+.kiosk-header {
+  --text-scale: min(var(--app-text-scale), 1.08);
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-sm: calc(0.875rem * var(--text-scale));
+  --text-base: calc(1rem * var(--text-scale));
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-xl: calc(1.25rem * var(--text-scale));
+  --text-2xl: calc(1.5rem * var(--text-scale));
+  --text-3xl: calc(1.875rem * var(--text-scale));
+}
+@media (max-width: 1440px) {
+  .kiosk-header {
+    --text-scale: min(var(--app-text-scale), 1);
+  }
+}
+
 html {
   background-color: var(--color-paper);
   transition: background-color 0.6s ease;
@@ -26,6 +58,7 @@ body,
 
 body {
   font-family: var(--font-sans);
+  font-size: var(--text-base);
   background-color: var(--color-paper);
   color: var(--color-ink);
   -webkit-user-select: none;

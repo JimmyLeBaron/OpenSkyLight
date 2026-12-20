@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { CalendarDto, ChoreDto, PersonDto, PersonRole, RecurrenceInput, RewardDto } from '@shared/types'
 import { PERSON_COLORS } from '@shared/types'
 import { describeRecurrence } from '@shared/recurrence/build'
@@ -18,6 +18,8 @@ import {
   useRewards,
   useGoogleMutations,
   useGoogleStatus,
+  useFamilyHubMutations,
+  useFamilyHubStatus,
   useCaldavMutations,
   useCaldavRemoteCalendars,
   useCaldavStatus,
@@ -44,21 +46,56 @@ import { PlusIcon } from '../../components/icons'
 import { initials, textOn } from '../../lib/format'
 import QRCode from 'qrcode'
 
-type Tab = 'family' | 'calendars' | 'chores' | 'general'
+type Tab =
+  | 'general'
+  | 'family'
+  | 'calendars'
+  | 'chores'
+  | 'recipes'
+  | 'familyHub'
+  | 'goals'
+  | 'gratitude'
+
+const SETTINGS_TABS: { id: Tab; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'family', label: 'Family' },
+  { id: 'calendars', label: 'Calendars' },
+  { id: 'chores', label: 'Chores' },
+  { id: 'recipes', label: 'Recipes & Meals' },
+  { id: 'familyHub', label: 'Family Hub' },
+  { id: 'goals', label: 'Goals' },
+  { id: 'gratitude', label: 'Gratitude Tree' }
+]
 
 export function SettingsSheet() {
   const open = useUi((s) => s.settingsOpen)
   const setOpen = useUi((s) => s.setSettingsOpen)
-  const [tab, setTab] = useState<Tab>('family')
+  const [tab, setTab] = useState<Tab>('general')
   const [pinError, setPinError] = useState<string | null>(null)
   const { data: auth } = useAuthStatus()
   const authMutations = useAuthMutations()
+  const idPrefix = useId()
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
 
   const close = (): void => {
     setOpen(false)
     setPinError(null)
     // closing settings re-arms the parental lock immediately
     if (auth?.pinSet) authMutations.lock.mutate(undefined)
+  }
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number): void => {
+    let nextIdx: number | null = null
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % SETTINGS_TABS.length
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft')
+      nextIdx = (idx - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = SETTINGS_TABS.length - 1
+    if (nextIdx === null) return
+    e.preventDefault()
+    const nextTab = SETTINGS_TABS[nextIdx].id
+    setTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
   }
 
   // The PIN gate guards EVERY way into settings (main-side IPC gating is the
@@ -86,24 +123,62 @@ export function SettingsSheet() {
     )
   }
 
+  const activeTabId = `${idPrefix}-tab-${tab}`
+  const panelId = `${idPrefix}-panel`
+
   return (
-    <Sheet open={open} onClose={close} title="Settings" wide>
-      <div className="mb-5">
-        <SegmentedControl
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'family', label: 'Family' },
-            { value: 'calendars', label: 'Calendars' },
-            { value: 'chores', label: 'Chores' },
-            { value: 'general', label: 'General' }
-          ]}
-        />
+    <Sheet open={open} onClose={close} title="Settings" wide tall>
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Settings sections"
+          className="flex flex-wrap gap-1.5 rounded-2xl bg-paper-deep/60 p-1.5 sm:sticky sm:top-0 sm:w-52 sm:shrink-0 sm:flex-col"
+        >
+          {SETTINGS_TABS.map((t, idx) => {
+            const active = tab === t.id
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[t.id] = el
+                }}
+                id={`${idPrefix}-tab-${t.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={panelId}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                className={`pressable min-h-12 rounded-xl px-4 py-2.5 text-left text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-full ${
+                  active
+                    ? 'bg-card text-ink shadow-card ring-1 ring-line'
+                    : 'text-ink-soft hover:text-ink'
+                }`}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div
+          role="tabpanel"
+          id={panelId}
+          aria-labelledby={activeTabId}
+          className="min-w-0 flex-1"
+        >
+          {tab === 'general' && <GeneralTab />}
+          {tab === 'family' && <FamilyTab />}
+          {tab === 'calendars' && <CalendarsTab />}
+          {tab === 'chores' && <ChoresTab />}
+          {tab === 'recipes' && <RecipesTab />}
+          {tab === 'familyHub' && <FamilyHubTab />}
+          {tab === 'goals' && <GoalsTab onOpenFamilyHub={() => setTab('familyHub')} />}
+          {tab === 'gratitude' && <GratitudeTab onOpenFamilyHub={() => setTab('familyHub')} />}
+        </div>
       </div>
-      {tab === 'family' && <FamilyTab />}
-      {tab === 'calendars' && <CalendarsTab />}
-      {tab === 'chores' && <ChoresTab />}
-      {tab === 'general' && <GeneralTab />}
     </Sheet>
   )
 }
@@ -520,6 +595,8 @@ function IcsSection() {
 }
 
 function CalendarsTab() {
+  const { data: settings } = useSettings()
+  const settingsMutation = useSettingsMutation()
   const { data: calendars = [] } = useCalendars()
   const mutations = useCalendarMutations()
   const [editing, setEditing] = useState<CalendarDto | 'new' | null>(null)
@@ -543,6 +620,19 @@ function CalendarsTab() {
   return (
     <div className="flex flex-col gap-6">
       <SyncStatusRow />
+      {settings && (
+        <div className="rounded-2xl bg-paper-deep/50 p-4">
+          <FieldLabel>Week starts on</FieldLabel>
+          <SegmentedControl
+            value={String(settings.weekStartsOn) as '0' | '1'}
+            onChange={(v) => settingsMutation.mutate({ weekStartsOn: Number(v) as 0 | 1 })}
+            options={[
+              { value: '0', label: 'Sunday' },
+              { value: '1', label: 'Monday' }
+            ]}
+          />
+        </div>
+      )}
       <PlaintextSecretsNotice />
       <GoogleSection />
       <CaldavSection />
@@ -1274,23 +1364,24 @@ function SleepSection() {
   )
 }
 
-function GeneralTab() {
+function DisplaySection() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
-  const { data: mealSync } = useMealSyncStatus()
-  const mealSyncMut = useMealSyncMutations()
   const { data: brightness, isLoading: brightnessLoading, refetch: refetchBrightness } = useBrightness()
   const setBrightness = useSetBrightness()
-  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
-  const [mealieDraft, setMealieDraft] = useState<string | null>(null)
-  const [mealieToken, setMealieToken] = useState('')
-  const [paprikaEmail, setPaprikaEmail] = useState('')
-  const [paprikaPassword, setPaprikaPassword] = useState('')
-  const [paprikaErr, setPaprikaErr] = useState<string | null>(null)
   if (!settings) return null
+
+  const rawScale = typeof settings.textScale === 'number' ? settings.textScale : 1
+  const scale = Math.min(1.35, Math.max(0.85, Math.round(rawScale * 100) / 100))
+  const pct = Math.round(scale * 100)
+  const applyScale = (next: number): void => {
+    const clamped = Math.min(1.35, Math.max(0.85, Math.round(next * 20) / 20))
+    mutation.mutate({ textScale: clamped })
+  }
+
   const displayBrightness = brightnessDraft ?? brightness?.value ?? 50
-  const commitBrightness = (value: number) => {
+  const commitBrightness = (value: number): void => {
     setBrightnessDraft(value)
     setBrightness.mutate(
       { value },
@@ -1299,17 +1390,85 @@ function GeneralTab() {
       }
     )
   }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+    <div className="flex flex-col gap-4 rounded-2xl border border-line/60 bg-paper-deep/50 p-4">
+      <FieldLabel>Display</FieldLabel>
+
+      <div>
+        <p className="mb-2 text-sm font-extrabold text-ink-soft">Appearance</p>
+        <SegmentedControl
+          value={settings.theme}
+          onChange={(theme) => mutation.mutate({ theme })}
+          options={[
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'auto', label: 'Sunset to sunrise' }
+          ]}
+        />
+        {settings.theme === 'auto' && (
+          <p className="mt-2 text-sm font-semibold text-ink-faint">
+            {settings.weather
+              ? `Sun times computed for ${settings.weather.label}.`
+              : 'No location set — using 7:00 pm to 7:00 am. Pick a weather location below for real sun times.'}
+          </p>
+        )}
+      </div>
+
+      <div className="border-t border-line/60 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-extrabold text-ink-soft">Text size</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => applyScale(scale - 0.05)}
+              disabled={scale <= 0.85}
+              aria-label="Decrease text size"
+              className="pressable flex h-12 min-w-14 items-center justify-center rounded-2xl border-2 border-line bg-card px-3 text-lg font-extrabold text-ink disabled:opacity-35"
+            >
+              A−
+            </button>
+            <span className="min-w-18 text-center font-display text-2xl font-semibold tabular-nums text-ink">
+              {pct}%
+            </span>
+            <button
+              type="button"
+              onClick={() => applyScale(scale + 0.05)}
+              disabled={scale >= 1.35}
+              aria-label="Increase text size"
+              className="pressable flex h-12 min-w-14 items-center justify-center rounded-2xl border-2 border-line bg-card px-3 text-lg font-extrabold text-ink disabled:opacity-35"
+            >
+              A+
+            </button>
+            <button
+              type="button"
+              onClick={() => applyScale(1)}
+              disabled={pct === 100}
+              className="pressable min-h-12 rounded-2xl border-2 border-line bg-card px-4 text-sm font-extrabold text-ink-soft disabled:opacity-35"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+        <div className="mt-3 rounded-xl border border-line/60 bg-card px-4 py-3">
+          <p className="font-bold text-ink">
+            Preview: Family dinner at 6:00 pm · 12 / 15 temple trips
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-ink-soft">
+            Adjusts text across the entire wall display relative to your chosen size.
+          </p>
+        </div>
+      </div>
+
+      <div className="border-t border-line/60 pt-4">
         <div className="flex items-center justify-between gap-3">
-          <FieldLabel>Display Brightness</FieldLabel>
+          <p className="text-sm font-extrabold text-ink-soft">Display brightness</p>
           <span className="text-sm font-extrabold tabular-nums text-ink-soft">
             {brightness?.supported ? `${displayBrightness}%` : brightnessLoading ? 'Checking…' : 'Unavailable'}
           </span>
         </div>
         {brightness?.supported ? (
-          <div className="flex items-center gap-3">
+          <div className="mt-2 flex items-center gap-3">
             <input
               type="range"
               min={0}
@@ -1324,7 +1483,7 @@ function GeneralTab() {
             />
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3">
+          <div className="mt-2 flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-ink-soft">
               {brightnessLoading
                 ? 'Detecting DDC/CI monitor…'
@@ -1340,8 +1499,57 @@ function GeneralTab() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function GeneralTab() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  if (!settings) return null
+  return (
+    <div className="flex flex-col gap-6">
+      <DisplaySection />
+      <WeatherSection />
+      <ScreensaverSection />
+      <SleepSection />
+      <div>
+        <FieldLabel>Default screen</FieldLabel>
+        <SegmentedControl
+          value={settings.defaultView === 'home' ? 'home' : 'week'}
+          onChange={(defaultView) => mutation.mutate({ defaultView })}
+          options={[
+            { value: 'home', label: 'Home' },
+            { value: 'week', label: 'Week' }
+          ]}
+        />
+      </div>
+      <div>
+        <FieldLabel>Time format</FieldLabel>
+        <SegmentedControl
+          value={settings.timeFormat}
+          onChange={(timeFormat) => mutation.mutate({ timeFormat })}
+          options={[
+            { value: '12h', label: '12-hour' },
+            { value: '24h', label: '24-hour' }
+          ]}
+        />
+      </div>
+      <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <span className="flex-1 text-base font-semibold text-ink-soft">
+          Launch OpenSkyLight when the computer starts (installed app only)
+        </span>
+        <Toggle
+          checked={settings.launchOnStartup}
+          onChange={(launchOnStartup) => mutation.mutate({ launchOnStartup })}
+          label="Launch on startup"
+        />
+      </div>
+      <ParentalLockSection />
+      <CompanionSection />
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
-        <FieldLabel>Device & System Settings</FieldLabel>
+        <FieldLabel>Device &amp; System Settings</FieldLabel>
         <p className="text-base font-semibold text-ink-soft">
           Configure Wi-Fi, display brightness, audio volume, and system options in GNOME Settings.
         </p>
@@ -1354,6 +1562,39 @@ function GeneralTab() {
           Open Device Settings (Wi-Fi, Display, Audio)
         </BigButton>
       </div>
+    </div>
+  )
+}
+
+function RecipesTab() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  const { data: mealSync } = useMealSyncStatus()
+  const mealSyncMut = useMealSyncMutations()
+  const [mealieDraft, setMealieDraft] = useState<string | null>(null)
+  const [mealieToken, setMealieToken] = useState('')
+  const [paprikaEmail, setPaprikaEmail] = useState('')
+  const [paprikaPassword, setPaprikaPassword] = useState('')
+  const [paprikaErr, setPaprikaErr] = useState<string | null>(null)
+  if (!settings) return null
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <FieldLabel>Default Recipes App</FieldLabel>
+        <SegmentedControl
+          value={settings.recipesMode}
+          onChange={(recipesMode) => mutation.mutate({ recipesMode })}
+          options={[
+            { value: 'paprika', label: 'Paprika' },
+            { value: 'mealie', label: 'Mealie' }
+          ]}
+        />
+        <p className="text-sm font-semibold text-ink-soft">
+          You can also long-press the Recipes button in the header to switch between Paprika and Mealie.
+        </p>
+      </div>
+
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
         <FieldLabel>Mealie Server URL</FieldLabel>
         <OskInput
@@ -1372,6 +1613,7 @@ function GeneralTab() {
           </BigButton>
         )}
       </div>
+
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
         <div className="flex items-center justify-between gap-2">
           <FieldLabel>Meal Plan Sync (Meals Today)</FieldLabel>
@@ -1381,7 +1623,6 @@ function GeneralTab() {
         </div>
         <p className="text-sm font-semibold text-ink-soft">
           Automatically pulls your meal plan for the active Recipes app into the Meals Today card and week strip.
-          Long-press the Recipes button on the sidebar to switch between Mealie and Paprika.
         </p>
         {mealSync?.lastError && (
           <p role="status" aria-live="polite" className="text-sm font-bold text-ember-deep">
@@ -1481,73 +1722,236 @@ function GeneralTab() {
           )}
         </div>
       </div>
-      <div>
-        <FieldLabel>Appearance</FieldLabel>
-        <SegmentedControl
-          value={settings.theme}
-          onChange={(theme) => mutation.mutate({ theme })}
-          options={[
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-            { value: 'auto', label: 'Sunset to sunrise' }
-          ]}
-        />
-        {settings.theme === 'auto' && (
-          <p className="mt-2 text-sm font-semibold text-ink-faint">
-            {settings.weather
-              ? `Sun times computed for ${settings.weather.label}.`
-              : 'No location set — using 7:00 pm to 7:00 am. Pick a weather location below for real sun times.'}
+    </div>
+  )
+}
+
+function FamilyHubTab() {
+  return (
+    <div className="flex flex-col gap-6">
+      <FamilyHubSection />
+    </div>
+  )
+}
+
+function GoalsTab({ onOpenFamilyHub }: { onOpenFamilyHub: () => void }) {
+  const { data: hub } = useFamilyHubStatus()
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <FieldLabel>Shared Temple Attendance</FieldLabel>
+          <span className="rounded-full bg-card px-3 py-1 text-sm font-extrabold text-ink-soft">
+            {hub?.connected ? `Connected: ${hub.groupName ?? 'Family'}` : 'Not connected'}
+          </span>
+        </div>
+        <p className="text-base font-semibold text-ink-soft">
+          {hub?.connected
+            ? `Household "${hub.displayName}" is connected to your extended family's shared Temple goal. Attendance counts stay strictly anonymous.`
+            : 'Connect to your Family Hub to join your extended family’s anonymous monthly Temple attendance goal.'}
+        </p>
+        <div>
+          <BigButton variant={hub?.connected ? 'ghost' : 'primary'} onClick={onOpenFamilyHub}>
+            {hub?.connected ? 'Manage Family Hub' : 'Connect Family Hub'}
+          </BigButton>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
+        <FieldLabel>Scripture Study</FieldLabel>
+        <p className="text-base font-semibold text-ink-soft">
+          Scripture study rows (Family Study, per-member, and custom tracks) are stored locally on this display and
+          can be added, edited, or archived directly on the Goals page.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function GratitudeTab({ onOpenFamilyHub }: { onOpenFamilyHub: () => void }) {
+  const { data: settings } = useSettings()
+  const { data: hub } = useFamilyHubStatus()
+  const gratitude = settings?.gratitude ?? { shareWithFamily: true, pinGateAdd: false }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <GratitudeSettingsSection />
+      {gratitude.shareWithFamily && hub && !hub.connected && (
+        <div className="flex flex-col gap-3 rounded-2xl border-2 border-ember-soft bg-paper-deep/50 p-4">
+          <p className="text-base font-bold text-ink">
+            Connect to Family Hub to share your Gratitude Tree with extended family.
           </p>
-        )}
-      </div>
-      <WeatherSection />
-      <ScreensaverSection />
-      <SleepSection />
-      <ParentalLockSection />
-      <CompanionSection />
-      <div>
-        <FieldLabel>Default screen</FieldLabel>
-        <SegmentedControl
-          value={settings.defaultView === 'home' ? 'home' : 'week'}
-          onChange={(defaultView) => mutation.mutate({ defaultView })}
-          options={[
-            { value: 'home', label: 'Home' },
-            { value: 'week', label: 'Week' }
-          ]}
-        />
-      </div>
-      <div>
-        <FieldLabel>Week starts on</FieldLabel>
-        <SegmentedControl
-          value={String(settings.weekStartsOn) as '0' | '1'}
-          onChange={(v) => mutation.mutate({ weekStartsOn: Number(v) as 0 | 1 })}
-          options={[
-            { value: '0', label: 'Sunday' },
-            { value: '1', label: 'Monday' }
-          ]}
-        />
-      </div>
-      <div>
-        <FieldLabel>Time format</FieldLabel>
-        <SegmentedControl
-          value={settings.timeFormat}
-          onChange={(timeFormat) => mutation.mutate({ timeFormat })}
-          options={[
-            { value: '12h', label: '12-hour' },
-            { value: '24h', label: '24-hour' }
-          ]}
-        />
-      </div>
-      <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
-        <span className="flex-1 text-base font-semibold text-ink-soft">
-          Launch OpenSkyLight when the computer starts (installed app only)
-        </span>
+          <div>
+            <BigButton onClick={onOpenFamilyHub}>Connect Family Hub</BigButton>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function GratitudeSettingsSection() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  const gratitude = settings?.gratitude ?? { shareWithFamily: true, pinGateAdd: false }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <FieldLabel>Gratitude Tree</FieldLabel>
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-extrabold text-ink">Share tree with extended family</p>
+          <p className="text-sm font-semibold text-ink-soft">
+            Allows siblings in your Family Hub group to browse and listen to your tree (read-only).
+          </p>
+        </div>
         <Toggle
-          checked={settings.launchOnStartup}
-          onChange={(launchOnStartup) => mutation.mutate({ launchOnStartup })}
-          label="Launch on startup"
+          checked={gratitude.shareWithFamily}
+          onChange={(shareWithFamily) =>
+            mutation.mutate({ gratitude: { ...gratitude, shareWithFamily } })
+          }
+          label="Share tree with extended family"
         />
       </div>
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-extrabold text-ink">Require Parent PIN to add leaves</p>
+          <p className="text-sm font-semibold text-ink-soft">
+            When Parent PIN is enabled, prompts for PIN (or remote Phone Companion unlock) before opening the composer.
+          </p>
+        </div>
+        <Toggle
+          checked={gratitude.pinGateAdd}
+          onChange={(pinGateAdd) => mutation.mutate({ gratitude: { ...gratitude, pinGateAdd } })}
+          label="Require Parent PIN to add leaves"
+        />
+      </div>
+    </div>
+  )
+}
+
+function FamilyHubSection() {
+  const { data: hub } = useFamilyHubStatus()
+  const mut = useFamilyHubMutations()
+  const [serverUrl, setServerUrl] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [editName, setEditName] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+
+  const effectiveServer = serverUrl || hub?.serverUrl || ''
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel>Family Hub (Shared Goals &amp; More)</FieldLabel>
+        <span className="rounded-full bg-card px-3 py-1 text-sm font-extrabold text-ink-soft">
+          {hub?.connected ? `Joined: ${hub.groupName ?? 'Family'}` : 'Not connected'}
+        </span>
+      </div>
+      <p className="text-base font-semibold text-ink-soft">
+        Connect once to unlock shared extended-family features (Temple Attendance goals, Gratitude Tree, and upcoming
+        shared apps like Bargain Finds). Temple attendance stays strictly anonymous.
+      </p>
+
+      {hub?.lastError && (
+        <p role="status" aria-live="polite" className="text-sm font-bold text-ember-deep">
+          Last sync error: {hub.lastError}
+        </p>
+      )}
+      {err && <p className="text-sm font-bold text-ember-deep">{err}</p>}
+
+      {hub?.connected ? (
+        <div className="flex flex-col gap-2.5 rounded-xl bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-base font-bold">
+            <span className="text-ink-soft">
+              Household: <span className="text-ink">{hub.displayName}</span>
+            </span>
+            <span className="text-sm text-ink-faint">{hub.serverUrl}</span>
+          </div>
+          {hub.lastSyncedAt && !hub.lastError && (
+            <p className="text-sm font-bold text-ink-faint">
+              Last synced: {new Date(hub.lastSyncedAt).toLocaleString()}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-44 flex-1">
+              <OskInput
+                value={editName}
+                onChange={setEditName}
+                placeholder="Rename household…"
+              />
+            </div>
+            <BigButton
+              variant="ghost"
+              disabled={!editName.trim() || mut.updateDisplayName.isPending}
+              onClick={() => {
+                setErr(null)
+                mut.updateDisplayName.mutate(
+                  { displayName: editName.trim() },
+                  {
+                    onSuccess: () => setEditName(''),
+                    onError: (e) => setErr(e instanceof Error ? e.message : 'Rename failed')
+                  }
+                )
+              }}
+            >
+              Update name
+            </BigButton>
+            <BigButton
+              variant="ghost"
+              disabled={mut.disconnect.isPending}
+              onClick={() => {
+                setErr(null)
+                mut.disconnect.mutate(undefined)
+              }}
+            >
+              Disconnect
+            </BigButton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-xl bg-card p-3">
+          <OskInput
+            value={serverUrl}
+            onChange={setServerUrl}
+            placeholder="https://hub.example.com"
+          />
+          <OskInput
+            value={inviteCode}
+            onChange={setInviteCode}
+            placeholder="Family invite code (e.g. FAMILY-2026)"
+          />
+          <OskInput
+            value={displayName}
+            onChange={setDisplayName}
+            placeholder="Household display name (e.g. The Smiths)"
+          />
+          <BigButton
+            disabled={!effectiveServer.trim() || !inviteCode.trim() || !displayName.trim() || mut.join.isPending}
+            onClick={() => {
+              setErr(null)
+              mut.join.mutate(
+                {
+                  serverUrl: effectiveServer.trim(),
+                  inviteCode: inviteCode.trim(),
+                  displayName: displayName.trim()
+                },
+                {
+                  onSuccess: () => {
+                    setInviteCode('')
+                    setDisplayName('')
+                  },
+                  onError: (e) => setErr(e instanceof Error ? e.message : 'Could not join group')
+                }
+              )
+            }}
+          >
+            {mut.join.isPending ? 'Joining…' : 'Join Family Hub'}
+          </BigButton>
+        </div>
+      )}
     </div>
   )
 }

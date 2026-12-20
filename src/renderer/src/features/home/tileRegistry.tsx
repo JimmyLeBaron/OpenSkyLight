@@ -6,11 +6,14 @@ import {
   TimerTile,
   ChoresProgressTile,
   ClockTile,
+  GratitudeTreeTile,
   ListTile,
   MealsTile,
   NewsTile,
   PhotoTile,
+  ScriptureStudyTile,
   StarBalancesTile,
+  TempleGoalTile,
   TodayEventsTile,
   WeatherTile,
   WeekAgendaTile,
@@ -23,6 +26,8 @@ export interface TileMeta {
   component: ComponentType<TileProps>
   /** view-mode tap navigates here */
   navTarget?: CalendarViewKind
+  /** tile contains interactive buttons, so HomeView renders a div wrapper instead of button */
+  interactive?: boolean
 }
 
 export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
@@ -95,6 +100,28 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
   timer: {
     label: 'Timers',
     description: 'Countdown timers — set by tap or voice',
-    component: TimerTile
+    component: TimerTile,
+    interactive: true
+  },
+  templeGoal: {
+    label: 'Temple goal',
+    description: 'Shared monthly family temple attendance',
+    component: TempleGoalTile,
+    navTarget: 'goals',
+    interactive: true
+  },
+  scriptureStudy: {
+    label: 'Scripture study',
+    description: "Today's household scripture study check-offs",
+    component: ScriptureStudyTile,
+    navTarget: 'goals',
+    interactive: true
+  },
+  gratitudeTree: {
+    label: 'Gratitude tree',
+    description: 'Recent family gratitude leaves and quick add',
+    component: GratitudeTreeTile,
+    navTarget: 'gratitude',
+    interactive: true
   }
 }

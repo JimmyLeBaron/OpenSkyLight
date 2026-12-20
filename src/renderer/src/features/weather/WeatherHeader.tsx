@@ -50,11 +50,11 @@ export function WeatherButton() {
               const DayIcon = weatherIcon(d.code, true)
               return (
                 <span key={d.date} className="flex flex-col items-center gap-0.5">
-                  <span className="text-[10px] leading-none font-extrabold text-ink-faint uppercase">
+                  <span className="text-xs leading-none font-extrabold text-ink-faint uppercase">
                     {DateTime.fromISO(d.date).toFormat('ccc')}
                   </span>
                   <DayIcon size={17} className="text-ember-deep" />
-                  <span className="text-[11px] leading-none font-bold">
+                  <span className="text-xs leading-none font-bold">
                     {d.high}°<span className="text-ink-faint"> {d.low}°</span>
                   </span>
                 </span>

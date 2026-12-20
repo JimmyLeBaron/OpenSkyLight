@@ -17,6 +17,9 @@ function applyTheme(settings: AppSettings | undefined): void {
     settings.theme === 'dark' ||
     (settings.theme === 'auto' && isNightAt(DateTime.now().setZone(ZONE), weather))
   document.documentElement.classList.toggle('dark', dark)
+  const rawScale = typeof settings.textScale === 'number' && Number.isFinite(settings.textScale) ? settings.textScale : 1
+  const clampedScale = Math.min(1.35, Math.max(0.85, Math.round(rawScale * 100) / 100))
+  document.documentElement.style.setProperty('--app-text-scale', String(clampedScale))
   if (lastSyncedDark !== dark) {
     lastSyncedDark = dark
     void ipcInvoke('kiosk:setTheme', { dark }).catch(() => undefined)

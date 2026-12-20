@@ -9,10 +9,16 @@ import { ipcInvoke } from '../../api/client'
 import {
   useBalances,
   useChoresDay,
+  useFamilyHubStatus,
+  useGratitudeTree,
   useLists,
   useMeals,
   usePeople,
+  useScriptureMonth,
+  useScriptureMutations,
   useSettings,
+  useTempleMonth,
+  useTempleMutations,
   useWeather
 } from '../../api/hooks'
 import { useCalendarData } from '../calendar/useCalendarData'
@@ -22,7 +28,9 @@ import { formatDuration } from '@shared/timer'
 import { startAlarm, stopAlarm } from '../../lib/alarm'
 import { weatherIcon } from '../weather/WeatherHeader'
 import { SLOT_META } from '../meals/Meals'
-import { ZONE } from '../../stores/uiStore'
+import { TempleCircleGrid } from '../goals/TempleCircleGrid'
+import { GratitudeBadge } from '../gratitude/TreeIllustration'
+import { useUi, ZONE } from '../../stores/uiStore'
 import { formatTime, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
 import { CheckIcon } from '../../components/icons'
@@ -96,7 +104,7 @@ export function WeekAgendaTile({ compact }: TileProps) {
           if (occs.length === 0) return null
           return (
             <div key={key} className="flex items-start gap-2">
-              <span className="w-12 shrink-0 pt-0.5 text-xs font-extrabold text-ink-faint uppercase">
+              <span className="w-[4.5em] shrink-0 pt-0.5 text-xs font-extrabold whitespace-nowrap text-ink-faint uppercase">
                 {key === today() ? 'Today' : day.toFormat('ccc d')}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -146,7 +154,7 @@ export function WeatherTile({ tile, compact }: TileProps) {
             const DayIcon = weatherIcon(d.code, true)
             return (
               <span key={d.date} className="flex flex-col items-center gap-0.5">
-                <span className="text-[10px] font-extrabold text-ink-faint uppercase">
+                <span className="text-xs font-extrabold text-ink-faint uppercase">
                   {i === 0 ? 'Now' : DateTime.fromISO(d.date).toFormat('ccc')}
                 </span>
                 <DayIcon size={16} className="text-ember-deep" />
@@ -178,7 +186,7 @@ export function ChoresProgressTile({ compact }: TileProps) {
             return (
               <div key={p.id} className="flex items-center gap-2">
                 <span
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
                   style={{ backgroundColor: p.color, color: textOn(p.color) }}
                 >
                   {initials(p.name)}
@@ -219,7 +227,7 @@ export function StarBalancesTile({ compact }: TileProps) {
           {shown.map((p) => (
             <div key={p.id} className="flex items-center gap-2">
               <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
                 style={{ backgroundColor: p.color, color: textOn(p.color) }}
               >
                 {initials(p.name)}
@@ -279,7 +287,7 @@ export function MealsTile({ compact }: TileProps) {
           {meals.map((m) => (
             <span key={m.slot} className="flex items-center gap-2">
               <span
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold text-white"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
                 style={{ backgroundColor: SLOT_META[m.slot].color }}
               >
                 {SLOT_META[m.slot].letter}
@@ -342,7 +350,7 @@ export function NewsTile({ tile, compact }: TileProps) {
                   {item.title}
                 </span>
                 {item.publishedAt && !compact && (
-                  <span className="block text-[11px] font-bold text-ink-faint">
+                  <span className="block text-xs font-bold text-ink-faint">
                     {DateTime.fromISO(item.publishedAt).toRelative()}
                   </span>
                 )}
@@ -485,7 +493,7 @@ export function BirdNetTile({ tile, compact }: TileProps) {
                 <span className={`block truncate font-bold ${compact ? 'text-sm' : 'text-base'}`}>
                   {det.commonName}
                 </span>
-                <span className="block text-[11px] font-bold text-ink-faint">
+                <span className="block text-xs font-bold text-ink-faint">
                   {Math.round(det.confidence * 100)}% · {DateTime.fromISO(det.timestamp).toRelative()}
                 </span>
               </span>
@@ -617,6 +625,252 @@ export function PhotoTile({ tile }: TileProps) {
   return (
     <div className="-m-4 h-[calc(100%+2rem)] overflow-hidden">
       <img key={src} src={src} alt="" className="h-full w-full object-cover" style={{ animation: 'fade-in 1s ease backwards' }} />
+    </div>
+  )
+}
+
+export function TempleGoalTile({ compact }: TileProps) {
+  const month = DateTime.now().setZone(ZONE).toFormat('yyyy-MM')
+  const monthLabel = DateTime.now().setZone(ZONE).toFormat('LLLL')
+  const setView = useUi((s) => s.setView)
+  const { data: hub } = useFamilyHubStatus()
+  const { data: temple, isPending } = useTempleMonth(month)
+  const mut = useTempleMutations()
+  const [goalDraft, setGoalDraft] = useState(2)
+
+  useEffect(() => {
+    if (temple && !temple.optedIn) {
+      setGoalDraft(temple.lastMonthTarget ?? 2)
+    }
+  }, [temple?.optedIn, temple?.lastMonthTarget])
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setView('goals')}
+        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+      >
+        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+          Temple Goal · {monthLabel}
+        </span>
+        {temple?.optedIn && (
+          <span className="text-xs font-extrabold tabular-nums text-ember">
+            {temple.pooledCompleted ?? 0}/{temple.pooledTarget ?? 0}
+          </span>
+        )}
+      </button>
+
+      {!hub?.connected ? (
+        <button
+          type="button"
+          onClick={() => setView('goals')}
+          className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/40 p-2 text-center text-sm font-bold text-ink-faint"
+        >
+          Connect Family Hub in Settings
+        </button>
+      ) : isPending && !temple ? (
+        <div className="flex flex-1 items-center justify-center text-sm font-bold text-ink-faint">Loading…</div>
+      ) : !temple?.optedIn ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-paper-deep/40 p-2">
+          <p className="text-center text-sm font-extrabold text-ink-soft">
+            Join {monthLabel}&apos;s goal
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGoalDraft((v) => Math.max(1, v - 1))}
+              className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card text-lg font-bold"
+              aria-label="Decrease goal"
+            >
+              −
+            </button>
+            <span className="min-w-7 text-center font-display text-2xl font-semibold tabular-nums">{goalDraft}</span>
+            <button
+              type="button"
+              onClick={() => setGoalDraft((v) => Math.min(200, v + 1))}
+              className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card text-lg font-bold"
+              aria-label="Increase goal"
+            >
+              +
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => mut.setGoal.mutate({ month, targetCount: goalDraft })}
+            disabled={mut.setGoal.isPending}
+            className="pressable rounded-full bg-ember px-4 py-1.5 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            {mut.setGoal.isPending ? 'Joining…' : 'Opt In'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => setView('goals')}
+            className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden py-1"
+          >
+            <TempleCircleGrid
+              target={temple.pooledTarget ?? 0}
+              completed={temple.pooledCompleted ?? 0}
+              compact={compact}
+              tile
+              centered
+            />
+          </button>
+          <div className="mt-2 flex shrink-0 items-center justify-between gap-2 border-t border-line/70 pt-2">
+            <span className="text-base font-extrabold text-ink-soft tabular-nums">
+              You: <span className="text-ink">{temple.myCompleted}/{temple.myTarget ?? 0}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => mut.adjustCount.mutate({ month, delta: 1 })}
+              disabled={mut.adjustCount.isPending}
+              className="pressable min-h-10 rounded-full bg-ember px-5 text-base font-extrabold text-white shadow-sm disabled:opacity-40"
+            >
+              +1
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function ScriptureStudyTile({ compact }: TileProps) {
+  const month = DateTime.now().setZone(ZONE).toFormat('yyyy-MM')
+  const setView = useUi((s) => s.setView)
+  const { data: scripture, isPending } = useScriptureMonth(month)
+  const mut = useScriptureMutations()
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setView('goals')}
+        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+      >
+        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Scripture Study</span>
+        <span className="text-xs font-bold text-ink-faint">Today</span>
+      </button>
+
+      {isPending && !scripture ? (
+        <div className="flex flex-1 items-center justify-center text-sm font-bold text-ink-faint">Loading…</div>
+      ) : !scripture || scripture.tracks.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setView('goals')}
+          className="flex flex-1 items-center justify-center text-center text-sm font-bold text-ink-faint"
+        >
+          Tap to add study tracks
+        </button>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          {scripture.tracks.map((track) => (
+            <button
+              key={track.id}
+              type="button"
+              onClick={() => mut.toggleLog.mutate({ trackId: track.id, date: scripture.today })}
+              className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 px-2.5 py-1.5 text-left"
+            >
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                style={{
+                  borderColor: track.color,
+                  backgroundColor: track.completedToday ? track.color : 'transparent'
+                }}
+              >
+                {track.completedToday && <CheckIcon size={14} style={{ color: textOn(track.color) }} />}
+              </span>
+              <span
+                className={`min-w-0 flex-1 truncate ${compact ? 'text-base' : 'text-lg'} font-bold ${
+                  track.completedToday ? 'text-ink-soft' : 'text-ink'
+                }`}
+              >
+                {track.label}
+              </span>
+              {track.streak > 0 && (
+                <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink-faint">
+                  {track.streak}d
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function GratitudeTreeTile({ compact }: TileProps) {
+  const year = DateTime.now().setZone(ZONE).year
+  const setView = useUi((s) => s.setView)
+  const { data: tree, isPending } = useGratitudeTree('local', year)
+  const recent = (tree?.leaves ?? []).slice(-8).reverse()
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setView('gratitude')}
+        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+      >
+        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Gratitude Tree</span>
+        <span className="text-xs font-bold tabular-nums text-ink-faint">
+          {tree?.leaves.length ?? 0} {tree?.leaves.length === 1 ? 'leaf' : 'leaves'}
+        </span>
+      </button>
+
+      {isPending && !tree ? (
+        <div className="flex flex-1 items-center justify-center text-sm font-bold text-ink-faint">Loading…</div>
+      ) : recent.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setView('gratitude')}
+          className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/40 p-2 text-center text-sm font-bold text-ink-faint"
+        >
+          No leaves yet this year
+        </button>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          {recent.map((leaf) => (
+            <button
+              key={leaf.id}
+              type="button"
+              onClick={() => setView('gratitude')}
+              className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 px-2.5 py-2 text-left"
+            >
+              <GratitudeBadge
+                kind={leaf.kind}
+                authorName={leaf.authorName}
+                color={leaf.authorColor}
+                className="h-10 w-10 shrink-0"
+              />
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate font-extrabold text-ink ${compact ? 'text-xs' : 'text-sm'}`}>
+                  {leaf.authorName}
+                </span>
+                <span className={`block truncate font-semibold text-ink-soft ${compact ? 'text-xs' : 'text-sm'}`}>
+                  {leaf.kind === 'text'
+                    ? leaf.textBody
+                    : leaf.caption || (leaf.kind === 'drawing' ? 'Drawing' : 'Voice message')}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2 flex shrink-0 justify-end border-t border-line/70 pt-2">
+        <button
+          type="button"
+          onClick={() => setView('gratitude')}
+          className="pressable min-h-10 rounded-full bg-ember px-4 text-sm font-extrabold text-white shadow-sm"
+        >
+          + Add Leaf
+        </button>
+      </div>
     </div>
   )
 }

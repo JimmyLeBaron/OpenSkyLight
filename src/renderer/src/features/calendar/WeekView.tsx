@@ -46,7 +46,7 @@ export function WeekView() {
               <span
                 className={`font-display text-3xl ${
                   today
-                    ? 'flex h-11 w-11 items-center justify-center rounded-full bg-ember leading-none text-white'
+                    ? 'flex h-[1.45em] w-[1.45em] shrink-0 items-center justify-center rounded-full bg-ember leading-none text-white'
                     : 'text-ink'
                 }`}
               >

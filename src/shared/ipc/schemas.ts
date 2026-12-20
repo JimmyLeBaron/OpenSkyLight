@@ -97,7 +97,10 @@ const homeTileSchema = z.object({
     'news',
     'camera',
     'birdnet',
-    'timer'
+    'timer',
+    'templeGoal',
+    'scriptureStudy',
+    'gratitudeTree'
   ]),
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0).max(5),
@@ -141,18 +144,22 @@ export const settingsPatchSchema = z.object({
   patch: z
     .object({
       weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
-      defaultView: z.enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'recipes']).optional(),
+      defaultView: z
+        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'goals', 'gratitude', 'recipes'])
+        .optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
       temperatureUnit: z.enum(['f', 'c']).optional(),
       theme: z.enum(['light', 'dark', 'auto']).optional(),
+      textScale: z.number().min(0.85).max(1.35).optional(),
       weather: z.object({ lat: z.number(), lon: z.number(), label: z.string() }).nullable().optional(),
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),
       launchOnStartup: z.boolean().optional(),
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
       recipesMode: z.enum(['paprika', 'mealie']).optional(),
-      mealieUrl: z.string().trim().url().max(500).optional()
+      mealieUrl: z.string().trim().url().max(500).optional(),
+      gratitude: z.object({ shareWithFamily: z.boolean(), pinGateAdd: z.boolean() }).optional()
     })
     .strict()
 })
@@ -283,3 +290,76 @@ export const citySearchSchema = z.object({ query: z.string().trim().min(2).max(8
 export const pinVerifySchema = z.object({ pin: z.string().regex(/^\d{4,8}$/) })
 
 export const pinSetSchema = z.object({ pin: z.string().regex(/^\d{4,8}$/).nullable() })
+
+const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'invalid month (expected YYYY-MM)')
+
+export const familyHubJoinSchema = z.object({
+  serverUrl: z
+    .string()
+    .trim()
+    .url()
+    .max(500)
+    .regex(/^https?:\/\/.+/i, 'Must be an http:// or https:// URL'),
+  inviteCode: z.string().trim().min(1).max(100),
+  displayName: z.string().trim().min(1).max(80)
+})
+
+export const familyHubDisplayNameSchema = z.object({
+  displayName: z.string().trim().min(1).max(80)
+})
+
+export const templeMonthSchema = z.object({ month: yearMonth })
+
+export const templeGoalSetSchema = z.object({
+  month: yearMonth,
+  targetCount: z.number().int().min(1).max(200)
+})
+
+export const templeAdjustSchema = z.object({
+  month: yearMonth,
+  delta: z.union([z.literal(1), z.literal(-1)])
+})
+
+export const scriptureMonthSchema = z.object({ month: yearMonth })
+
+export const scriptureTrackCreateSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  personId: id.nullable().optional(),
+  color: hexColor.optional()
+})
+
+export const scriptureTrackUpdateSchema = z.object({
+  id,
+  label: z.string().trim().min(1).max(80).optional(),
+  color: hexColor.optional(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().optional()
+})
+
+export const scriptureLogToggleSchema = z.object({
+  trackId: id,
+  date: isoDate
+})
+
+const gratitudeYear = z.number().int().min(2000).max(2100)
+
+export const gratitudeHouseholdsSchema = z.object({ year: gratitudeYear })
+
+export const gratitudeTreeSchema = z.object({
+  householdId: z.string().min(1).max(80).nullish(),
+  year: gratitudeYear
+})
+
+export const gratitudeCreateSchema = z.object({
+  year: gratitudeYear,
+  authorMemberId: id.nullish(),
+  authorName: z.string().trim().min(1).max(80),
+  authorColor: hexColor,
+  kind: z.enum(['text', 'drawing', 'voice']),
+  textBody: z.string().max(1000).nullish(),
+  caption: z.string().max(300).nullish(),
+  mediaDataUrl: z.string().max(2_200_000).nullish(),
+  durationMs: z.number().int().min(0).max(31_000).nullish()
+})
+
+export const gratitudeMediaSchema = z.object({ leafId: id })

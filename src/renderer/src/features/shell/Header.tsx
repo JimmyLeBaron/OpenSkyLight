@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { usePeople, useSettings } from '../../api/hooks'
-import { useUi, ZONE } from '../../stores/uiStore'
+import { isCalendarView, useUi, ZONE, type CalendarSubView } from '../../stores/uiStore'
 import { SegmentedControl, IconButton } from '../../components/ui'
 import { ChevronLeftIcon, ChevronRightIcon, GearIcon, PlusIcon } from '../../components/icons'
 import { WeatherButton } from '../weather/WeatherHeader'
@@ -20,7 +20,7 @@ function useNow(): DateTime {
 
 function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 0 | 1): string {
   const d = DateTime.fromISO(focusedDate, { zone: ZONE })
-  if (view === 'home' || view === 'lists' || view === 'recipes') return ''
+  if (view === 'home' || view === 'lists' || view === 'goals' || view === 'gratitude' || view === 'recipes') return ''
   if (view === 'day' || view === 'chores') return d.toFormat('LLL d')
   if (view === 'month') return d.toFormat('LLLL yyyy')
   if (view === 'agenda') return `From ${d.toFormat('LLL d')}`
@@ -33,11 +33,46 @@ function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 
     : `${start.toFormat('LLL d')} – ${end.toFormat('LLL d')}`
 }
 
+type TopNavTab = 'home' | 'calendar' | 'chores' | 'lists' | 'goals' | 'gratitude'
+
+function PeriodNav({
+  view,
+  focusedDate,
+  weekStartsOn,
+  step,
+  goToday
+}: {
+  view: CalendarViewKind
+  focusedDate: string
+  weekStartsOn: 0 | 1
+  step: (direction: 1 | -1) => void
+  goToday: () => void
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1 rounded-2xl bg-paper-deep/70 p-1">
+      <IconButton label="Previous" onClick={() => step(-1)}>
+        <ChevronLeftIcon />
+      </IconButton>
+      <button
+        type="button"
+        onClick={goToday}
+        className="pressable min-w-16 rounded-xl px-2 py-2 text-center text-base font-extrabold text-ink min-[1500px]:min-w-24"
+      >
+        {periodLabel(view, focusedDate, weekStartsOn)}
+      </button>
+      <IconButton label="Next" onClick={() => step(1)}>
+        <ChevronRightIcon />
+      </IconButton>
+    </div>
+  )
+}
+
 export function Header() {
   const now = useNow()
   const { data: settings } = useSettings()
   const { data: people = [] } = usePeople()
   const view = useUi((s) => s.view)
+  const lastCalendarView = useUi((s) => s.lastCalendarView)
   const setView = useUi((s) => s.setView)
   const focusedDate = useUi((s) => s.focusedDate)
   const step = useUi((s) => s.step)
@@ -47,8 +82,13 @@ export function Header() {
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const weekStartsOn = settings?.weekStartsOn ?? 0
   const timeFormat = settings?.timeFormat ?? '12h'
+  const activeTopTab: TopNavTab | '' = isCalendarView(view)
+    ? 'calendar'
+    : view === 'recipes'
+      ? ''
+      : view
   return (
-    <header className="flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5">
+    <header className="kiosk-header flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5">
       {/* Today + a big clock (the header is the only clock since the home
           screen dropped its clock tile); scales down so everything still
           fits on 1280-wide displays */}
@@ -102,45 +142,93 @@ export function Header() {
         </div>
       )}
 
-      {/* period nav (removed from layout where it isn't meaningful — space matters here) */}
-      {view !== 'lists' && view !== 'home' && view !== 'recipes' && (
-        <div className="flex shrink-0 items-center gap-1 rounded-2xl bg-paper-deep/70 p-1">
-          <IconButton label="Previous" onClick={() => step(-1)}>
-            <ChevronLeftIcon />
-          </IconButton>
-          <button
-            type="button"
-            onClick={goToday}
-            className="pressable min-w-16 rounded-xl px-2 py-2 text-center text-base font-extrabold text-ink min-[1500px]:min-w-24"
-          >
-            {periodLabel(view, focusedDate, weekStartsOn)}
-          </button>
-          <IconButton label="Next" onClick={() => step(1)}>
-            <ChevronRightIcon />
-          </IconButton>
-        </div>
+      {/* period nav in main header is only for Chores (Calendar views show it in CalendarSubBar) */}
+      {view === 'chores' && (
+        <PeriodNav
+          view={view}
+          focusedDate={focusedDate}
+          weekStartsOn={weekStartsOn}
+          step={step}
+          goToday={goToday}
+        />
       )}
 
-      <SegmentedControl
-        value={view === 'recipes' ? 'home' : view}
-        onChange={setView}
-        options={[
-          { value: 'home', label: 'Home' },
-          { value: 'day', label: 'Day' },
-          { value: 'week', label: 'Week' },
-          { value: 'month', label: 'Month' },
-          { value: 'agenda', label: 'Agenda' },
-          { value: 'chores', label: 'Chores' },
-          { value: 'lists', label: 'Lists' }
-        ]}
-      />
-
-      <RecipesButton />
+      <div className="flex shrink-0 items-center rounded-2xl bg-paper-deep p-1">
+        {(
+          [
+            { value: 'home', label: 'Home' },
+            { value: 'calendar', label: 'Calendar' },
+            { value: 'chores', label: 'Chores' },
+            { value: 'lists', label: 'Lists' },
+            { value: 'goals', label: 'Goals' },
+            { value: 'gratitude', label: 'Tree' }
+          ] as { value: TopNavTab; label: string }[]
+        ).map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => {
+              if (opt.value === 'calendar') setView(lastCalendarView)
+              else setView(opt.value)
+            }}
+            className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
+              activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+        <RecipesButton />
+      </div>
 
       <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
         <GearIcon size={26} />
       </IconButton>
     </header>
+  )
+}
+
+export function CalendarSubBar() {
+  const { data: settings } = useSettings()
+  const view = useUi((s) => s.view)
+  const setView = useUi((s) => s.setView)
+  const focusedDate = useUi((s) => s.focusedDate)
+  const step = useUi((s) => s.step)
+  const goToday = useUi((s) => s.goToday)
+
+  if (!isCalendarView(view)) return null
+
+  const weekStartsOn = settings?.weekStartsOn ?? 0
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 min-[1500px]:px-5">
+      <SegmentedControl<CalendarSubView>
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'day', label: 'Day' },
+          { value: 'week', label: 'Week' },
+          { value: 'month', label: 'Month' },
+          { value: 'agenda', label: 'Agenda' }
+        ]}
+      />
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={goToday}
+          className="pressable min-h-[60px] rounded-2xl bg-paper-deep/70 px-4 text-base font-extrabold text-ink-soft hover:text-ink"
+        >
+          Today
+        </button>
+        <PeriodNav
+          view={view}
+          focusedDate={focusedDate}
+          weekStartsOn={weekStartsOn}
+          step={step}
+          goToday={goToday}
+        />
+      </div>
+    </div>
   )
 }
 

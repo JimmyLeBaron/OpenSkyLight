@@ -8,6 +8,8 @@ import type { CompanionTokens } from './companionTokens'
 import { pickLanAddresses } from './lanAddress'
 
 const MAX_BODY_BYTES = 64 * 1024
+const MAX_MEDIA_BODY_BYTES = Math.floor(2.5 * 1024 * 1024)
+const LARGE_BODY_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>(['gratitude:createLeaf'])
 const AUTH_FAIL_LIMIT = 30 // failures per IP per minute → 429
 const AUTH_FAIL_WINDOW_MS = 60_000
 
@@ -69,13 +71,13 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     res.end(payload)
   }
 
-  function readBody(req: IncomingMessage): Promise<string | null> {
+  function readBody(req: IncomingMessage, maxBytes: number): Promise<string | null> {
     return new Promise((resolve) => {
       let size = 0
       const chunks: Buffer[] = []
       req.on('data', (chunk: Buffer) => {
         size += chunk.length
-        if (size > MAX_BODY_BYTES) {
+        if (size > maxBytes) {
           resolve(null)
           req.destroy()
           return
@@ -105,7 +107,8 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Unknown channel' } })
       return
     }
-    const body = await readBody(req)
+    const maxBytes = LARGE_BODY_CHANNELS.has(channel) ? MAX_MEDIA_BODY_BYTES : MAX_BODY_BYTES
+    const body = await readBody(req, maxBytes)
     if (body === null) {
       sendJson(res, 413, { ok: false, error: { code: 'TOO_LARGE', message: 'Request too large' } })
       return
@@ -153,7 +156,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     if (ext === '.html') {
       headers['Cache-Control'] = 'no-store'
       headers['Content-Security-Policy'] =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'"
     } else if (clean.includes('assets')) {
       headers['Cache-Control'] = 'public, max-age=31536000, immutable' // vite hashes asset names
     } else {

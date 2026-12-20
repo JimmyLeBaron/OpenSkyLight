@@ -4,6 +4,12 @@ import type { CalendarViewKind, OccurrenceDto } from '@shared/types'
 
 export const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+export type CalendarSubView = 'day' | 'week' | 'month' | 'agenda'
+
+export function isCalendarView(view: CalendarViewKind): view is CalendarSubView {
+  return view === 'day' || view === 'week' || view === 'month' || view === 'agenda'
+}
+
 export type EditorState =
   | { mode: 'closed' }
   | { mode: 'create'; date: string }
@@ -11,6 +17,7 @@ export type EditorState =
 
 interface UiState {
   view: CalendarViewKind
+  lastCalendarView: CalendarSubView
   /** YYYY-MM-DD in the device zone */
   focusedDate: string
   hiddenPeople: string[]
@@ -32,17 +39,22 @@ const today = (): string => DateTime.now().setZone(ZONE).toISODate()!
 
 export const useUi = create<UiState>((set, get) => ({
   view: 'home',
+  lastCalendarView: 'week',
   focusedDate: today(),
   hiddenPeople: [],
   editor: { mode: 'closed' },
   settingsOpen: false,
 
-  setView: (view) => set({ view }),
+  setView: (view) =>
+    set((s) => ({
+      view,
+      lastCalendarView: isCalendarView(view) ? view : s.lastCalendarView
+    })),
   setFocusedDate: (focusedDate) => set({ focusedDate }),
   goToday: () => set({ focusedDate: today() }),
   step: (direction) => {
     const { view, focusedDate } = get()
-    if (view === 'home' || view === 'lists' || view === 'recipes') return
+    if (view === 'home' || view === 'lists' || view === 'goals' || view === 'gratitude' || view === 'recipes') return
     const d = DateTime.fromISO(focusedDate, { zone: ZONE })
     const next =
       view === 'day' || view === 'chores'

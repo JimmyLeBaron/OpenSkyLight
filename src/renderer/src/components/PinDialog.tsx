@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuthStatus } from '../api/hooks'
 import { Dialog } from './ui'
 import { LockIcon } from './icons'
 
@@ -10,7 +11,8 @@ export function PinDialog({
   title,
   error,
   onClose,
-  onSubmit
+  onSubmit,
+  onUnlocked
 }: {
   open: boolean
   title: string
@@ -18,10 +20,21 @@ export function PinDialog({
   error?: string | null
   onClose: () => void
   onSubmit: (pin: string) => void
+  /** Called automatically if the kiosk is unlocked remotely (e.g. Phone Companion). */
+  onUnlocked?: () => void
 }) {
   const [pin, setPin] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
+  const { data: auth } = useAuthStatus()
   const shownError = localError ?? error
+
+  useEffect(() => {
+    if (open && auth?.unlocked && onUnlocked) {
+      setPin('')
+      setLocalError(null)
+      onUnlocked()
+    }
+  }, [open, auth?.unlocked, onUnlocked])
 
   const press = (d: string): void => {
     setLocalError(null)
@@ -73,6 +86,9 @@ export function PinDialog({
             </button>
           ))}
         </div>
+        <p className="text-center text-sm font-semibold text-ink-faint">
+          Or unlock quietly from the Phone Companion
+        </p>
       </div>
     </Dialog>
   )

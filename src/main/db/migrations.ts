@@ -207,6 +207,66 @@ const MIGRATIONS: string[] = [
   ALTER TABLE calendars ADD COLUMN caldav_account_id TEXT REFERENCES caldav_accounts(id);
   ALTER TABLE calendars ADD COLUMN caldav_url TEXT;
   ALTER TABLE calendars ADD COLUMN caldav_ctag TEXT;
+  `,
+  // 003 — Family Goals (local Scripture Study tracks/logs + Temple Attendance cache)
+  `
+  CREATE TABLE scripture_tracks (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    person_id TEXT REFERENCES people(id) ON DELETE SET NULL,
+    color TEXT NOT NULL DEFAULT '#12A594',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE scripture_logs (
+    track_id TEXT NOT NULL REFERENCES scripture_tracks(id) ON DELETE CASCADE,
+    date_iso TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (track_id, date_iso)
+  );
+  CREATE INDEX idx_scripture_logs_date ON scripture_logs(date_iso);
+
+  CREATE TABLE temple_goal_cache (
+    month TEXT PRIMARY KEY,
+    opted_in INTEGER NOT NULL DEFAULT 0,
+    my_target INTEGER,
+    my_completed INTEGER NOT NULL DEFAULT 0,
+    last_month_target INTEGER,
+    pooled_target INTEGER,
+    pooled_completed INTEGER,
+    synced_at TEXT NOT NULL
+  );
+  `,
+  // 004 — Family Gratitude Tree (local leaves + remote sibling cache)
+  `
+  CREATE TABLE gratitude_leaves (
+    id TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL DEFAULT 'local',
+    year INTEGER NOT NULL,
+    author_member_id TEXT,
+    author_name TEXT NOT NULL,
+    author_color TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text_body TEXT,
+    caption TEXT,
+    media_file TEXT,
+    media_mime TEXT,
+    duration_ms INTEGER,
+    created_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX idx_gratitude_leaves_hh_year ON gratitude_leaves(household_id, year);
+
+  CREATE TABLE gratitude_remote_households (
+    household_id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    is_self INTEGER NOT NULL DEFAULT 0,
+    leaf_count INTEGER NOT NULL DEFAULT 0,
+    synced_at TEXT NOT NULL
+  );
   `
 ]
 

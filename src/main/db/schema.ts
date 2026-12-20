@@ -211,3 +211,68 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull() // JSON
 })
+
+export const scriptureTracks = sqliteTable('scripture_tracks', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  personId: text('person_id').references(() => people.id, { onDelete: 'set null' }),
+  color: text('color').notNull().default('#12A594'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull()
+})
+
+export const scriptureLogs = sqliteTable(
+  'scripture_logs',
+  {
+    trackId: text('track_id')
+      .notNull()
+      .references(() => scriptureTracks.id, { onDelete: 'cascade' }),
+    dateIso: text('date_iso').notNull(),
+    completedAt: text('completed_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.trackId, t.dateIso] }), index('idx_scripture_logs_date').on(t.dateIso)]
+)
+
+export const templeGoalCache = sqliteTable('temple_goal_cache', {
+  month: text('month').primaryKey(),
+  optedIn: integer('opted_in', { mode: 'boolean' }).notNull().default(false),
+  myTarget: integer('my_target'),
+  myCompleted: integer('my_completed').notNull().default(0),
+  lastMonthTarget: integer('last_month_target'),
+  pooledTarget: integer('pooled_target'),
+  pooledCompleted: integer('pooled_completed'),
+  syncedAt: text('synced_at').notNull()
+})
+
+export const gratitudeLeaves = sqliteTable(
+  'gratitude_leaves',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id').notNull().default('local'),
+    year: integer('year').notNull(),
+    authorMemberId: text('author_member_id'),
+    authorName: text('author_name').notNull(),
+    authorColor: text('author_color').notNull(),
+    kind: text('kind', { enum: ['text', 'drawing', 'voice'] }).notNull(),
+    textBody: text('text_body'),
+    caption: text('caption'),
+    mediaFile: text('media_file'),
+    mediaMime: text('media_mime'),
+    durationMs: integer('duration_ms'),
+    createdAt: text('created_at').notNull(),
+    deletedAt: text('deleted_at'),
+    syncStatus: text('sync_status', { enum: ['pending', 'synced', 'pending_delete', 'remote'] })
+      .notNull()
+      .default('pending')
+  },
+  (t) => [index('idx_gratitude_leaves_hh_year').on(t.householdId, t.year)]
+)
+
+export const gratitudeRemoteHouseholds = sqliteTable('gratitude_remote_households', {
+  householdId: text('household_id').primaryKey(),
+  displayName: text('display_name').notNull(),
+  isSelf: integer('is_self', { mode: 'boolean' }).notNull().default(false),
+  leafCount: integer('leaf_count').notNull().default(0),
+  syncedAt: text('synced_at').notNull()
+})

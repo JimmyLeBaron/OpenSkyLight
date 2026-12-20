@@ -35,6 +35,9 @@ import { createIcsSync } from './sync/icsSync'
 import { createCaldavSync } from './sync/caldavSync'
 import { createMealSync } from './sync/mealSync'
 import { createSyncManager } from './sync/scheduler'
+import { createFamilyHubService } from './services/familyHubService'
+import { createGoalsService } from './services/goalsService'
+import { createGratitudeService } from './services/gratitudeService'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
 if (process.env.OSL_USER_DATA) {
@@ -74,6 +77,15 @@ if (!gotLock) {
     })
     const icsSync = createIcsSync({ db, deviceTz })
     const mealSync = createMealSync({ db, settings, deviceTz })
+    const familyHub = createFamilyHubService({ db, settings })
+    const goals = createGoalsService({ db, familyHub, deviceTz })
+    const gratitude = createGratitudeService({
+      db,
+      familyHub,
+      settings,
+      mediaDir: join(app.getPath('userData'), 'gratitude-media'),
+      deviceTz
+    })
     const syncManager = createSyncManager({
       db,
       auth: googleAuth,
@@ -82,6 +94,8 @@ if (!gotLock) {
       outbox,
       ics: icsSync,
       meals: mealSync,
+      goals,
+      gratitude,
       broadcast
     })
 
@@ -119,7 +133,10 @@ if (!gotLock) {
       rss: createRssService(),
       camera: cameraService,
       birdnet: createBirdNetService(),
-      companion
+      companion,
+      familyHub,
+      goals,
+      gratitude
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

@@ -72,6 +72,51 @@ export function OskInput({
   )
 }
 
+export function OskTextarea({
+  value,
+  onChange,
+  placeholder,
+  rows = 3,
+  autoFocus,
+  className = ''
+}: {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  rows?: number
+  autoFocus?: boolean
+  className?: string
+}) {
+  const id = useId()
+  const valRef = useRef(value)
+  const cbRef = useRef(onChange)
+  valRef.current = value
+  cbRef.current = onChange
+  const { open, bump, target } = useOsk()
+
+  return (
+    <textarea
+      value={value}
+      placeholder={placeholder}
+      rows={rows}
+      autoFocus={autoFocus}
+      onFocus={(e) => {
+        open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
+        e.target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }}
+      onBlur={() => {
+        // keyboard keys preventDefault on mousedown, so blur means a real tap elsewhere
+        window.setTimeout(() => useOsk.getState().closeIf(id), 150)
+      }}
+      onChange={(e) => {
+        onChange(e.target.value)
+        if (target?.id === id) bump()
+      }}
+      className={`w-full resize-none rounded-2xl border-2 border-line bg-card px-4 py-3 text-xl font-semibold leading-snug text-ink placeholder:text-ink-faint focus:border-ember focus:outline-none ${className}`}
+    />
+  )
+}
+
 const LAYOUTS = {
   default: [
     'q w e r t y u i o p',
@@ -115,7 +160,7 @@ export function OskTray() {
     if (!target) return
     const onClick = (e: MouseEvent): void => {
       const el = e.target as HTMLElement | null
-      if (el?.closest('.osl-osk-tray') || el?.tagName === 'INPUT') return
+      if (el?.closest('.osl-osk-tray') || el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA') return
       close()
     }
     document.addEventListener('click', onClick, true)

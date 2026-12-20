@@ -173,14 +173,11 @@ export function RecipesButton() {
           }
           openMode(mode)
         }}
-        className={`recipes-trigger pressable relative rounded-2xl px-4 py-2.5 text-base font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          view === 'recipes'
-            ? 'bg-card text-ink shadow-card'
-            : 'bg-paper-deep/70 text-ink-soft hover:text-ink'
+        className={`recipes-trigger pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink min-[1500px]:px-3 ${
+          view === 'recipes' ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
         }`}
       >
         Recipes
-        <span aria-hidden="true" className="ml-1.5 inline-block h-2 w-2 rounded-full bg-ember align-middle" />
       </button>
 
       <div

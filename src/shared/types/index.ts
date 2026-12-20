@@ -144,7 +144,17 @@ export interface EventDeleteInput {
   occurrenceStart?: string
 }
 
-export type CalendarViewKind = 'home' | 'day' | 'week' | 'month' | 'agenda' | 'chores' | 'lists' | 'recipes'
+export type CalendarViewKind =
+  | 'home'
+  | 'day'
+  | 'week'
+  | 'month'
+  | 'agenda'
+  | 'chores'
+  | 'lists'
+  | 'goals'
+  | 'gratitude'
+  | 'recipes'
 
 export type HomeTileType =
   | 'todayEvents'
@@ -160,6 +170,9 @@ export type HomeTileType =
   | 'camera'
   | 'birdnet'
   | 'timer'
+  | 'templeGoal'
+  | 'scriptureStudy'
+  | 'gratitudeTree'
 
 export interface HomeTileConfig {
   /** 'list' tiles: which list to show */
@@ -288,6 +301,100 @@ export interface RedemptionDto {
   status: 'pending' | 'granted'
 }
 
+export interface FamilyHubStatusDto {
+  connected: boolean
+  serverUrl: string
+  groupName: string | null
+  householdId: string | null
+  displayName: string | null
+  lastSyncedAt: string | null
+  lastError: string | null
+}
+
+export interface TempleMonthDto {
+  month: string
+  connected: boolean
+  optedIn: boolean
+  myTarget: number | null
+  myCompleted: number
+  lastMonthTarget: number | null
+  pooledTarget: number | null
+  pooledCompleted: number | null
+  syncedAt: string | null
+  offline?: boolean
+}
+
+export interface ScriptureTrackDto {
+  id: string
+  label: string
+  personId: string | null
+  color: string
+  sortOrder: number
+  active: boolean
+}
+
+export interface ScriptureTrackMonthDto extends ScriptureTrackDto {
+  /** ISO dates (YYYY-MM-DD) logged in the requested month */
+  dates: string[]
+  monthCount: number
+  streak: number
+  completedToday: boolean
+}
+
+export interface ScriptureMonthDto {
+  month: string
+  today: string
+  daysInMonth: number
+  tracks: ScriptureTrackMonthDto[]
+}
+
+export type GratitudeLeafKind = 'text' | 'drawing' | 'voice'
+
+export interface GratitudeLeafDto {
+  id: string
+  householdId: string
+  year: number
+  authorMemberId: string | null
+  authorName: string
+  authorColor: string
+  kind: GratitudeLeafKind
+  textBody: string | null
+  caption: string | null
+  mediaMime: string | null
+  hasMedia: boolean
+  durationMs: number | null
+  createdAt: string
+}
+
+export interface GratitudeHouseholdDto {
+  householdId: string
+  displayName: string
+  isSelf: boolean
+  leafCount: number
+}
+
+export interface GratitudeTreeDto {
+  householdId: string
+  displayName: string
+  year: number
+  isSelf: boolean
+  years: number[]
+  leaves: GratitudeLeafDto[]
+  offline?: boolean
+}
+
+export interface GratitudeCreateInput {
+  year: number
+  authorMemberId?: string | null
+  authorName: string
+  authorColor: string
+  kind: GratitudeLeafKind
+  textBody?: string | null
+  caption?: string | null
+  mediaDataUrl?: string | null
+  durationMs?: number | null
+}
+
 export interface AppSettings {
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1
@@ -296,6 +403,8 @@ export interface AppSettings {
   temperatureUnit: 'f' | 'c'
   /** 'auto' = dark from sunset to sunrise (sun times from the weather location) */
   theme: 'light' | 'dark' | 'auto'
+  /** Relative kiosk text size multiplier (0.85..1.35, default 1) */
+  textScale: number
   weather: { lat: number; lon: number; label: string } | null
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
@@ -306,6 +415,8 @@ export interface AppSettings {
   /** Recipes tab default mode and Mealie URL */
   recipesMode: 'paprika' | 'mealie'
   mealieUrl: string
+  /** Family Gratitude Tree sharing & kid-safety preferences */
+  gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
 }
 
 import { DEFAULT_HOME_LAYOUT } from '../home'
@@ -316,6 +427,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   timeFormat: '12h',
   temperatureUnit: 'f',
   theme: 'auto',
+  textScale: 1,
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },
@@ -323,7 +435,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeLayout: DEFAULT_HOME_LAYOUT,
   companion: { enabled: false, port: 8420 },
   recipesMode: 'paprika',
-  mealieUrl: ''
+  mealieUrl: '',
+  gratitude: { shareWithFamily: true, pinGateAdd: false }
 }
 
 /** Touch-friendly person color palette (Skylight-style) */

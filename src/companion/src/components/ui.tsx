@@ -75,11 +75,13 @@ export function PrimaryButton({
   children,
   onClick,
   disabled,
+  className = '',
   type = 'button'
 }: {
   children: ReactNode
   onClick?: () => void
   disabled?: boolean
+  className?: string
   type?: 'button' | 'submit'
 }) {
   return (
@@ -87,7 +89,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="pressable min-h-11 rounded-xl bg-ember px-4 text-base font-extrabold text-white disabled:opacity-40"
+      className={`pressable min-h-11 rounded-xl bg-ember px-4 text-base font-extrabold text-white disabled:opacity-40 ${className}`}
     >
       {children}
     </button>
@@ -97,17 +99,22 @@ export function PrimaryButton({
 export function GhostButton({
   children,
   onClick,
+  disabled,
+  className = '',
   type = 'button'
 }: {
   children: ReactNode
   onClick?: () => void
+  disabled?: boolean
+  className?: string
   type?: 'button' | 'submit'
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
-      className="pressable min-h-11 rounded-xl bg-paper-deep px-4 text-base font-extrabold text-ink-soft"
+      disabled={disabled}
+      className={`pressable min-h-11 rounded-xl bg-paper-deep px-4 text-base font-extrabold text-ink-soft disabled:opacity-40 ${className}`}
     >
       {children}
     </button>

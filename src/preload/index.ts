@@ -22,7 +22,10 @@ const ALLOWED_INVOKE_PREFIXES = [
   'rss:',
   'camera:',
   'companion:',
-  'birdnet:'
+  'birdnet:',
+  'familyHub:',
+  'goals:',
+  'gratitude:'
 ]
 const PUSH_PREFIX = 'push:'
 

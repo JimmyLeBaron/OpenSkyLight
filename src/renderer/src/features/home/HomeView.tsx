@@ -85,7 +85,21 @@ export function HomeView() {
           const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
           const isActive = grid.activeTileId === tile.id
           if (!editing) {
-            const navTarget = TILE_REGISTRY[tile.type].navTarget
+            const meta = TILE_REGISTRY[tile.type]
+            const navTarget = meta.navTarget
+            if (meta.interactive) {
+              return (
+                <div
+                  key={tile.id}
+                  data-tile-id={tile.id}
+                  data-tile-type={tile.type}
+                  style={grid.tileStyle(tile)}
+                  className="animate-rise rounded-card bg-card p-4 text-left shadow-card overflow-hidden"
+                >
+                  <TileBody tile={tile} compact={compact} />
+                </div>
+              )
+            }
             return (
               <button
                 key={tile.id}

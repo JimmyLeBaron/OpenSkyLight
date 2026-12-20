@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PERSON_COLORS } from '@shared/types'
 import { rpc } from '../api/client'
@@ -10,9 +10,45 @@ function useCompanionInvalidate() {
   }
 }
 
+type CompanionSettingsTab =
+  | 'general'
+  | 'family'
+  | 'calendars'
+  | 'recipes'
+  | 'familyHub'
+  | 'goals'
+  | 'gratitude'
+
+const COMPANION_SETTINGS_TABS: { id: CompanionSettingsTab; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'family', label: 'Family' },
+  { id: 'calendars', label: 'Calendars' },
+  { id: 'recipes', label: 'Recipes' },
+  { id: 'familyHub', label: 'Family Hub' },
+  { id: 'goals', label: 'Goals' },
+  { id: 'gratitude', label: 'Gratitude' }
+]
+
 export function SettingsPage() {
   const invalidate = useCompanionInvalidate()
+  const [tab, setTab] = useState<CompanionSettingsTab>('general')
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const idPrefix = useId()
+  const tabRefs = useRef<Partial<Record<CompanionSettingsTab, HTMLButtonElement | null>>>({})
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number): void => {
+    let nextIdx: number | null = null
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % COMPANION_SETTINGS_TABS.length
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
+      nextIdx = (idx - 1 + COMPANION_SETTINGS_TABS.length) % COMPANION_SETTINGS_TABS.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = COMPANION_SETTINGS_TABS.length - 1
+    if (nextIdx === null) return
+    e.preventDefault()
+    const nextTab = COMPANION_SETTINGS_TABS[nextIdx].id
+    setTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
+  }
 
   const { data: settings } = useQuery({
     queryKey: ['settings'],
@@ -38,6 +74,10 @@ export function SettingsPage() {
     queryKey: ['mealSyncStatus'],
     queryFn: () => rpc('meals:getSyncStatus', undefined)
   })
+  const { data: familyHubStatus } = useQuery({
+    queryKey: ['familyHubStatus'],
+    queryFn: () => rpc('familyHub:getStatus', undefined)
+  })
   const { data: brightness } = useQuery({
     queryKey: ['kioskBrightness'],
     queryFn: () => rpc('kiosk:getBrightness', undefined),
@@ -62,8 +102,10 @@ export function SettingsPage() {
     onSuccess: () => setStatusMsg('Calendar sync started.')
   })
 
+  const panelId = `${idPrefix}-panel`
+
   return (
-    <div className="flex flex-col gap-5 pb-6">
+    <div className="flex flex-col gap-4 pb-6">
       {statusMsg && (
         <div
           role="status"
@@ -74,59 +116,159 @@ export function SettingsPage() {
         </div>
       )}
 
-      {/* 1. Display, Theme & Recipes */}
-      {settings && (
-        <DisplaySection
-          settings={settings}
-          onSave={(patch) => patchSettings.mutate(patch)}
-          brightness={brightness ?? null}
-          onBrightnessChange={(value) => setBrightness.mutate(value)}
-        />
-      )}
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto rounded-2xl bg-paper-deep/70 p-1.5"
+      >
+        {COMPANION_SETTINGS_TABS.map((t, idx) => {
+          const active = tab === t.id
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el
+              }}
+              id={`${idPrefix}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={panelId}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={`pressable min-h-10 shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                active
+                  ? 'bg-card text-ink shadow-card ring-1 ring-line'
+                  : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
 
-      {/* 2. Weather Location */}
-      {settings && (
-        <WeatherSection
-          currentLabel={settings.weather?.label ?? null}
-          onSelect={(loc) => patchSettings.mutate({ weather: loc })}
-        />
-      )}
+      <div
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={`${idPrefix}-tab-${tab}`}
+        className="flex flex-col gap-5"
+      >
+        {tab === 'general' && (
+          <>
+            {settings && (
+              <DisplaySection
+                settings={settings}
+                onSave={(patch) => patchSettings.mutate(patch)}
+                brightness={brightness ?? null}
+                onBrightnessChange={(value) => setBrightness.mutate(value)}
+              />
+            )}
+            {settings && (
+              <ClockFormatSection
+                timeFormat={settings.timeFormat}
+                onSave={(patch) => patchSettings.mutate(patch)}
+              />
+            )}
+            {settings && (
+              <WeatherSection
+                currentLabel={settings.weather?.label ?? null}
+                onSelect={(loc) => patchSettings.mutate({ weather: loc })}
+              />
+            )}
+          </>
+        )}
 
-      {/* 2. Meal Plan Sync (Mealie & Paprika) */}
-      <MealSyncPhoneSection
-        status={mealSyncStatus ?? null}
-        onNotify={setStatusMsg}
-        onRefresh={() => invalidate(['mealSyncStatus'])}
-      />
+        {tab === 'family' && (
+          <FamilyPhoneSection
+            people={people}
+            onRefresh={() => invalidate(['people'])}
+          />
+        )}
 
-      {/* 3. Apple iCloud / CalDAV (Two-Way) */}
-      <CaldavPhoneSection
-        accounts={caldavStatus?.accounts ?? []}
-        onNotify={setStatusMsg}
-        onRefresh={() => invalidate(['caldavStatus', 'calendars', 'caldavRemote'])}
-      />
+        {tab === 'calendars' && (
+          <>
+            {settings && (
+              <CalendarPrefsSection
+                weekStartsOn={settings.weekStartsOn}
+                onSave={(patch) => patchSettings.mutate(patch)}
+              />
+            )}
+            <CalendarsListSection
+              calendars={calendars}
+              onSyncNow={() => syncNow.mutate()}
+              syncing={syncNow.isPending}
+              onRefresh={() => invalidate(['calendars'])}
+              onNotify={setStatusMsg}
+            />
+            <CaldavPhoneSection
+              accounts={caldavStatus?.accounts ?? []}
+              onNotify={setStatusMsg}
+              onRefresh={() => invalidate(['caldavStatus', 'calendars', 'caldavRemote'])}
+            />
+            <GooglePhoneSection
+              status={googleStatus ?? null}
+              onNotify={setStatusMsg}
+              onRefresh={() => invalidate(['googleStatus', 'calendars', 'googleRemote'])}
+            />
+          </>
+        )}
 
-      {/* 4. Google Calendar (Phone OAuth) */}
-      <GooglePhoneSection
-        status={googleStatus ?? null}
-        onNotify={setStatusMsg}
-        onRefresh={() => invalidate(['googleStatus', 'calendars', 'googleRemote'])}
-      />
+        {tab === 'recipes' && (
+          <>
+            {settings && (
+              <RecipesAppPhoneSection
+                settings={settings}
+                onSave={(patch) => patchSettings.mutate(patch)}
+              />
+            )}
+            <MealSyncPhoneSection
+              status={mealSyncStatus ?? null}
+              onNotify={setStatusMsg}
+              onRefresh={() => invalidate(['mealSyncStatus'])}
+            />
+          </>
+        )}
 
-      {/* 5. ICS / Webcal Feed + Existing Calendars */}
-      <CalendarsListSection
-        calendars={calendars}
-        onSyncNow={() => syncNow.mutate()}
-        syncing={syncNow.isPending}
-        onRefresh={() => invalidate(['calendars'])}
-        onNotify={setStatusMsg}
-      />
+        {tab === 'familyHub' && (
+          <FamilyHubPhoneSection
+            status={familyHubStatus ?? null}
+            onNotify={setStatusMsg}
+            onRefresh={() => invalidate(['familyHubStatus', 'templeMonth', 'gratitudeHouseholds', 'gratitudeTree'])}
+          />
+        )}
 
-      {/* 6. Family Members */}
-      <FamilyPhoneSection
-        people={people}
-        onRefresh={() => invalidate(['people'])}
-      />
+        {tab === 'goals' && (
+          <GoalsPhoneSection
+            status={familyHubStatus ?? null}
+            onOpenFamilyHub={() => setTab('familyHub')}
+          />
+        )}
+
+        {tab === 'gratitude' && settings && (
+          <>
+            <GratitudePhoneSection
+              gratitude={settings.gratitude ?? { shareWithFamily: true, pinGateAdd: false }}
+              onSave={(gratitude) => patchSettings.mutate({ gratitude })}
+            />
+            {(settings.gratitude?.shareWithFamily ?? true) && familyHubStatus && !familyHubStatus.connected && (
+              <section className="rounded-2xl border-2 border-ember-soft bg-card p-4 shadow-card">
+                <p className="mb-3 text-sm font-bold text-ink">
+                  Connect to Family Hub to share your Gratitude Tree with extended family.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab('familyHub')}
+                  className="pressable min-h-11 rounded-xl bg-ember px-4 text-sm font-extrabold text-white"
+                >
+                  Connect Family Hub
+                </button>
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -142,55 +284,16 @@ function DisplaySection({
   brightness: { supported: boolean; value: number | null; error?: string } | null
   onBrightnessChange: (value: number) => void
 }) {
-  const [mealieUrl, setMealieUrl] = useState(settings.mealieUrl)
   const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
-  const mealieInputId = useId()
   const brightnessId = useId()
   const displayBrightness = brightnessDraft ?? brightness?.value ?? 50
 
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
-      <h2 className="mb-3 font-display text-lg font-semibold">Display &amp; Recipes</h2>
+      <h2 className="mb-3 font-display text-lg font-semibold">Display</h2>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
-              Display Brightness
-            </label>
-            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
-              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
-            </span>
-          </div>
-          {brightness?.supported ? (
-            <input
-              id={brightnessId}
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={displayBrightness}
-              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
-              onPointerUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              onKeyUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              className="h-12 w-full cursor-pointer accent-ember"
-            />
-          ) : (
-            <p className="text-xs font-semibold text-ink-faint">
-              {brightness?.error ?? 'No DDC/CI external display detected.'}
-            </p>
-          )}
-        </div>
-
         <fieldset>
-          <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Theme</legend>
+          <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Appearance</legend>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
@@ -221,7 +324,50 @@ function DisplaySection({
           </div>
         </fieldset>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 border-t border-line/60 pt-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-extrabold text-ink-soft">Kiosk Text Size</span>
+            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
+              {Math.round((settings.textScale ?? 1) * 100)}%
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={(settings.textScale ?? 1) <= 0.85}
+              onClick={() =>
+                onSave({
+                  textScale: Math.max(0.85, Math.round(((settings.textScale ?? 1) - 0.05) * 20) / 20)
+                })
+              }
+              className="pressable min-h-11 flex-1 rounded-xl border border-line bg-paper text-base font-extrabold text-ink disabled:opacity-35"
+            >
+              A−
+            </button>
+            <button
+              type="button"
+              disabled={(settings.textScale ?? 1) >= 1.35}
+              onClick={() =>
+                onSave({
+                  textScale: Math.min(1.35, Math.round(((settings.textScale ?? 1) + 0.05) * 20) / 20)
+                })
+              }
+              className="pressable min-h-11 flex-1 rounded-xl border border-line bg-paper text-base font-extrabold text-ink disabled:opacity-35"
+            >
+              A+
+            </button>
+            <button
+              type="button"
+              disabled={Math.round((settings.textScale ?? 1) * 100) === 100}
+              onClick={() => onSave({ textScale: 1 })}
+              className="pressable min-h-11 rounded-xl border border-line bg-paper-deep px-3 text-sm font-extrabold text-ink-soft disabled:opacity-35"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5 border-t border-line/60 pt-4">
           <div className="flex items-center justify-between">
             <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
               Display Brightness
@@ -257,7 +403,108 @@ function DisplaySection({
             </p>
           )}
         </div>
+      </div>
+    </section>
+  )
+}
 
+function ClockFormatSection({
+  timeFormat,
+  onSave
+}: {
+  timeFormat: '12h' | '24h'
+  onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <h2 className="mb-3 font-display text-lg font-semibold">Clock &amp; Format</h2>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Time Format</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(['12h', '24h'] as const).map((fmt) => (
+            <label
+              key={fmt}
+              className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
+                timeFormat === fmt
+                  ? 'border-ember bg-ember/12 text-ember-deep'
+                  : 'border-line bg-paper text-ink-soft'
+              }`}
+            >
+              <input
+                type="radio"
+                name="timeFormat"
+                value={fmt}
+                checked={timeFormat === fmt}
+                onChange={() => onSave({ timeFormat: fmt })}
+                className="sr-only"
+              />
+              {fmt}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </section>
+  )
+}
+
+function CalendarPrefsSection({
+  weekStartsOn,
+  onSave
+}: {
+  weekStartsOn: 0 | 1
+  onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <h2 className="mb-3 font-display text-lg font-semibold">Calendar Preferences</h2>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Week Starts</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { value: 0, label: 'Sun' },
+              { value: 1, label: 'Mon' }
+            ] as const
+          ).map((opt) => (
+            <label
+              key={opt.value}
+              className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
+                weekStartsOn === opt.value
+                  ? 'border-ember bg-ember/12 text-ember-deep'
+                  : 'border-line bg-paper text-ink-soft'
+              }`}
+            >
+              <input
+                type="radio"
+                name="weekStartsOn"
+                value={opt.value}
+                checked={weekStartsOn === opt.value}
+                onChange={() => onSave({ weekStartsOn: opt.value })}
+                className="sr-only"
+              />
+              {opt.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </section>
+  )
+}
+
+function RecipesAppPhoneSection({
+  settings,
+  onSave
+}: {
+  settings: Awaited<ReturnType<typeof rpc<'settings:getAll'>>>
+  onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
+}) {
+  const [mealieUrl, setMealieUrl] = useState(settings.mealieUrl)
+  const mealieInputId = useId()
+
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <h2 className="mb-3 font-display text-lg font-semibold">Recipes App</h2>
+      <div className="flex flex-col gap-4">
         <fieldset>
           <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Default Recipes App</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -289,145 +536,12 @@ function DisplaySection({
           </div>
         </fieldset>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
-              Display Brightness
-            </label>
-            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
-              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
-            </span>
-          </div>
-          {brightness?.supported ? (
-            <input
-              id={brightnessId}
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={displayBrightness}
-              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
-              onPointerUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              onKeyUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              className="h-12 w-full cursor-pointer accent-ember"
-            />
-          ) : (
-            <p className="text-xs font-semibold text-ink-faint">
-              {brightness?.error ?? 'No DDC/CI external display detected.'}
-            </p>
-          )}
-        </div>
-
-        <fieldset>
-            <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Time Format</legend>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(['12h', '24h'] as const).map((fmt) => (
-                <label
-                  key={fmt}
-                  className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
-                    settings.timeFormat === fmt
-                      ? 'border-ember bg-ember/12 text-ember-deep'
-                      : 'border-line bg-paper text-ink-soft'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="timeFormat"
-                    value={fmt}
-                    checked={settings.timeFormat === fmt}
-                    onChange={() => onSave({ timeFormat: fmt })}
-                    className="sr-only"
-                  />
-                  {fmt}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <label htmlFor={brightnessId} className="text-sm font-extrabold text-ink-soft">
-              Display Brightness
-            </label>
-            <span className="text-sm font-extrabold tabular-nums text-ink-soft">
-              {brightness?.supported ? `${displayBrightness}%` : 'Unavailable'}
-            </span>
-          </div>
-          {brightness?.supported ? (
-            <input
-              id={brightnessId}
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={displayBrightness}
-              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
-              onPointerUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              onKeyUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              className="h-12 w-full cursor-pointer accent-ember"
-            />
-          ) : (
-            <p className="text-xs font-semibold text-ink-faint">
-              {brightness?.error ?? 'No DDC/CI external display detected.'}
-            </p>
-          )}
-        </div>
-
-        <fieldset>
-            <legend className="mb-1.5 text-sm font-extrabold text-ink-soft">Week Starts</legend>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { value: 0, label: 'Sun' },
-                  { value: 1, label: 'Mon' }
-                ] as const
-              ).map((opt) => (
-                <label
-                  key={opt.value}
-                  className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
-                    settings.weekStartsOn === opt.value
-                      ? 'border-ember bg-ember/12 text-ember-deep'
-                      : 'border-line bg-paper text-ink-soft'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="weekStartsOn"
-                    value={opt.value}
-                    checked={settings.weekStartsOn === opt.value}
-                    onChange={() => onSave({ weekStartsOn: opt.value })}
-                    className="sr-only"
-                  />
-                  {opt.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (mealieUrl.trim()) onSave({ mealieUrl: mealieUrl.trim() })
           }}
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-2 border-t border-line/60 pt-4"
         >
           <label htmlFor={mealieInputId} className="text-sm font-extrabold text-ink-soft">
             Mealie Server URL
@@ -456,6 +570,52 @@ function DisplaySection({
         </form>
       </div>
     </section>
+  )
+}
+
+function GoalsPhoneSection({
+  status,
+  onOpenFamilyHub
+}: {
+  status: {
+    connected: boolean
+    groupName: string | null
+    displayName: string | null
+  } | null
+  onOpenFamilyHub: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold">Shared Temple Attendance</h2>
+          <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs font-extrabold text-ink-soft">
+            {status?.connected ? status.groupName ?? 'Connected' : 'Not connected'}
+          </span>
+        </div>
+        <p className="mb-3 text-sm font-semibold text-ink-soft">
+          {status?.connected
+            ? `Household "${status.displayName}" is connected. Temple attendance stays strictly anonymous.`
+            : 'Connect to Family Hub to join your extended family’s anonymous monthly Temple attendance goal.'}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenFamilyHub}
+          className={`pressable min-h-11 rounded-xl px-4 text-sm font-extrabold ${
+            status?.connected ? 'bg-paper-deep text-ink' : 'bg-ember text-white'
+          }`}
+        >
+          {status?.connected ? 'Manage Family Hub' : 'Connect Family Hub'}
+        </button>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+        <h2 className="mb-1 font-display text-lg font-semibold">Scripture Study</h2>
+        <p className="text-sm font-semibold text-ink-soft">
+          Monthly Temple goals and local Scripture Study rows are managed directly in the Goals tab.
+        </p>
+      </section>
+    </div>
   )
 }
 
@@ -1429,6 +1589,200 @@ function FamilyPhoneSection({
           Add Family Member
         </button>
       </form>
+    </section>
+  )
+}
+
+function GratitudePhoneSection({
+  gratitude,
+  onSave
+}: {
+  gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
+  onSave: (next: { shareWithFamily: boolean; pinGateAdd: boolean }) => void
+}) {
+  return (
+    <section className="rounded-card bg-card p-4 shadow-card">
+      <h2 className="mb-3 font-display text-lg font-semibold">Gratitude Tree</h2>
+      <div className="flex flex-col gap-3">
+        <label className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-extrabold text-ink">Share with extended family</div>
+            <div className="text-xs font-semibold text-ink-soft">
+              Siblings can view and listen to your tree (read-only).
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={gratitude.shareWithFamily}
+            onChange={(e) => onSave({ ...gratitude, shareWithFamily: e.target.checked })}
+            className="h-6 w-6 accent-ember"
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-extrabold text-ink">Require Parent PIN to add leaves</div>
+            <div className="text-xs font-semibold text-ink-soft">
+              Parents can unlock the kiosk quietly from this phone.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={gratitude.pinGateAdd}
+            onChange={(e) => onSave({ ...gratitude, pinGateAdd: e.target.checked })}
+            className="h-6 w-6 accent-ember"
+          />
+        </label>
+      </div>
+    </section>
+  )
+}
+
+function FamilyHubPhoneSection({
+  status,
+  onNotify,
+  onRefresh
+}: {
+  status: {
+    connected: boolean
+    serverUrl: string
+    groupName: string | null
+    displayName: string | null
+    lastError: string | null
+  } | null
+  onNotify: (msg: string) => void
+  onRefresh: () => void
+}) {
+  const [serverUrl, setServerUrl] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [editName, setEditName] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+
+  const join = useMutation({
+    mutationFn: (input: { serverUrl: string; inviteCode: string; displayName: string }) =>
+      rpc('familyHub:join', input),
+    onSuccess: () => {
+      setErr(null)
+      setInviteCode('')
+      setDisplayName('')
+      onRefresh()
+      onNotify('Joined Family Hub.')
+    },
+    onError: (e) => setErr(e instanceof Error ? e.message : 'Could not join Family Hub')
+  })
+
+  const rename = useMutation({
+    mutationFn: (name: string) => rpc('familyHub:updateDisplayName', { displayName: name }),
+    onSuccess: () => {
+      setErr(null)
+      setEditName('')
+      onRefresh()
+      onNotify('Household name updated.')
+    },
+    onError: (e) => setErr(e instanceof Error ? e.message : 'Rename failed')
+  })
+
+  const disconnect = useMutation({
+    mutationFn: () => rpc('familyHub:disconnect', undefined),
+    onSuccess: () => {
+      setErr(null)
+      onRefresh()
+      onNotify('Disconnected from Family Hub.')
+    }
+  })
+
+  return (
+    <section className="rounded-card bg-card p-4 shadow-card">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-semibold">Family Hub</h2>
+        <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-sm font-extrabold text-ink-soft">
+          {status?.connected ? status.groupName ?? 'Connected' : 'Not connected'}
+        </span>
+      </div>
+      <p className="mb-3 text-sm font-semibold text-ink-soft">
+        Shared extended-family connection for Temple Attendance goals (strictly anonymous) and future shared features.
+      </p>
+      {(err || status?.lastError) && (
+        <p className="mb-2 text-sm font-bold text-ember-deep">{err ?? status?.lastError}</p>
+      )}
+
+      {status?.connected ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-bold text-ink">
+            Household: <span className="font-extrabold">{status.displayName}</span>
+          </p>
+          <p className="text-sm font-semibold text-ink-faint">{status.serverUrl}</p>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!editName.trim()) return
+              rename.mutate(editName.trim())
+            }}
+          >
+            <input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="New household name"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm font-semibold"
+            />
+            <button
+              type="submit"
+              disabled={!editName.trim() || rename.isPending}
+              className="pressable rounded-xl bg-paper-deep px-3 py-2 text-xs font-extrabold text-ink disabled:opacity-40"
+            >
+              Rename
+            </button>
+          </form>
+          <button
+            type="button"
+            onClick={() => disconnect.mutate()}
+            disabled={disconnect.isPending}
+            className="pressable mt-1 self-start rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-ink-soft"
+          >
+            Disconnect
+          </button>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!serverUrl.trim() || !inviteCode.trim() || !displayName.trim()) return
+            join.mutate({
+              serverUrl: serverUrl.trim(),
+              inviteCode: inviteCode.trim(),
+              displayName: displayName.trim()
+            })
+          }}
+        >
+          <input
+            value={serverUrl}
+            onChange={(e) => setServerUrl(e.target.value)}
+            placeholder="https://hub.example.com"
+            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
+          />
+          <input
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            placeholder="Invite code (e.g. FAMILY-2026)"
+            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
+          />
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="Household name (e.g. The Smiths)"
+            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
+          />
+          <button
+            type="submit"
+            disabled={!serverUrl.trim() || !inviteCode.trim() || !displayName.trim() || join.isPending}
+            className="pressable min-h-11 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            {join.isPending ? 'Joining…' : 'Join Family Hub'}
+          </button>
+        </form>
+      )}
     </section>
   )
 }

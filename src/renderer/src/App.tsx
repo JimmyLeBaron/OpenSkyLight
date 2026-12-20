@@ -3,7 +3,7 @@ import { usePushInvalidation, useSettings } from './api/hooks'
 import { useTheme } from './lib/useTheme'
 import { useUi } from './stores/uiStore'
 import { HomeView } from './features/home/HomeView'
-import { Header, Fab } from './features/shell/Header'
+import { CalendarSubBar, Header, Fab } from './features/shell/Header'
 import { Toasts } from './features/shell/Toasts'
 import { UpdateBanner } from './features/shell/UpdateBanner'
 import { WeekView } from './features/calendar/WeekView'
@@ -12,6 +12,8 @@ import { MonthView } from './features/calendar/MonthView'
 import { AgendaView } from './features/calendar/AgendaView'
 import { ChoresView } from './features/chores/ChoresView'
 import { ListsView } from './features/lists/ListsView'
+import { GoalsView } from './features/goals/GoalsView'
+import { GratitudeView } from './features/gratitude/GratitudeView'
 import { MealieView } from './features/recipes/MealieView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -43,6 +45,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col" data-app-ready={ready ? 'true' : undefined}>
       <Header />
+      <CalendarSubBar />
       <main className="min-h-0 flex-1">
         {view === 'home' && <HomeView />}
         {view === 'week' && <WeekView />}
@@ -51,9 +54,16 @@ export default function App() {
         {view === 'agenda' && <AgendaView />}
         {view === 'chores' && <ChoresView />}
         {view === 'lists' && <ListsView />}
+        {view === 'goals' && <GoalsView />}
+        {view === 'gratitude' && <GratitudeView />}
         {view === 'recipes' && <MealieView />}
       </main>
-      {view !== 'chores' && view !== 'lists' && view !== 'home' && view !== 'recipes' && <Fab />}
+      {view !== 'chores' &&
+        view !== 'lists' &&
+        view !== 'goals' &&
+        view !== 'gratitude' &&
+        view !== 'home' &&
+        view !== 'recipes' && <Fab />}
       <EventEditor />
       <SettingsSheet />
       <OskTray />

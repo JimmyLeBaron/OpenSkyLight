@@ -55,7 +55,7 @@ export function MealStrip({
           {meals.map((m) => (
             <span key={m.slot} className={`flex items-center gap-1.5 ${compact ? 'text-xs' : 'text-sm'}`}>
               <span
-                className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold text-white"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
                 style={{ backgroundColor: SLOT_META[m.slot].color }}
               >
                 {SLOT_META[m.slot].letter}

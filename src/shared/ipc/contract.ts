@@ -11,6 +11,11 @@ import type {
   EventDeleteInput,
   EventDto,
   EventUpdateInput,
+  FamilyHubStatusDto,
+  GratitudeCreateInput,
+  GratitudeHouseholdDto,
+  GratitudeLeafDto,
+  GratitudeTreeDto,
   ListDto,
   ListItemDto,
   ListKind,
@@ -22,7 +27,10 @@ import type {
   PersonUpdateInput,
   RedemptionDto,
   RewardDto,
-  StarBalanceDto
+  ScriptureMonthDto,
+  ScriptureTrackDto,
+  StarBalanceDto,
+  TempleMonthDto
 } from '../types'
 
 /**
@@ -232,6 +240,36 @@ export type IpcContract = {
   'auth:setPin': { req: { pin: string | null }; res: void }
   'auth:lock': { req: void; res: void }
 
+  'familyHub:getStatus': { req: void; res: FamilyHubStatusDto }
+  'familyHub:join': {
+    req: { serverUrl: string; inviteCode: string; displayName: string }
+    res: FamilyHubStatusDto
+  }
+  'familyHub:updateDisplayName': { req: { displayName: string }; res: FamilyHubStatusDto }
+  'familyHub:disconnect': { req: void; res: void }
+
+  'goals:getTempleMonth': { req: { month: string }; res: TempleMonthDto }
+  'goals:setTempleGoal': { req: { month: string; targetCount: number }; res: TempleMonthDto }
+  'goals:adjustTempleCount': { req: { month: string; delta: 1 | -1 }; res: TempleMonthDto }
+  'goals:listScriptureTracks': { req: void; res: ScriptureTrackDto[] }
+  'goals:getScriptureMonth': { req: { month: string }; res: ScriptureMonthDto }
+  'goals:createScriptureTrack': {
+    req: { label: string; personId?: string | null; color?: string }
+    res: ScriptureTrackDto
+  }
+  'goals:updateScriptureTrack': {
+    req: { id: string; label?: string; color?: string; active?: boolean; sortOrder?: number }
+    res: ScriptureTrackDto
+  }
+  'goals:deleteScriptureTrack': { req: { id: string }; res: void }
+  'goals:toggleScriptureLog': { req: { trackId: string; date: string }; res: { completed: boolean } }
+
+  'gratitude:listHouseholds': { req: { year: number }; res: GratitudeHouseholdDto[] }
+  'gratitude:getTree': { req: { householdId?: string | null; year: number }; res: GratitudeTreeDto }
+  'gratitude:createLeaf': { req: GratitudeCreateInput; res: GratitudeLeafDto }
+  'gratitude:deleteLeaf': { req: { id: string }; res: void }
+  'gratitude:getMedia': { req: { leafId: string }; res: { mimeType: string; dataUrl: string } }
+
   'sync:now': { req: void; res: void }
   'sync:getStatus': {
     req: void
@@ -277,7 +315,10 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'rss:',
   'camera:',
   'companion:',
-  'birdnet:'
+  'birdnet:',
+  'familyHub:',
+  'goals:',
+  'gratitude:'
 ] as const
 
 /** Envelope used for every invoke result so errors cross the bridge cleanly. */

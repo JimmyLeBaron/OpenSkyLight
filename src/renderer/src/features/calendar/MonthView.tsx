@@ -48,7 +48,7 @@ export function MonthView() {
               style={{ animationDelay: `${Math.min(i * 12, 400)}ms` }}
             >
               <span
-                className={`mb-1 flex h-8 w-8 items-center justify-center rounded-full font-display text-lg ${
+                className={`mb-1 flex h-[1.65em] w-[1.65em] shrink-0 items-center justify-center rounded-full font-display text-lg leading-none ${
                   today ? 'bg-ember text-white' : inMonth ? 'text-ink' : 'text-ink-faint'
                 }`}
               >
