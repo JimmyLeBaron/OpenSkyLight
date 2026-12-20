@@ -174,7 +174,7 @@ export default function App() {
 
       {unlockOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 backdrop-blur-[3px]"
           onClick={() => setUnlockOpen(false)}
         >
           <form

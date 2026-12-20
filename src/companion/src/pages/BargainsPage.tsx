@@ -361,7 +361,7 @@ function MobileBargainComposer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-3 backdrop-blur-[3px] sm:items-center" onClick={onClose}>
       <div
         className="flex max-h-[88vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-card bg-card p-5 shadow-float"
         onClick={(e) => e.stopPropagation()}

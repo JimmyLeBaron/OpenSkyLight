@@ -330,9 +330,20 @@ try {
   await page.getByText('Appearance', { exact: true }).scrollIntoViewIfNeeded()
   await page.waitForTimeout(300)
 
-  // 5. Settings -> General (Dark)
+  // 5. Settings -> General (Dark) + assert dark-mode scrim actually darkens
   await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.waitForTimeout(450)
+  const darkScrim = await page.evaluate(() => {
+    const bd = document.querySelector('.bg-scrim')
+    if (!bd) return { found: false, bg: '' }
+    const bg = getComputedStyle(bd).backgroundColor
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+    if (!m) return { found: true, bg, r: 999, g: 999, b: 999 }
+    return { found: true, bg, r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) }
+  })
+  const scrimIsDark = darkScrim.found && darkScrim.r <= 20 && darkScrim.g <= 20 && darkScrim.b <= 20
+  console.log(`[${scrimIsDark ? 'OK' : 'FAIL'}] dark-mode scrim color: ${JSON.stringify(darkScrim)}`)
+  if (!scrimIsDark) issues.push({ label: 'dark-mode-scrim', ...darkScrim })
   await snap(page, '05-settings-general-dark.png')
   await page.getByRole('button', { name: 'Light', exact: true }).click()
   await page.waitForTimeout(350)
@@ -344,11 +355,30 @@ try {
   sheetHeights.Calendars = await measureSheetHeight()
   await snap(page, '06-settings-calendars.png')
 
-  // 7. Settings -> Recipes & Meals
+  // 7. Settings -> Recipes & Meals (Paprika vs Mealie conditional fields)
   await page.getByRole('tab', { name: 'Recipes & Meals', exact: true }).click()
   await page.waitForSelector('text=Default Recipes App', { timeout: 10000 })
   await page.waitForTimeout(400)
+  const kioskPaprikaOk =
+    (await page.getByText('Paprika Cloud Sync', { exact: true }).count()) === 1 &&
+    (await page.getByText('Mealie Server URL', { exact: true }).count()) === 0 &&
+    (await page.getByText('Mealie API Token', { exact: true }).count()) === 0
+  console.log(`[${kioskPaprikaOk ? 'OK' : 'FAIL'}] kiosk recipes Paprika-only: ${kioskPaprikaOk}`)
+  if (!kioskPaprikaOk) issues.push({ label: 'kiosk-recipes-paprika-only' })
   await snap(page, '07-settings-recipes.png')
+
+  await page.getByRole('tabpanel').getByRole('button', { name: 'Mealie', exact: true }).click()
+  await page.waitForTimeout(350)
+  const kioskMealieOk =
+    (await page.getByText('Paprika Cloud Sync', { exact: true }).count()) === 0 &&
+    (await page.getByText('Mealie Server URL', { exact: true }).count()) === 1 &&
+    (await page.getByText('Mealie API Token', { exact: true }).count()) === 1
+  console.log(`[${kioskMealieOk ? 'OK' : 'FAIL'}] kiosk recipes Mealie-only: ${kioskMealieOk}`)
+  if (!kioskMealieOk) issues.push({ label: 'kiosk-recipes-mealie-only' })
+  await snap(page, '07b-settings-recipes-mealie.png')
+
+  await page.getByRole('tabpanel').getByRole('button', { name: 'Paprika', exact: true }).click()
+  await page.waitForTimeout(250)
 
   // 8. Settings -> Goals
   await page.getByRole('tab', { name: 'Goals', exact: true }).click()
@@ -406,11 +436,27 @@ try {
 
   await phone.screenshot({ path: join(outDir, '11-companion-settings-general-light.png') })
 
-  // 12. Phone Companion Settings — Recipes (Light)
+  // 12. Phone Companion Settings — Recipes (Paprika vs Mealie conditional fields)
   await phone.getByRole('tab', { name: 'Recipes', exact: true }).click()
   await phone.waitForSelector('text=Default Recipes App', { timeout: 10000 })
   await phone.waitForTimeout(450)
+  const compPaprikaOk =
+    (await phone.getByText('Paprika Cloud Sync', { exact: true }).count()) === 1 &&
+    (await phone.getByText('Mealie Server URL', { exact: true }).count()) === 0 &&
+    (await phone.getByText('Mealie API Token', { exact: true }).count()) === 0
+  console.log(`[${compPaprikaOk ? 'OK' : 'FAIL'}] companion recipes Paprika-only: ${compPaprikaOk}`)
+  if (!compPaprikaOk) issues.push({ label: 'companion-recipes-paprika-only' })
   await phone.screenshot({ path: join(outDir, '12-companion-settings-recipes-light.png') })
+
+  await phone.locator('label', { hasText: 'Mealie' }).first().click()
+  await phone.waitForTimeout(450)
+  const compMealieOk =
+    (await phone.getByText('Paprika Cloud Sync', { exact: true }).count()) === 0 &&
+    (await phone.getByText('Mealie Server URL', { exact: true }).count()) === 1 &&
+    (await phone.getByText('Mealie API Token', { exact: true }).count()) === 1
+  console.log(`[${compMealieOk ? 'OK' : 'FAIL'}] companion recipes Mealie-only: ${compMealieOk}`)
+  if (!compMealieOk) issues.push({ label: 'companion-recipes-mealie-only' })
+  await phone.screenshot({ path: join(outDir, '12b-companion-settings-recipes-mealie.png') })
 
   // 13. Phone Companion Settings — General (Dark)
   await phone.getByRole('tab', { name: 'General', exact: true }).click()
