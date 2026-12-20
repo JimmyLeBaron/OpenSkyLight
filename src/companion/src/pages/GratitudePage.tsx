@@ -27,15 +27,12 @@ function firstInitial(name: string): string {
   return (name.trim()[0] ?? '?').toUpperCase()
 }
 
-const BLOSSOM_PETALS = [
-  { cx: 32, cy: 19.5 },
-  { cx: 44.8, cy: 28.8 },
-  { cx: 39.9, cy: 43.9 },
-  { cx: 24.1, cy: 43.9 },
-  { cx: 19.2, cy: 28.8 }
-] as const
-
 const LEAF_PATH = 'M17 47 C11 31 18 13 49 12 C51 39 36 52 17 47 Z'
+const ACORN_STEM_PATH = 'M32 15.5 Q32.5 11.5 34 9'
+const ACORN_CAP_PATH =
+  'M15 27 C13 18 22 13 32 13 C42 13 51 18 49 27 C43 24.2 37.5 23.2 32 23.2 C26.5 23.2 21 24.2 15 27 Z'
+const ACORN_NUT_PATH =
+  'M17 30.2 C22 27.6 27 26.8 32 26.8 C37 26.8 42 27.6 47 30.2 C48 42.5 42 50.5 34.2 54.6 C32.8 55.4 31.2 55.4 29.8 54.6 C22 50.5 16 42.5 17 30.2 Z'
 const BIRD_PATH = 'M8 30 C11 45 22 52 34 52 C46 52 53 42 52 29 L58 25 L52 22 C50 13 39 11 34 19 C28 28 19 32 8 30 Z'
 
 function GratitudeBadge({
@@ -53,7 +50,8 @@ function GratitudeBadge({
 }) {
   const letter = firstInitial(authorName)
   const ink = textOn(color)
-  const textPos = kind === 'text' ? { x: 33, y: 33 } : kind === 'drawing' ? { x: 32, y: 34 } : { x: 34, y: 37 }
+  const textPos = kind === 'text' ? { x: 34, y: 31.5 } : kind === 'drawing' ? { x: 32, y: 40.5 } : { x: 33.5, y: 37.5 }
+  const fontSize = kind === 'drawing' ? 20 : 21
   const shapeTransform = tiltDeg !== 0 ? `rotate(${tiltDeg} 32 32)` : undefined
 
   return (
@@ -76,24 +74,40 @@ function GratitudeBadge({
             />
             <path d="M17 47 L11 53" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
             <path d={LEAF_PATH} fill={color} />
+            <path
+              d="M16.5 47.5 L24.5 39.5"
+              fill="none"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              className="stroke-white dark:stroke-[#F5EFE6]/85"
+            />
           </>
         )}
 
         {kind === 'drawing' && (
           <>
-            {BLOSSOM_PETALS.map((p) => (
-              <circle
-                key={`outer-${p.cx}-${p.cy}`}
-                cx={p.cx}
-                cy={p.cy}
-                r="13.4"
-                className="fill-white dark:fill-[#F5EFE6]/85"
-              />
-            ))}
-            {BLOSSOM_PETALS.map((p) => (
-              <circle key={`inner-${p.cx}-${p.cy}`} cx={p.cx} cy={p.cy} r="10.6" fill={color} />
-            ))}
-            <circle cx="32" cy="33" r="12" fill={color} />
+            <path
+              d={ACORN_STEM_PATH}
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              className="stroke-white dark:stroke-[#F5EFE6]/85"
+            />
+            <path
+              d={ACORN_CAP_PATH}
+              strokeWidth="6.5"
+              strokeLinejoin="round"
+              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
+            />
+            <path
+              d={ACORN_NUT_PATH}
+              strokeWidth="6.5"
+              strokeLinejoin="round"
+              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
+            />
+            <path d={ACORN_STEM_PATH} fill="none" stroke={color} strokeWidth="4.8" strokeLinecap="round" />
+            <path d={ACORN_CAP_PATH} fill={color} />
+            <path d={ACORN_NUT_PATH} fill={color} />
           </>
         )}
 
@@ -106,6 +120,7 @@ function GratitudeBadge({
               className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
             />
             <path d={BIRD_PATH} fill={color} />
+            <circle cx="44.5" cy="22.5" r="2.6" className="fill-white dark:fill-[#F5EFE6]/90" />
           </>
         )}
       </g>
@@ -116,7 +131,7 @@ function GratitudeBadge({
         textAnchor="middle"
         dominantBaseline="central"
         fill={ink}
-        fontSize="21"
+        fontSize={fontSize}
         fontWeight="800"
         className="select-none font-sans"
       >
@@ -130,7 +145,9 @@ function LeafIcon({ kind, className = 'h-4 w-4' }: { kind: GratitudeLeafKind; cl
   if (kind === 'drawing') {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M12 4 C14.4 4 15.2 6.4 14.3 8.1 C16.3 7.2 18.8 8.2 19.3 10.4 C19.9 12.6 18.2 14.4 16.2 14.3 C17.6 15.9 17.3 18.5 15.4 19.6 C13.5 20.8 12.2 19.3 12 17.6 C11.8 19.3 10.5 20.8 8.6 19.6 C6.7 18.5 6.4 15.9 7.8 14.3 C5.8 14.4 4.1 12.6 4.7 10.4 C5.2 8.2 7.7 7.2 9.7 8.1 C8.8 6.4 9.6 4 12 4 Z" />
+        <path d="M12 5.5 Q12.3 3.5 13.2 2.5" />
+        <path d="M5.5 10.5 C5 7 8 5.5 12 5.5 C16 5.5 19 7 18.5 10.5 C16 9.3 14 9 12 9 C10 9 8 9.3 5.5 10.5 Z" />
+        <path d="M6.8 11.2 C6.5 16 9 19.5 12 21 C15 19.5 17.5 16 17.2 11.2" />
       </svg>
     )
   }
@@ -138,6 +155,7 @@ function LeafIcon({ kind, className = 'h-4 w-4' }: { kind: GratitudeLeafKind; cl
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d="M3 11.5 C4.2 17 8.5 19.5 13 19.5 C17.5 19.5 20 15.8 19.5 11 L22 9.5 L19.5 8.3 C18.8 5 14.6 4.2 12.8 7.3 C10.6 10.8 7.2 12.3 3 11.5 Z" />
+        <circle cx="16.5" cy="8.6" r="0.9" fill="currentColor" stroke="none" />
       </svg>
     )
   }
@@ -145,6 +163,7 @@ function LeafIcon({ kind, className = 'h-4 w-4' }: { kind: GratitudeLeafKind; cl
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <path d="M6 18 L3.5 20.5" />
       <path d="M6 18 C4 12 6.5 4.5 19.5 4 C20 14.5 14 20 6 18 Z" />
+      <path d="M6 18 L9.5 14.5" />
     </svg>
   )
 }
