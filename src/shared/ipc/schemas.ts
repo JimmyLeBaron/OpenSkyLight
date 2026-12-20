@@ -159,7 +159,16 @@ export const settingsPatchSchema = z.object({
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
       recipesMode: z.enum(['paprika', 'mealie']).optional(),
       mealieUrl: z.string().trim().url().max(500).optional(),
-      gratitude: z.object({ shareWithFamily: z.boolean(), pinGateAdd: z.boolean() }).optional()
+      gratitude: z.object({ shareWithFamily: z.boolean(), pinGateAdd: z.boolean() }).optional(),
+      visibleTabs: z
+        .object({
+          chores: z.boolean(),
+          lists: z.boolean(),
+          goals: z.boolean(),
+          gratitude: z.boolean(),
+          recipes: z.boolean()
+        })
+        .optional()
     })
     .strict()
 })

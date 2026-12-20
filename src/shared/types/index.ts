@@ -156,6 +156,18 @@ export type CalendarViewKind =
   | 'gratitude'
   | 'recipes'
 
+export type OptionalNavTab = 'chores' | 'lists' | 'goals' | 'gratitude' | 'recipes'
+
+export const OPTIONAL_NAV_TABS: readonly OptionalNavTab[] = [
+  'chores',
+  'lists',
+  'goals',
+  'gratitude',
+  'recipes'
+] as const
+
+export type VisibleTabsSettings = Record<OptionalNavTab, boolean>
+
 export type HomeTileType =
   | 'todayEvents'
   | 'weekAgenda'
@@ -417,6 +429,8 @@ export interface AppSettings {
   mealieUrl: string
   /** Family Gratitude Tree sharing & kid-safety preferences */
   gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
+  /** Which optional app tabs appear in the kiosk top bar */
+  visibleTabs: VisibleTabsSettings
 }
 
 import { DEFAULT_HOME_LAYOUT } from '../home'
@@ -436,7 +450,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   companion: { enabled: false, port: 8420 },
   recipesMode: 'paprika',
   mealieUrl: '',
-  gratitude: { shareWithFamily: true, pinGateAdd: false }
+  gratitude: { shareWithFamily: true, pinGateAdd: false },
+  visibleTabs: {
+    chores: true,
+    lists: true,
+    goals: true,
+    gratitude: true,
+    recipes: true
+  }
 }
 
 /** Touch-friendly person color palette (Skylight-style) */

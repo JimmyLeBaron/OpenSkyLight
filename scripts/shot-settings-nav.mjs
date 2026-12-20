@@ -292,6 +292,44 @@ try {
   const sheetHeights = { General: await measureSheetHeight() }
   await snap(page, '04-settings-general-light.png')
 
+  // 4b. Scroll to Navigation tabs section and capture toggles
+  await page.getByText('Navigation tabs', { exact: true }).scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
+  await snap(page, '04b-settings-nav-tabs.png')
+
+  // 4c. Toggle Lists and Gratitude Tree off, close Settings, and assert header updates
+  await page.getByRole('switch', { name: 'Show Lists tab' }).click()
+  await page.getByRole('switch', { name: 'Show Gratitude Tree tab' }).click()
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.waitForTimeout(400)
+  const listsHidden = (await page.locator('header').getByRole('button', { name: 'Lists', exact: true }).count()) === 0
+  const treeHidden = (await page.locator('header').getByRole('button', { name: 'Tree', exact: true }).count()) === 0
+  const coreVisible =
+    (await page.locator('header').getByRole('button', { name: 'Home', exact: true }).count()) === 1 &&
+    (await page.locator('header').getByRole('button', { name: 'Calendar', exact: true }).count()) === 1 &&
+    (await page.locator('header').getByRole('button', { name: 'Chores', exact: true }).count()) === 1 &&
+    (await page.locator('header').getByRole('button', { name: 'Goals', exact: true }).count()) === 1 &&
+    (await page.locator('header').getByRole('button', { name: 'Recipes' }).count()) === 1
+  const toggleOk = listsHidden && treeHidden && coreVisible
+  console.log(
+    `[${toggleOk ? 'OK' : 'FAIL'}] nav tab toggles hid Lists & Tree: listsHidden=${listsHidden} treeHidden=${treeHidden} coreVisible=${coreVisible}`
+  )
+  if (!toggleOk) issues.push({ label: 'nav-tab-toggles', listsHidden, treeHidden, coreVisible })
+  await snap(page, '04c-header-tabs-toggled.png')
+
+  // Restore all tabs visible and re-open Settings for remaining shots
+  await page.evaluate(async () => {
+    await window.osl.invoke('settings:set', {
+      patch: { visibleTabs: { chores: true, lists: true, goals: true, gratitude: true, recipes: true } }
+    })
+  })
+  await page.waitForTimeout(350)
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.waitForSelector('[role="tablist"][aria-label="Settings sections"]', { timeout: 10000 })
+  await page.getByText('Appearance', { exact: true }).scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
+
   // 5. Settings -> General (Dark)
   await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.waitForTimeout(450)

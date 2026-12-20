@@ -17,7 +17,14 @@ export function createSettingsService(db: AppDb) {
         // ignore corrupt values; defaults win
       }
     }
-    return { ...DEFAULT_SETTINGS, ...stored } as AppSettings
+    const merged = { ...DEFAULT_SETTINGS, ...stored } as AppSettings
+    merged.visibleTabs = {
+      ...DEFAULT_SETTINGS.visibleTabs,
+      ...(typeof stored.visibleTabs === 'object' && stored.visibleTabs !== null
+        ? (stored.visibleTabs as Partial<AppSettings['visibleTabs']>)
+        : {})
+    }
+    return merged
   }
 
   /** Raw access for internal (non-renderer) keys like encrypted credentials. */

@@ -7,7 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon, GearIcon, PlusIcon } from '../../com
 import { WeatherButton } from '../weather/WeatherHeader'
 import { RecipesButton } from '../recipes/RecipesButton'
 import { initials, textOn } from '../../lib/format'
-import type { CalendarViewKind } from '@shared/types'
+import { DEFAULT_SETTINGS, type CalendarViewKind } from '@shared/types'
 
 function useNow(): DateTime {
   const [now, setNow] = useState(() => DateTime.now().setZone(ZONE))
@@ -82,6 +82,7 @@ export function Header() {
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const weekStartsOn = settings?.weekStartsOn ?? 0
   const timeFormat = settings?.timeFormat ?? '12h'
+  const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
   const activeTopTab: TopNavTab | '' = isCalendarView(view)
     ? 'calendar'
     : view === 'recipes'
@@ -163,22 +164,26 @@ export function Header() {
             { value: 'goals', label: 'Goals' },
             { value: 'gratitude', label: 'Tree' }
           ] as { value: TopNavTab; label: string }[]
-        ).map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => {
-              if (opt.value === 'calendar') setView(lastCalendarView)
-              else setView(opt.value)
-            }}
-            className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
-              activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-        <RecipesButton />
+        )
+          .filter((opt) =>
+            opt.value === 'home' || opt.value === 'calendar' ? true : visibleTabs[opt.value] !== false
+          )
+          .map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                if (opt.value === 'calendar') setView(lastCalendarView)
+                else setView(opt.value)
+              }}
+              className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
+                activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        {visibleTabs.recipes !== false && <RecipesButton />}
       </div>
 
       <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>

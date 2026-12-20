@@ -1,6 +1,14 @@
 import { useId, useRef, useState } from 'react'
-import type { CalendarDto, ChoreDto, PersonDto, PersonRole, RecurrenceInput, RewardDto } from '@shared/types'
-import { PERSON_COLORS } from '@shared/types'
+import type {
+  CalendarDto,
+  ChoreDto,
+  OptionalNavTab,
+  PersonDto,
+  PersonRole,
+  RecurrenceInput,
+  RewardDto
+} from '@shared/types'
+import { DEFAULT_SETTINGS, PERSON_COLORS } from '@shared/types'
 import { describeRecurrence } from '@shared/recurrence/build'
 import {
   useAppInfo,
@@ -1503,6 +1511,56 @@ function DisplaySection() {
   )
 }
 
+const NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string }[] = [
+  { id: 'chores', label: 'Chores', description: 'Daily chores and star rewards' },
+  { id: 'lists', label: 'Lists', description: 'Shared household shopping and to-do lists' },
+  { id: 'goals', label: 'Goals', description: 'Temple attendance pool and scripture study' },
+  { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves, drawings, and voice notes' },
+  { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
+]
+
+function NavigationTabsSection() {
+  const { data: settings } = useSettings()
+  const mutation = useSettingsMutation()
+  const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+
+  const toggleTab = (id: OptionalNavTab, visible: boolean): void => {
+    mutation.mutate({ visibleTabs: { ...visibleTabs, [id]: visible } })
+    if (!visible && useUi.getState().view === id) {
+      useUi.getState().setView('home')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line/60 bg-paper-deep/50 p-4">
+      <div>
+        <FieldLabel>Navigation tabs</FieldLabel>
+        <p className="text-sm font-semibold text-ink-soft">
+          Choose which app tabs appear in the top bar. Home and Calendar are always shown.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        {NAV_TAB_TOGGLES.map((tab) => (
+          <div
+            key={tab.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-card px-4 py-3"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-extrabold text-ink">{tab.label}</p>
+              <p className="text-sm font-semibold text-ink-soft">{tab.description}</p>
+            </div>
+            <Toggle
+              checked={visibleTabs[tab.id] !== false}
+              onChange={(checked) => toggleTab(tab.id, checked)}
+              label={`Show ${tab.label} tab`}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function GeneralTab() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
@@ -1511,6 +1569,7 @@ function GeneralTab() {
   return (
     <div className="flex flex-col gap-6">
       <DisplaySection />
+      <NavigationTabsSection />
       <WeatherSection />
       <ScreensaverSection />
       <SleepSection />

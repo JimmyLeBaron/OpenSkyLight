@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PERSON_COLORS } from '@shared/types'
+import { DEFAULT_SETTINGS, PERSON_COLORS, type OptionalNavTab } from '@shared/types'
 import { rpc } from '../api/client'
 
 function useCompanionInvalidate() {
@@ -163,6 +163,12 @@ export function SettingsPage() {
                 onSave={(patch) => patchSettings.mutate(patch)}
                 brightness={brightness ?? null}
                 onBrightnessChange={(value) => setBrightness.mutate(value)}
+              />
+            )}
+            {settings && (
+              <NavigationTabsPhoneSection
+                visibleTabs={settings.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs}
+                onSave={(patch) => patchSettings.mutate(patch)}
               />
             )}
             {settings && (
@@ -403,6 +409,52 @@ function DisplaySection({
             </p>
           )}
         </div>
+      </div>
+    </section>
+  )
+}
+
+const COMPANION_NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string }[] = [
+  { id: 'chores', label: 'Chores', description: 'Daily chores and star rewards' },
+  { id: 'lists', label: 'Lists', description: 'Household shopping and to-do lists' },
+  { id: 'goals', label: 'Goals', description: 'Temple attendance and scripture study' },
+  { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves and recordings' },
+  { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
+]
+
+function NavigationTabsPhoneSection({
+  visibleTabs,
+  onSave
+}: {
+  visibleTabs: Record<OptionalNavTab, boolean>
+  onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <h2 className="mb-1 font-display text-lg font-semibold">Kiosk Top Bar Tabs</h2>
+      <p className="mb-3 text-xs font-semibold text-ink-soft">
+        Choose which app tabs appear in the kiosk&apos;s top bar. Home and Calendar are always shown.
+      </p>
+      <div className="flex flex-col gap-2">
+        {COMPANION_NAV_TAB_TOGGLES.map((tab) => (
+          <label
+            key={tab.id}
+            className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-extrabold text-ink">{tab.label}</div>
+              <div className="text-xs font-semibold text-ink-soft">{tab.description}</div>
+            </div>
+            <input
+              type="checkbox"
+              {...({ switch: '' } as Record<string, string>)}
+              checked={visibleTabs[tab.id] !== false}
+              onChange={(e) => onSave({ visibleTabs: { ...visibleTabs, [tab.id]: e.target.checked } })}
+              aria-label={`Show ${tab.label} tab`}
+              className="h-5 w-9 shrink-0 accent-ember"
+            />
+          </label>
+        ))}
       </div>
     </section>
   )
