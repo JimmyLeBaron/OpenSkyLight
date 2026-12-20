@@ -276,3 +276,36 @@ export const gratitudeRemoteHouseholds = sqliteTable('gratitude_remote_household
   leafCount: integer('leaf_count').notNull().default(0),
   syncedAt: text('synced_at').notNull()
 })
+
+export const bargainPosts = sqliteTable(
+  'bargain_posts',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id').notNull().default('local'),
+    householdName: text('household_name').notNull().default('Our Family'),
+    isMine: integer('is_mine', { mode: 'boolean' }).notNull().default(true),
+    mode: text('mode', { enum: ['structured', 'note'] }).notNull(),
+    itemName: text('item_name'),
+    store: text('store'),
+    price: text('price'),
+    couponCode: text('coupon_code'),
+    notes: text('notes'),
+    bodyText: text('body_text'),
+    photoFile: text('photo_file'),
+    photoMime: text('photo_mime'),
+    hasPhoto: integer('has_photo', { mode: 'boolean' }).notNull().default(false),
+    isOngoing: integer('is_ongoing', { mode: 'boolean' }).notNull().default(false),
+    expiresAt: text('expires_at'),
+    endedAt: text('ended_at'),
+    endedByName: text('ended_by_name'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+    syncStatus: text('sync_status', {
+      enum: ['pending', 'synced', 'pending_update', 'pending_end', 'pending_delete', 'remote']
+    })
+      .notNull()
+      .default('pending')
+  },
+  (t) => [index('idx_bargain_posts_created').on(t.createdAt)]
+)

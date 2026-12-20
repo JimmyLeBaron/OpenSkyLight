@@ -76,5 +76,11 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'gratitude:getTree',
   'gratitude:createLeaf',
   'gratitude:deleteLeaf',
-  'gratitude:getMedia'
+  'gratitude:getMedia',
+  'bargains:list',
+  'bargains:create',
+  'bargains:update',
+  'bargains:markEnded',
+  'bargains:delete',
+  'bargains:getPhoto'
 ])

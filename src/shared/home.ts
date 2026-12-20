@@ -36,7 +36,8 @@ export const TILE_SPECS: Record<HomeTileType, TileSpec> = {
   timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] },
   templeGoal: { minW: 3, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: [] },
   scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: [] },
-  gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] }
+  gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] },
+  bargainFinds: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] }
 }
 
 /** Tiles the full 12x6 grid with no gaps. Clock/weather tiles are NOT placed by

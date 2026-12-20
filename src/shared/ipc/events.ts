@@ -12,6 +12,7 @@ export type MainPushEvents = {
       | 'goals'
       | 'familyHub'
       | 'gratitude'
+      | 'bargains'
   }
   'push:authChanged': { pinSet: boolean; unlocked: boolean }
   'push:syncStatus': { state: 'idle' | 'syncing' | 'error'; message?: string }

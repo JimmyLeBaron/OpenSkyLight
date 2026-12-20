@@ -33,6 +33,7 @@ import type { CompanionServer } from '../companion/companionServer'
 import type { FamilyHubService } from '../services/familyHubService'
 import type { GoalsService } from '../services/goalsService'
 import type { GratitudeService } from '../services/gratitudeService'
+import type { BargainsService } from '../services/bargainsService'
 
 export interface Services {
   settings: SettingsService
@@ -60,6 +61,7 @@ export interface Services {
   familyHub: FamilyHubService
   goals: GoalsService
   gratitude: GratitudeService
+  bargains: BargainsService
 }
 
 /**
@@ -116,6 +118,7 @@ type MutationDomain =
   | 'goals'
   | 'familyHub'
   | 'gratitude'
+  | 'bargains'
 const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'settings:set': 'settings',
   'people:create': 'people',
@@ -161,7 +164,11 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'goals:deleteScriptureTrack': 'goals',
   'goals:toggleScriptureLog': 'goals',
   'gratitude:createLeaf': 'gratitude',
-  'gratitude:deleteLeaf': 'gratitude'
+  'gratitude:deleteLeaf': 'gratitude',
+  'bargains:create': 'bargains',
+  'bargains:update': 'bargains',
+  'bargains:markEnded': 'bargains',
+  'bargains:delete': 'bargains'
 }
 
 export function broadcast(channel: string, payload: unknown): void {
@@ -482,6 +489,13 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('gratitude:createLeaf', s.gratitudeCreateSchema, (req) => services.gratitude.createLeaf(req))
   handle('gratitude:deleteLeaf', s.idSchema, (req) => services.gratitude.deleteLeaf(req.id))
   handle('gratitude:getMedia', s.gratitudeMediaSchema, (req) => services.gratitude.getMedia(req.leafId))
+
+  handle('bargains:list', null, () => services.bargains.list())
+  handle('bargains:create', s.bargainCreateSchema, (req) => services.bargains.create(req))
+  handle('bargains:update', s.bargainUpdateSchema, (req) => services.bargains.update(req))
+  handle('bargains:markEnded', s.idSchema, (req) => services.bargains.markEnded(req.id))
+  handle('bargains:delete', s.idSchema, (req) => services.bargains.deletePost(req.id))
+  handle('bargains:getPhoto', s.bargainPhotoSchema, (req) => services.bargains.getPhoto(req.postId))
 
   return table
 }

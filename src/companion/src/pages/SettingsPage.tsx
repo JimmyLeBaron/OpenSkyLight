@@ -419,6 +419,7 @@ const COMPANION_NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; descriptio
   { id: 'lists', label: 'Lists', description: 'Household shopping and to-do lists' },
   { id: 'goals', label: 'Goals', description: 'Temple attendance and scripture study' },
   { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves and recordings' },
+  { id: 'bargains', label: 'Deals', description: 'Shared grocery store bargain finds' },
   { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
 ]
 

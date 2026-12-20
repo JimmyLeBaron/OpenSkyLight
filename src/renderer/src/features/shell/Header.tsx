@@ -20,7 +20,7 @@ function useNow(): DateTime {
 
 function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 0 | 1): string {
   const d = DateTime.fromISO(focusedDate, { zone: ZONE })
-  if (view === 'home' || view === 'lists' || view === 'goals' || view === 'gratitude' || view === 'recipes') return ''
+  if (view === 'home' || view === 'lists' || view === 'goals' || view === 'gratitude' || view === 'bargains' || view === 'recipes') return ''
   if (view === 'day' || view === 'chores') return d.toFormat('LLL d')
   if (view === 'month') return d.toFormat('LLLL yyyy')
   if (view === 'agenda') return `From ${d.toFormat('LLL d')}`
@@ -33,7 +33,7 @@ function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 
     : `${start.toFormat('LLL d')} – ${end.toFormat('LLL d')}`
 }
 
-type TopNavTab = 'home' | 'calendar' | 'chores' | 'lists' | 'goals' | 'gratitude'
+type TopNavTab = 'home' | 'calendar' | 'chores' | 'lists' | 'goals' | 'gratitude' | 'bargains'
 
 function PeriodNav({
   view,
@@ -162,7 +162,8 @@ export function Header() {
             { value: 'chores', label: 'Chores' },
             { value: 'lists', label: 'Lists' },
             { value: 'goals', label: 'Goals' },
-            { value: 'gratitude', label: 'Tree' }
+            { value: 'gratitude', label: 'Tree' },
+            { value: 'bargains', label: 'Deals' }
           ] as { value: TopNavTab; label: string }[]
         )
           .filter((opt) =>

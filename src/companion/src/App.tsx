@@ -9,10 +9,11 @@ import { ChoresPage } from './pages/ChoresPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { GoalsPage } from './pages/GoalsPage'
 import { GratitudePage } from './pages/GratitudePage'
+import { BargainsPage } from './pages/BargainsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type TabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'agenda' | 'settings'
+type TabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'agenda' | 'settings'
 
 function TabIcon({ id }: { id: TabId }): ReactNode {
   const cls = 'h-5 w-5'
@@ -52,6 +53,13 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
           <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
         </svg>
       )
+    case 'bargains':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+          <line x1="7" y1="7" x2="7.01" y2="7" />
+        </svg>
+      )
     case 'agenda':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
@@ -75,6 +83,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'chores', label: 'Chores' },
   { id: 'goals', label: 'Goals' },
   { id: 'gratitude', label: 'Tree' },
+  { id: 'bargains', label: 'Deals' },
   { id: 'agenda', label: 'Agenda' },
   { id: 'settings', label: 'Settings' }
 ]
@@ -100,7 +109,11 @@ export default function App() {
       <header className="flex items-center justify-between gap-2 px-5 pt-4 pb-2.5" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
         <div className="min-w-0 flex flex-col">
           <h1 className="truncate font-display text-2xl font-semibold leading-tight">
-            {tab === 'gratitude' ? 'Gratitude Tree' : TABS.find((t) => t.id === tab)?.label}
+            {tab === 'gratitude'
+              ? 'Gratitude Tree'
+              : tab === 'bargains'
+                ? 'Bargain Finds'
+                : TABS.find((t) => t.id === tab)?.label}
           </h1>
           <span className="whitespace-nowrap text-xs font-bold text-ink-faint">
             {DateTime.now().toFormat('ccc, LLL d')}
@@ -134,6 +147,7 @@ export default function App() {
           {tab === 'chores' && <ChoresPage />}
           {tab === 'goals' && <GoalsPage />}
           {tab === 'gratitude' && <GratitudePage />}
+          {tab === 'bargains' && <BargainsPage />}
           {tab === 'agenda' && <AgendaPage />}
           {tab === 'settings' && <SettingsPage />}
         </div>
@@ -148,7 +162,7 @@ export default function App() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`pressable flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+            className={`pressable flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold tracking-tight ${
               tab === t.id ? 'text-ember' : 'text-ink-faint'
             }`}
           >

@@ -1516,6 +1516,7 @@ const NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string 
   { id: 'lists', label: 'Lists', description: 'Shared household shopping and to-do lists' },
   { id: 'goals', label: 'Goals', description: 'Temple attendance pool and scripture study' },
   { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves, drawings, and voice notes' },
+  { id: 'bargains', label: 'Deals', description: 'Shared grocery store bargain finds' },
   { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
 ]
 

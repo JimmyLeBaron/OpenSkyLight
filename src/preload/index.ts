@@ -25,7 +25,8 @@ const ALLOWED_INVOKE_PREFIXES = [
   'birdnet:',
   'familyHub:',
   'goals:',
-  'gratitude:'
+  'gratitude:',
+  'bargains:'
 ]
 const PUSH_PREFIX = 'push:'
 

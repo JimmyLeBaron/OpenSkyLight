@@ -154,15 +154,17 @@ export type CalendarViewKind =
   | 'lists'
   | 'goals'
   | 'gratitude'
+  | 'bargains'
   | 'recipes'
 
-export type OptionalNavTab = 'chores' | 'lists' | 'goals' | 'gratitude' | 'recipes'
+export type OptionalNavTab = 'chores' | 'lists' | 'goals' | 'gratitude' | 'bargains' | 'recipes'
 
 export const OPTIONAL_NAV_TABS: readonly OptionalNavTab[] = [
   'chores',
   'lists',
   'goals',
   'gratitude',
+  'bargains',
   'recipes'
 ] as const
 
@@ -185,6 +187,7 @@ export type HomeTileType =
   | 'templeGoal'
   | 'scriptureStudy'
   | 'gratitudeTree'
+  | 'bargainFinds'
 
 export interface HomeTileConfig {
   /** 'list' tiles: which list to show */
@@ -407,6 +410,72 @@ export interface GratitudeCreateInput {
   durationMs?: number | null
 }
 
+export type BargainMode = 'structured' | 'note'
+
+export interface BargainPostDto {
+  id: string
+  householdId: string
+  householdName: string
+  isMine: boolean
+  mode: BargainMode
+  itemName: string | null
+  store: string | null
+  price: string | null
+  couponCode: string | null
+  notes: string | null
+  bodyText: string | null
+  photoMime: string | null
+  hasPhoto: boolean
+  isOngoing: boolean
+  expiresAt: string | null
+  endedAt: string | null
+  endedByName: string | null
+  isExpired: boolean
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BargainFeedDto {
+  connected: boolean
+  posts: BargainPostDto[]
+  stores: string[]
+  offline?: boolean
+}
+
+export interface BargainCreateInput {
+  mode: BargainMode
+  itemName?: string | null
+  store?: string | null
+  price?: string | null
+  couponCode?: string | null
+  notes?: string | null
+  bodyText?: string | null
+  isOngoing?: boolean
+  expiresAt?: string | null
+  photoDataUrl?: string | null
+}
+
+export interface BargainUpdateInput {
+  id: string
+  mode?: BargainMode
+  itemName?: string | null
+  store?: string | null
+  price?: string | null
+  couponCode?: string | null
+  notes?: string | null
+  bodyText?: string | null
+  isOngoing?: boolean
+  expiresAt?: string | null
+  photoDataUrl?: string | null
+  removePhoto?: boolean
+}
+
+export interface BargainPhotoDto {
+  mimeType: string
+  dataUrl: string
+}
+
 export interface AppSettings {
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1
@@ -456,6 +525,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     lists: true,
     goals: true,
     gratitude: true,
+    bargains: true,
     recipes: true
   }
 }

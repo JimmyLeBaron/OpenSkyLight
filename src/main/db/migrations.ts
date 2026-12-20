@@ -267,6 +267,34 @@ const MIGRATIONS: string[] = [
     leaf_count INTEGER NOT NULL DEFAULT 0,
     synced_at TEXT NOT NULL
   );
+  `,
+  // 005 — Shared Grocery Store Bargain Finds cache & offline queue
+  `
+  CREATE TABLE bargain_posts (
+    id TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL DEFAULT 'local',
+    household_name TEXT NOT NULL DEFAULT 'Our Family',
+    is_mine INTEGER NOT NULL DEFAULT 1,
+    mode TEXT NOT NULL,
+    item_name TEXT,
+    store TEXT,
+    price TEXT,
+    coupon_code TEXT,
+    notes TEXT,
+    body_text TEXT,
+    photo_file TEXT,
+    photo_mime TEXT,
+    has_photo INTEGER NOT NULL DEFAULT 0,
+    is_ongoing INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT,
+    ended_at TEXT,
+    ended_by_name TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX idx_bargain_posts_created ON bargain_posts(created_at);
   `
 ]
 

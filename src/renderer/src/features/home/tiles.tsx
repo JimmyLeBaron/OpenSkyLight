@@ -8,6 +8,7 @@ import { agendaRange, dayRange, eachDay } from '@shared/dates'
 import { ipcInvoke } from '../../api/client'
 import {
   useBalances,
+  useBargains,
   useChoresDay,
   useFamilyHubStatus,
   useGratitudeTree,
@@ -869,6 +870,75 @@ export function GratitudeTreeTile({ compact }: TileProps) {
           className="pressable min-h-10 rounded-full bg-ember px-4 text-sm font-extrabold text-white shadow-sm"
         >
           + Add Leaf
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function BargainFindsTile({ compact }: TileProps) {
+  const setView = useUi((s) => s.setView)
+  const { data: feed, isPending } = useBargains()
+  const active = (feed?.posts ?? []).filter((p) => p.isActive)
+  const shown = active.slice(0, compact ? 4 : 6)
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setView('bargains')}
+        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+      >
+        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Bargain Finds</span>
+        <span className="text-xs font-bold tabular-nums text-ink-faint">
+          {active.length} {active.length === 1 ? 'deal' : 'deals'}
+        </span>
+      </button>
+
+      {isPending && !feed ? (
+        <div className="flex flex-1 items-center justify-center text-sm font-bold text-ink-faint">Loading…</div>
+      ) : shown.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setView('bargains')}
+          className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/40 p-2 text-center text-sm font-bold text-ink-faint"
+        >
+          No active deals yet
+        </button>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          {shown.map((deal) => (
+            <button
+              key={deal.id}
+              type="button"
+              onClick={() => setView('bargains')}
+              className="pressable flex shrink-0 items-center justify-between gap-2 rounded-xl bg-paper-deep/45 px-2.5 py-2 text-left"
+            >
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate font-extrabold text-ink ${compact ? 'text-xs' : 'text-sm'}`}>
+                  {deal.mode === 'structured' ? deal.itemName : deal.bodyText}
+                </span>
+                <span className={`block truncate font-semibold text-ink-faint ${compact ? 'text-[11px]' : 'text-xs'}`}>
+                  {[deal.store, deal.isOngoing ? 'Everyday' : null, deal.householdName].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              {deal.mode === 'structured' && deal.price && (
+                <span className="shrink-0 rounded-full bg-ember px-2.5 py-1 text-xs font-extrabold text-white tabular-nums">
+                  {deal.price}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2 flex shrink-0 justify-end border-t border-line/70 pt-2">
+        <button
+          type="button"
+          onClick={() => setView('bargains')}
+          className="pressable min-h-10 rounded-full bg-ember px-4 text-sm font-extrabold text-white shadow-sm"
+        >
+          + Share
         </button>
       </div>
     </div>

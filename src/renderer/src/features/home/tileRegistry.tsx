@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { CalendarViewKind, HomeTileType } from '@shared/types'
 import {
+  BargainFindsTile,
   BirdNetTile,
   CameraTile,
   TimerTile,
@@ -122,6 +123,13 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     description: 'Recent family gratitude leaves and quick add',
     component: GratitudeTreeTile,
     navTarget: 'gratitude',
+    interactive: true
+  },
+  bargainFinds: {
+    label: 'Bargain finds',
+    description: 'Shared grocery deals across the family group',
+    component: BargainFindsTile,
+    navTarget: 'bargains',
     interactive: true
   }
 }

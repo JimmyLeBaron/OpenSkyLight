@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ChoreCreateInput, ChoreUpdateInput, GratitudeCreateInput } from '@shared/types'
+import type {
+  BargainCreateInput,
+  BargainUpdateInput,
+  ChoreCreateInput,
+  ChoreUpdateInput,
+  GratitudeCreateInput
+} from '@shared/types'
 import { rpc } from './client'
 
 /** Phone tabs get suspended constantly — focus/reconnect refetch is the real
@@ -228,6 +234,45 @@ export function useGratitudeMutations() {
     ),
     deleteLeaf: useInvalidatingMutation(
       (input: { id: string }) => rpc('gratitude:deleteLeaf', input),
+      keys
+    )
+  }
+}
+
+export function useBargains() {
+  return useQuery({
+    queryKey: ['bargains'],
+    queryFn: () => rpc('bargains:list', undefined),
+    ...LIVE
+  })
+}
+
+export function useBargainPhoto(postId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['bargainPhoto', postId],
+    queryFn: () => rpc('bargains:getPhoto', { postId: postId! }),
+    enabled: enabled && postId !== null,
+    staleTime: 5 * 60_000
+  })
+}
+
+export function useBargainMutations() {
+  const keys = [['bargains']]
+  return {
+    create: useInvalidatingMutation(
+      (input: BargainCreateInput) => rpc('bargains:create', input),
+      keys
+    ),
+    update: useInvalidatingMutation(
+      (input: BargainUpdateInput) => rpc('bargains:update', input),
+      keys
+    ),
+    markEnded: useInvalidatingMutation(
+      (input: { id: string }) => rpc('bargains:markEnded', input),
+      keys
+    ),
+    remove: useInvalidatingMutation(
+      (input: { id: string }) => rpc('bargains:delete', input),
       keys
     )
   }

@@ -33,6 +33,7 @@ describe('visibleTabs settings', () => {
       lists: true,
       goals: true,
       gratitude: true,
+      bargains: true,
       recipes: true
     })
     expect(settings.getAll().visibleTabs).toEqual(DEFAULT_SETTINGS.visibleTabs)
@@ -62,6 +63,7 @@ describe('visibleTabs settings', () => {
       lists: false,
       goals: true,
       gratitude: true,
+      bargains: true,
       recipes: true
     })
 

@@ -100,7 +100,8 @@ const homeTileSchema = z.object({
     'timer',
     'templeGoal',
     'scriptureStudy',
-    'gratitudeTree'
+    'gratitudeTree',
+    'bargainFinds'
   ]),
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0).max(5),
@@ -145,7 +146,7 @@ export const settingsPatchSchema = z.object({
     .object({
       weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
       defaultView: z
-        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'goals', 'gratitude', 'recipes'])
+        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes'])
         .optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
@@ -166,6 +167,7 @@ export const settingsPatchSchema = z.object({
           lists: z.boolean(),
           goals: z.boolean(),
           gratitude: z.boolean(),
+          bargains: z.boolean(),
           recipes: z.boolean()
         })
         .optional()
@@ -372,3 +374,33 @@ export const gratitudeCreateSchema = z.object({
 })
 
 export const gratitudeMediaSchema = z.object({ leafId: id })
+
+export const bargainCreateSchema = z.object({
+  mode: z.enum(['structured', 'note']),
+  itemName: z.string().max(160).nullish(),
+  store: z.string().max(100).nullish(),
+  price: z.string().max(60).nullish(),
+  couponCode: z.string().max(80).nullish(),
+  notes: z.string().max(1000).nullish(),
+  bodyText: z.string().max(1500).nullish(),
+  isOngoing: z.boolean().optional(),
+  expiresAt: z.string().max(64).nullish(),
+  photoDataUrl: z.string().max(2_200_000).nullish()
+})
+
+export const bargainUpdateSchema = z.object({
+  id,
+  mode: z.enum(['structured', 'note']).optional(),
+  itemName: z.string().max(160).nullish(),
+  store: z.string().max(100).nullish(),
+  price: z.string().max(60).nullish(),
+  couponCode: z.string().max(80).nullish(),
+  notes: z.string().max(1000).nullish(),
+  bodyText: z.string().max(1500).nullish(),
+  isOngoing: z.boolean().optional(),
+  expiresAt: z.string().max(64).nullish(),
+  photoDataUrl: z.string().max(2_200_000).nullish(),
+  removePhoto: z.boolean().optional()
+})
+
+export const bargainPhotoSchema = z.object({ postId: id })

@@ -1,5 +1,10 @@
 import type {
   AppSettings,
+  BargainCreateInput,
+  BargainFeedDto,
+  BargainPhotoDto,
+  BargainPostDto,
+  BargainUpdateInput,
   CalendarCreateInput,
   CalendarDto,
   CalendarUpdateInput,
@@ -270,6 +275,13 @@ export type IpcContract = {
   'gratitude:deleteLeaf': { req: { id: string }; res: void }
   'gratitude:getMedia': { req: { leafId: string }; res: { mimeType: string; dataUrl: string } }
 
+  'bargains:list': { req: void; res: BargainFeedDto }
+  'bargains:create': { req: BargainCreateInput; res: BargainPostDto }
+  'bargains:update': { req: BargainUpdateInput; res: BargainPostDto }
+  'bargains:markEnded': { req: { id: string }; res: BargainPostDto }
+  'bargains:delete': { req: { id: string }; res: void }
+  'bargains:getPhoto': { req: { postId: string }; res: BargainPhotoDto }
+
   'sync:now': { req: void; res: void }
   'sync:getStatus': {
     req: void
@@ -318,7 +330,8 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'birdnet:',
   'familyHub:',
   'goals:',
-  'gratitude:'
+  'gratitude:',
+  'bargains:'
 ] as const
 
 /** Envelope used for every invoke result so errors cross the bridge cleanly. */

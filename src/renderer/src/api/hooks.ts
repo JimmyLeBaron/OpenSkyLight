@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ipcInvoke } from './client'
 import type {
+  BargainCreateInput,
+  BargainUpdateInput,
   CalendarCreateInput,
   CalendarUpdateInput,
   EventCreateInput,
@@ -525,6 +527,46 @@ export function useGratitudeMutations() {
   }
 }
 
+export function useBargains() {
+  return useQuery({
+    queryKey: ['bargains'],
+    queryFn: () => ipcInvoke('bargains:list', undefined),
+    refetchInterval: 60_000,
+    placeholderData: (prev) => prev
+  })
+}
+
+export function useBargainPhoto(postId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['bargainPhoto', postId],
+    queryFn: () => ipcInvoke('bargains:getPhoto', { postId: postId! }),
+    enabled: enabled && postId !== null,
+    staleTime: 5 * 60_000
+  })
+}
+
+export function useBargainMutations() {
+  const keys = [['bargains']]
+  return {
+    create: useInvalidatingMutation(
+      (input: BargainCreateInput) => ipcInvoke('bargains:create', input),
+      keys
+    ),
+    update: useInvalidatingMutation(
+      (input: BargainUpdateInput) => ipcInvoke('bargains:update', input),
+      keys
+    ),
+    markEnded: useInvalidatingMutation(
+      (input: { id: string }) => ipcInvoke('bargains:markEnded', input),
+      keys
+    ),
+    remove: useInvalidatingMutation(
+      (input: { id: string }) => ipcInvoke('bargains:delete', input),
+      keys
+    )
+  }
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()
@@ -550,10 +592,14 @@ export function usePushInvalidation(): void {
         void queryClient.invalidateQueries({ queryKey: ['templeMonth'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
+        void queryClient.invalidateQueries({ queryKey: ['bargains'] })
       }
       if (domain === 'gratitude') {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
+      }
+      if (domain === 'bargains') {
+        void queryClient.invalidateQueries({ queryKey: ['bargains'] })
       }
     })
     const offAuth = window.osl.on('push:authChanged', () => {
