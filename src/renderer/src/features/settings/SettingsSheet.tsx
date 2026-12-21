@@ -1537,7 +1537,7 @@ function NavigationTabsSection() {
       <div>
         <FieldLabel>Navigation tabs</FieldLabel>
         <p className="text-sm font-semibold text-ink-soft">
-          Choose which app tabs appear in the top bar. Home and Calendar are always shown.
+          Choose which app tabs appear in the top bar and Phone Companion. Home and Calendar are always shown.
         </p>
       </div>
       <div className="flex flex-col gap-2">

@@ -436,6 +436,27 @@ try {
 
   await phone.screenshot({ path: join(outDir, '11-companion-settings-general-light.png') })
 
+  // 11b. Toggle Lists & Gratitude Tree off in Companion Settings and assert bottom nav hides them
+  await phone.getByLabel('Show Lists tab').click()
+  await phone.getByLabel('Show Gratitude Tree tab').click()
+  await phone.waitForTimeout(450)
+  const compListsHidden = (await phone.locator('nav').getByRole('button', { name: 'Lists' }).count()) === 0
+  const compTreeHidden = (await phone.locator('nav').getByRole('button', { name: 'Tree' }).count()) === 0
+  const compCoreVisible =
+    (await phone.locator('nav').getByRole('button', { name: 'Agenda' }).count()) === 1 &&
+    (await phone.locator('nav').getByRole('button', { name: 'Settings' }).count()) === 1
+  const compToggleOk = compListsHidden && compTreeHidden && compCoreVisible
+  console.log(
+    `[${compToggleOk ? 'OK' : 'FAIL'}] companion nav hid Lists & Tree: compListsHidden=${compListsHidden} compTreeHidden=${compTreeHidden} compCoreVisible=${compCoreVisible}`
+  )
+  if (!compToggleOk) issues.push({ label: 'companion-nav-tab-toggles', compListsHidden, compTreeHidden, compCoreVisible })
+  await phone.screenshot({ path: join(outDir, '11b-companion-tabs-toggled.png') })
+
+  // Restore Lists & Gratitude Tree tabs
+  await phone.getByLabel('Show Lists tab').click()
+  await phone.getByLabel('Show Gratitude Tree tab').click()
+  await phone.waitForTimeout(400)
+
   // 12. Phone Companion Settings — Recipes (Paprika vs Mealie conditional fields)
   await phone.getByRole('tab', { name: 'Recipes', exact: true }).click()
   await phone.waitForSelector('text=Default Recipes App', { timeout: 10000 })

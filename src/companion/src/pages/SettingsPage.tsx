@@ -433,9 +433,10 @@ function NavigationTabsPhoneSection({
 }) {
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
-      <h2 className="mb-1 font-display text-lg font-semibold">Kiosk Top Bar Tabs</h2>
+      <h2 className="mb-1 font-display text-lg font-semibold">Navigation Tabs</h2>
       <p className="mb-3 text-xs font-semibold text-ink-soft">
-        Choose which app tabs appear in the kiosk&apos;s top bar. Home and Calendar are always shown.
+        Choose which app tabs appear on the kiosk and Phone Companion. Home, Calendar/Agenda, and Settings are always
+        shown.
       </p>
       <div className="flex flex-col gap-2">
         {COMPANION_NAV_TAB_TOGGLES.map((tab) => (

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { getToken, setUnauthorizedHandler } from './api/client'
+import { useQuery } from '@tanstack/react-query'
+import { DEFAULT_SETTINGS } from '@shared/types'
+import { getToken, rpc, setUnauthorizedHandler } from './api/client'
 import { useAuthMutations, useAuthStatus } from './api/hooks'
 import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
@@ -96,6 +98,38 @@ export default function App() {
   const [pinErr, setPinErr] = useState<string | null>(null)
   const { data: auth } = useAuthStatus()
   const authMut = useAuthMutations()
+  const { data: settings } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => rpc('settings:getAll', undefined),
+    enabled: paired
+  })
+
+  const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+  const visibleNavTabs = TABS.filter((t) => {
+    switch (t.id) {
+      case 'lists':
+        return visibleTabs.lists !== false
+      case 'meals':
+        return visibleTabs.recipes !== false
+      case 'chores':
+        return visibleTabs.chores !== false
+      case 'goals':
+        return visibleTabs.goals !== false
+      case 'gratitude':
+        return visibleTabs.gratitude !== false
+      case 'bargains':
+        return visibleTabs.bargains !== false
+      case 'agenda':
+      case 'settings':
+        return true
+    }
+  })
+
+  useEffect(() => {
+    if (!visibleNavTabs.some((t) => t.id === tab)) {
+      setTab(visibleNavTabs[0]?.id ?? 'agenda')
+    }
+  }, [tab, visibleNavTabs])
 
   useEffect(() => {
     // any 401 (unpaired on the kiosk, evicted storage) drops back to pairing
@@ -157,7 +191,7 @@ export default function App() {
         className="flex border-t border-line bg-card"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {TABS.map((t) => (
+        {visibleNavTabs.map((t) => (
           <button
             key={t.id}
             type="button"
