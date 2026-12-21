@@ -96,10 +96,10 @@ export function Header() {
       {backdrop.active && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -bottom-6 -z-10"
+          className="pointer-events-none absolute inset-x-0 top-0 -bottom-16 -z-10"
           style={{
             background:
-              'linear-gradient(180deg, color-mix(in srgb, var(--color-paper) 92%, transparent) 0%, color-mix(in srgb, var(--color-paper) 74%, transparent) 55%, color-mix(in srgb, var(--color-paper) 28%, transparent) 82%, transparent 100%)'
+              'linear-gradient(180deg, color-mix(in srgb, var(--color-paper) 92%, transparent) 0%, color-mix(in srgb, var(--color-paper) 78%, transparent) 42%, color-mix(in srgb, var(--color-paper) 42%, transparent) 72%, color-mix(in srgb, var(--color-paper) 12%, transparent) 90%, transparent 100%)'
           }}
         />
       )}
