@@ -6,6 +6,7 @@ import { SegmentedControl, IconButton } from '../../components/ui'
 import { ChevronLeftIcon, ChevronRightIcon, GearIcon, PlusIcon } from '../../components/icons'
 import { WeatherButton } from '../weather/WeatherHeader'
 import { RecipesButton } from '../recipes/RecipesButton'
+import { useHomeBackdropInfo } from '../home/HomeBackdrop'
 import { initials, textOn } from '../../lib/format'
 import { DEFAULT_SETTINGS, type CalendarViewKind } from '@shared/types'
 
@@ -83,13 +84,20 @@ export function Header() {
   const weekStartsOn = settings?.weekStartsOn ?? 0
   const timeFormat = settings?.timeFormat ?? '12h'
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+  const navLayout = settings?.navLayout ?? DEFAULT_SETTINGS.navLayout
+  const backdrop = useHomeBackdropInfo()
   const activeTopTab: TopNavTab | '' = isCalendarView(view)
     ? 'calendar'
     : view === 'recipes' || view === 'comeFollowMe'
       ? ''
       : view
+  const lightTextOnDarkBg = backdrop.active && backdrop.isDarkSurface
   return (
-    <header className="kiosk-header flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5">
+    <header
+      className={`kiosk-header relative z-10 flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5 ${
+        lightTextOnDarkBg ? 'text-white' : ''
+      }`}
+    >
       {/* Today + a big clock (the header is the only clock since the home
           screen dropped its clock tile); scales down so everything still
           fits on 1280-wide displays */}
@@ -98,16 +106,26 @@ export function Header() {
           <div className="font-display text-[2.05rem] leading-none font-semibold tracking-tight min-[1500px]:text-[2.6rem]">
             {now.toFormat('cccc')}
           </div>
-          <div className="mt-1 text-base font-bold text-ink-soft min-[1500px]:text-lg">{now.toFormat('LLLL d')}</div>
+          <div
+            className={`mt-1 text-base font-bold min-[1500px]:text-lg ${
+              lightTextOnDarkBg ? 'text-white/85' : 'text-ink-soft'
+            }`}
+          >
+            {now.toFormat('LLLL d')}
+          </div>
         </div>
-        <div className="w-px self-stretch bg-ink-faint/30" />
+        <div className={`w-px self-stretch ${lightTextOnDarkBg ? 'bg-white/30' : 'bg-ink-faint/30'}`} />
         <div className="font-display text-[2.05rem] leading-none font-semibold tracking-tight tabular-nums min-[1500px]:text-[3.1rem]">
           {timeFormat === '24h' ? (
             now.toFormat('HH:mm')
           ) : (
             <>
               {now.toFormat('h:mm')}
-              <span className="ml-1 text-lg font-bold text-ink-soft min-[1500px]:ml-1.5 min-[1500px]:text-2xl">
+              <span
+                className={`ml-1 text-lg font-bold min-[1500px]:ml-1.5 min-[1500px]:text-2xl ${
+                  lightTextOnDarkBg ? 'text-white/85' : 'text-ink-soft'
+                }`}
+              >
                 {now.toFormat('a').toLowerCase()}
               </span>
             </>
@@ -154,38 +172,40 @@ export function Header() {
         />
       )}
 
-      <div className="flex shrink-0 items-center rounded-2xl bg-paper-deep p-1">
-        {(
-          [
-            { value: 'home', label: 'Home' },
-            { value: 'calendar', label: 'Calendar' },
-            { value: 'chores', label: 'Chores' },
-            { value: 'lists', label: 'Lists' },
-            { value: 'goals', label: 'Goals' },
-            { value: 'gratitude', label: 'Tree' },
-            { value: 'bargains', label: 'Deals' }
-          ] as { value: TopNavTab; label: string }[]
-        )
-          .filter((opt) =>
-            opt.value === 'home' || opt.value === 'calendar' ? true : visibleTabs[opt.value] !== false
+      {navLayout === 'horizontal' && (
+        <div className="flex shrink-0 items-center rounded-2xl bg-paper-deep p-1">
+          {(
+            [
+              { value: 'home', label: 'Home' },
+              { value: 'calendar', label: 'Calendar' },
+              { value: 'chores', label: 'Chores' },
+              { value: 'lists', label: 'Lists' },
+              { value: 'goals', label: 'Goals' },
+              { value: 'gratitude', label: 'Tree' },
+              { value: 'bargains', label: 'Deals' }
+            ] as { value: TopNavTab; label: string }[]
           )
-          .map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => {
-                if (opt.value === 'calendar') setView(lastCalendarView)
-                else setView(opt.value)
-              }}
-              className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
-                activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        {visibleTabs.recipes !== false && <RecipesButton />}
-      </div>
+            .filter((opt) =>
+              opt.value === 'home' || opt.value === 'calendar' ? true : visibleTabs[opt.value] !== false
+            )
+            .map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  if (opt.value === 'calendar') setView(lastCalendarView)
+                  else setView(opt.value)
+                }}
+                className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
+                  activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          {visibleTabs.recipes !== false && <RecipesButton />}
+        </div>
+      )}
 
       <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
         <GearIcon size={26} />

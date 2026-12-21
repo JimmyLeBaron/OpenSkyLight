@@ -35,6 +35,7 @@ import type { GoalsService } from '../services/goalsService'
 import type { GratitudeService } from '../services/gratitudeService'
 import type { BargainsService } from '../services/bargainsService'
 import type { GospelDailyService } from '../services/gospelDailyService'
+import type { HomeBackgroundService } from '../services/homeBackgroundService'
 
 export interface Services {
   settings: SettingsService
@@ -64,6 +65,7 @@ export interface Services {
   gratitude: GratitudeService
   bargains: BargainsService
   gospelDaily: GospelDailyService
+  homeBackground: HomeBackgroundService
 }
 
 /**
@@ -72,6 +74,9 @@ export interface Services {
  */
 const PARENT_GATED: Set<IpcChannel> = new Set([
   'settings:set',
+  'homeBg:pickFile',
+  'homeBg:upload',
+  'homeBg:clear',
   'auth:setPin',
   'google:setCredentials',
   'google:connect',
@@ -500,6 +505,11 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('bargains:getPhoto', s.bargainPhotoSchema, (req) => services.bargains.getPhoto(req.postId))
 
   handle('gospel:getDaily', null, () => services.gospelDaily.getDaily())
+
+  handle('homeBg:get', null, () => services.homeBackground.get())
+  handle('homeBg:pickFile', null, () => services.homeBackground.pickFile())
+  handle('homeBg:upload', s.homeBgUploadSchema, (req) => services.homeBackground.upload(req.dataUrl))
+  handle('homeBg:clear', null, () => services.homeBackground.clear())
 
   return table
 }

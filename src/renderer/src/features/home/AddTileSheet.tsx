@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HomeTile, HomeTileType } from '@shared/types'
 import { findFreeSpot, TILE_SPECS } from '@shared/home'
+import { NAV_SHORTCUT_TARGETS } from '@shared/homeTheme'
 import { PRESET_FEEDS } from '@shared/rss'
 import { uuidv7 } from '@shared/uuid'
 import { ipcInvoke } from '../../api/client'
@@ -13,7 +14,7 @@ import { XIcon } from '../../components/icons'
 import { TILE_REGISTRY } from './tileRegistry'
 
 const TILE_TYPES = Object.keys(TILE_REGISTRY) as HomeTileType[]
-type PickerStep = null | 'list' | 'news' | 'camera' | 'birdnet'
+type PickerStep = null | 'list' | 'news' | 'camera' | 'birdnet' | 'navShortcut'
 
 export function AddTileSheet({
   open,
@@ -61,7 +62,9 @@ export function AddTileSheet({
           ? 'Which camera?'
           : picker === 'birdnet'
             ? 'BirdNET-Go address'
-            : 'Add a tile'
+            : picker === 'navShortcut'
+              ? 'Which screen?'
+              : 'Add a tile'
 
   return (
     <Sheet
@@ -93,6 +96,20 @@ export function AddTileSheet({
         <CameraPicker onPick={(cameraId) => place('camera', { cameraId })} />
       ) : picker === 'birdnet' ? (
         <BirdNetPicker onPick={(birdnetUrl) => place('birdnet', { birdnetUrl })} />
+      ) : picker === 'navShortcut' ? (
+        <div className="grid grid-cols-1 gap-2 pb-2 sm:grid-cols-2">
+          {NAV_SHORTCUT_TARGETS.map((item) => (
+            <button
+              key={item.target}
+              type="button"
+              onClick={() => place('navShortcut', { target: item.target })}
+              className="pressable rounded-2xl bg-paper-deep/50 p-4 text-left"
+            >
+              <span className="block font-display text-lg font-bold text-ink">{item.label}</span>
+              <span className="block text-sm font-semibold text-ink-faint">{item.description}</span>
+            </button>
+          ))}
+        </div>
       ) : picker === 'news' ? (
         <div className="flex flex-col gap-4 pb-2">
           {(['us', 'world'] as const).map((region) => (
@@ -125,7 +142,11 @@ export function AddTileSheet({
                 type="button"
                 disabled={alreadyPlaced}
                 onClick={() =>
-                  type === 'list' || type === 'news' || type === 'camera' || type === 'birdnet'
+                  type === 'list' ||
+                  type === 'news' ||
+                  type === 'camera' ||
+                  type === 'birdnet' ||
+                  type === 'navShortcut'
                     ? setPicker(type)
                     : place(type)
                 }

@@ -40,6 +40,7 @@ import { createGoalsService } from './services/goalsService'
 import { createGratitudeService } from './services/gratitudeService'
 import { createBargainsService } from './services/bargainsService'
 import { createGospelDailyService } from './services/gospelDailyService'
+import { createHomeBackgroundService } from './services/homeBackgroundService'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
 if (process.env.OSL_USER_DATA) {
@@ -94,6 +95,11 @@ if (!gotLock) {
       mediaDir: join(app.getPath('userData'), 'bargain-media')
     })
     const gospelDaily = createGospelDailyService({ familyHub, deviceTz })
+    const homeBackground = createHomeBackgroundService({
+      dir: join(app.getPath('userData'), 'home-background'),
+      settings,
+      onChanged: () => broadcast('push:dataChanged', { domain: 'settings' })
+    })
     const syncManager = createSyncManager({
       db,
       auth: googleAuth,
@@ -147,7 +153,8 @@ if (!gotLock) {
       goals,
       gratitude,
       bargains,
-      gospelDaily
+      gospelDaily,
+      homeBackground
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

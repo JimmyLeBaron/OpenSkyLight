@@ -3,7 +3,9 @@ import { usePushInvalidation, useSettings } from './api/hooks'
 import { useTheme } from './lib/useTheme'
 import { useUi } from './stores/uiStore'
 import { HomeView } from './features/home/HomeView'
+import { HomeBackdrop } from './features/home/HomeBackdrop'
 import { CalendarSubBar, Header, Fab } from './features/shell/Header'
+import { Sidebar } from './features/shell/Sidebar'
 import { Toasts } from './features/shell/Toasts'
 import { UpdateBanner } from './features/shell/UpdateBanner'
 import { WeekView } from './features/calendar/WeekView'
@@ -45,23 +47,29 @@ export default function App() {
   }, [settings])
 
   return (
-    <div className="flex h-full flex-col" data-app-ready={ready ? 'true' : undefined}>
+    <div className="relative flex h-full flex-col" data-app-ready={ready ? 'true' : undefined}>
+      <HomeBackdrop />
       <Header />
-      <CalendarSubBar />
-      <main className="min-h-0 flex-1">
-        {view === 'home' && <HomeView />}
-        {view === 'week' && <WeekView />}
-        {view === 'day' && <DayView />}
-        {view === 'month' && <MonthView />}
-        {view === 'agenda' && <AgendaView />}
-        {view === 'chores' && <ChoresView />}
-        {view === 'lists' && <ListsView />}
-        {view === 'goals' && <GoalsView />}
-        {view === 'gratitude' && <GratitudeView />}
-        {view === 'bargains' && <BargainsView />}
-        {view === 'recipes' && <MealieView />}
-        {view === 'comeFollowMe' && <ComeFollowMeView />}
-      </main>
+      <div className="relative z-10 flex min-h-0 flex-1">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <CalendarSubBar />
+          <main className="min-h-0 flex-1">
+            {view === 'home' && <HomeView />}
+            {view === 'week' && <WeekView />}
+            {view === 'day' && <DayView />}
+            {view === 'month' && <MonthView />}
+            {view === 'agenda' && <AgendaView />}
+            {view === 'chores' && <ChoresView />}
+            {view === 'lists' && <ListsView />}
+            {view === 'goals' && <GoalsView />}
+            {view === 'gratitude' && <GratitudeView />}
+            {view === 'bargains' && <BargainsView />}
+            {view === 'recipes' && <MealieView />}
+            {view === 'comeFollowMe' && <ComeFollowMeView />}
+          </main>
+        </div>
+      </div>
       {view !== 'chores' &&
         view !== 'lists' &&
         view !== 'goals' &&

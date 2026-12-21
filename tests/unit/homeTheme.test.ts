@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { sanitizeLayout, TILE_SPECS } from '../../src/shared/home'
+import {
+  gradientPresetById,
+  HOME_GRADIENT_PRESETS,
+  isDarkHex,
+  isValidHexColor,
+  NAV_SHORTCUT_TARGETS,
+  TILE_COLOR_SWATCHES
+} from '../../src/shared/homeTheme'
+import { settingsPatchSchema } from '../../src/shared/ipc/schemas'
+
+describe('homeTheme and home redesign layout rules', () => {
+  it('validates hex colors and perceived darkness', () => {
+    expect(isValidHexColor('#E06D3B')).toBe(true)
+    expect(isValidHexColor('#1e293b')).toBe(true)
+    expect(isValidHexColor('red')).toBe(false)
+    expect(isValidHexColor('#123')).toBe(false)
+    expect(isDarkHex('#1E293B')).toBe(true)
+    expect(isDarkHex('#F3E9DC')).toBe(false)
+    expect(TILE_COLOR_SWATCHES.every((s) => isValidHexColor(s.hex))).toBe(true)
+    expect(HOME_GRADIENT_PRESETS.every((g) => gradientPresetById(g.id)?.id === g.id)).toBe(true)
+  })
+
+  it('allows color on every tile type and validates navShortcut targets in sanitizeLayout', () => {
+    for (const spec of Object.values(TILE_SPECS)) {
+      expect(spec.configKeys).toContain('color')
+    }
+    const sanitized = sanitizeLayout([
+      { id: 't1', type: 'todayEvents', x: 0, y: 0, w: 4, h: 4, config: { color: '#4F8A64' } },
+      { id: 't2', type: 'navShortcut', x: 4, y: 0, w: 2, h: 1, config: { target: 'recipes', color: '#E06D3B' } },
+      { id: 't3', type: 'navShortcut', x: 6, y: 0, w: 2, h: 1, config: { target: 'not-a-screen', color: 'bad' } }
+    ])
+    expect(sanitized[0]?.config).toEqual({ color: '#4F8A64' })
+    expect(sanitized[1]?.config).toEqual({ target: 'recipes', color: '#E06D3B' })
+    expect(sanitized[2]?.config).toBeUndefined()
+    expect(NAV_SHORTCUT_TARGETS.map((t) => t.target)).toContain('calendar')
+  })
+
+  it('accepts navLayout and all homeBackground variants in settingsPatchSchema', () => {
+    expect(settingsPatchSchema.safeParse({ patch: { navLayout: 'vertical' } }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'default' } } }).success).toBe(true)
+    expect(
+      settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'solid', color: '#DCE7F2' } } }).success
+    ).toBe(true)
+    expect(
+      settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'gradient', presetId: 'sage-mist' } } }).success
+    ).toBe(true)
+    expect(settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'photo' } } }).success).toBe(true)
+    expect(
+      settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'solid', color: 'nope' } } }).success
+    ).toBe(false)
+  })
+})

@@ -105,7 +105,8 @@ const homeTileSchema = z.object({
     'comeFollowMe',
     'verseOfTheDay',
     'quoteOfTheDay',
-    'imageOfTheWeek'
+    'imageOfTheWeek',
+    'navShortcut'
   ]),
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0).max(5),
@@ -118,7 +119,9 @@ const homeTileSchema = z.object({
       listId: z.string().min(1).max(200).optional(),
       feedId: z.string().min(1).max(200).optional(),
       cameraId: z.string().min(1).max(200).optional(),
-      birdnetUrl: z.string().min(1).max(200).optional()
+      birdnetUrl: z.string().min(1).max(200).optional(),
+      target: z.enum(['calendar', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes', 'settings']).optional(),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
     })
     .optional()
 })
@@ -174,12 +177,24 @@ export const settingsPatchSchema = z.object({
           bargains: z.boolean(),
           recipes: z.boolean()
         })
+        .optional(),
+      navLayout: z.enum(['horizontal', 'vertical']).optional(),
+      homeBackground: z
+        .discriminatedUnion('kind', [
+          z.object({ kind: z.literal('default') }),
+          z.object({ kind: z.literal('solid'), color: z.string().regex(/^#[0-9a-fA-F]{6}$/) }),
+          z.object({ kind: z.literal('gradient'), presetId: z.string().min(1).max(60) }),
+          z.object({ kind: z.literal('photo') })
+        ])
         .optional()
     })
     .strict()
 })
 
 export const idSchema = z.object({ id })
+export const homeBgUploadSchema = z.object({
+  dataUrl: z.string().min(20).max(16_000_000)
+})
 export const voidSchema = z.void().or(z.undefined()).or(z.null())
 
 export const googleCredentialsSchema = z.object({

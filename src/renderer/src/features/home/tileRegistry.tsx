@@ -12,6 +12,7 @@ import {
   ImageOfTheWeekTile,
   ListTile,
   MealsTile,
+  NavShortcutTile,
   NewsTile,
   PhotoTile,
   QuoteOfTheDayTile,
@@ -156,5 +157,11 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     label: 'Image of the Week',
     description: 'Weekly curated artwork of Jesus Christ',
     component: ImageOfTheWeekTile
+  },
+  navShortcut: {
+    label: 'App shortcut',
+    description: 'Big navigation button to jump to any screen',
+    component: NavShortcutTile,
+    interactive: true
   }
 }

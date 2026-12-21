@@ -171,6 +171,29 @@ export const OPTIONAL_NAV_TABS: readonly OptionalNavTab[] = [
 
 export type VisibleTabsSettings = Record<OptionalNavTab, boolean>
 
+export type NavLayoutMode = 'horizontal' | 'vertical'
+
+export type NavShortcutTarget =
+  | 'calendar'
+  | 'chores'
+  | 'lists'
+  | 'goals'
+  | 'gratitude'
+  | 'bargains'
+  | 'recipes'
+  | 'settings'
+
+export type HomeBackgroundSetting =
+  | { kind: 'default' }
+  | { kind: 'solid'; color: string }
+  | { kind: 'gradient'; presetId: string }
+  | { kind: 'photo' }
+
+export interface HomeBackgroundPhotoDto {
+  mimeType: string
+  dataUrl: string
+}
+
 export type HomeTileType =
   | 'todayEvents'
   | 'weekAgenda'
@@ -193,6 +216,7 @@ export type HomeTileType =
   | 'verseOfTheDay'
   | 'quoteOfTheDay'
   | 'imageOfTheWeek'
+  | 'navShortcut'
 
 export interface HomeTileConfig {
   /** 'list' tiles: which list to show */
@@ -203,6 +227,10 @@ export interface HomeTileConfig {
   cameraId?: string
   /** 'birdnet' tiles: the BirdNET-Go base URL on the LAN */
   birdnetUrl?: string
+  /** 'navShortcut' tiles: which screen or modal to open */
+  target?: NavShortcutTarget
+  /** Optional hex accent color (#RRGGBB) for soft-tinted tile styling */
+  color?: string
 }
 
 export interface CameraDto {
@@ -549,6 +577,10 @@ export interface AppSettings {
   gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
   /** Which optional app tabs appear in the kiosk top bar */
   visibleTabs: VisibleTabsSettings
+  /** Top horizontal bar vs. left vertical sidebar (hidden on Home) */
+  navLayout: NavLayoutMode
+  /** Custom background shown on the Home screen */
+  homeBackground: HomeBackgroundSetting
 }
 
 import { DEFAULT_HOME_LAYOUT } from '../home'
@@ -576,7 +608,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     gratitude: true,
     bargains: true,
     recipes: true
-  }
+  },
+  navLayout: 'horizontal',
+  homeBackground: { kind: 'default' }
 }
 
 /** Touch-friendly person color palette (Skylight-style) */

@@ -117,12 +117,15 @@ describe('sanitizeLayout', () => {
 
   it('every config key declared in TILE_SPECS round-trips sanitization', () => {
     // guards the recurring "forgot to wire a new config key" bug class
+    const sampleValue = (key: string): string =>
+      key === 'color' ? '#4F8A64' : key === 'target' ? 'calendar' : 'value-123'
     for (const [type, spec] of Object.entries(TILE_SPECS)) {
       for (const key of spec.configKeys) {
+        const expected = sampleValue(key)
         const [tile] = sanitizeLayout([
-          { id: 't', type, x: 0, y: 0, w: spec.minW, h: spec.minH, config: { [key]: 'value-123' } }
+          { id: 't', type, x: 0, y: 0, w: spec.minW, h: spec.minH, config: { [key]: expected } }
         ])
-        expect(tile.config?.[key], `${type}.${key}`).toBe('value-123')
+        expect(tile.config?.[key], `${type}.${key}`).toBe(expected)
       }
     }
   })

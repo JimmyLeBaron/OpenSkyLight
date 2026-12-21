@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DEFAULT_SETTINGS, PERSON_COLORS, type OptionalNavTab } from '@shared/types'
+import { DEFAULT_SETTINGS, PERSON_COLORS, type HomeBackgroundSetting, type OptionalNavTab } from '@shared/types'
+import { HOME_GRADIENT_PRESETS, HOME_SOLID_SWATCHES } from '@shared/homeTheme'
 import { rpc } from '../api/client'
 
 function useCompanionInvalidate() {
@@ -330,6 +331,39 @@ function DisplaySection({
             ))}
           </div>
         </fieldset>
+
+        <div className="flex flex-col gap-1.5 border-t border-line/60 pt-4">
+          <span className="text-sm font-extrabold text-ink-soft">Navigation Layout</span>
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-paper-deep p-1">
+            {(
+              [
+                { value: 'horizontal', label: 'Horizontal (top)' },
+                { value: 'vertical', label: 'Vertical (left)' }
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onSave({ navLayout: opt.value })}
+                className={`min-h-11 rounded-xl px-2 text-sm font-extrabold transition-colors ${
+                  (settings.navLayout ?? 'horizontal') === opt.value
+                    ? 'bg-card text-ink shadow-sm'
+                    : 'text-ink-soft'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs font-semibold text-ink-faint">
+            Vertical mode hides the sidebar on the Home screen so your tiles fill the display.
+          </p>
+        </div>
+
+        <CompanionHomeBackgroundControls
+          current={settings.homeBackground ?? DEFAULT_SETTINGS.homeBackground}
+          onSave={(homeBackground) => onSave({ homeBackground })}
+        />
 
         <div className="flex flex-col gap-1.5 border-t border-line/60 pt-4">
           <div className="flex items-center justify-between">
@@ -1845,5 +1879,159 @@ function FamilyHubPhoneSection({
         </form>
       )}
     </section>
+  )
+}
+
+function CompanionHomeBackgroundControls({
+  current,
+  onSave
+}: {
+  current: HomeBackgroundSetting
+  onSave: (bg: HomeBackgroundSetting) => void
+}) {
+  const invalidate = useCompanionInvalidate()
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const { data: photo } = useQuery({
+    queryKey: ['homeBgPhoto'],
+    queryFn: () => rpc('homeBg:get', undefined),
+    staleTime: 60_000
+  })
+
+  const upload = useMutation({
+    mutationFn: (dataUrl: string) => rpc('homeBg:upload', { dataUrl }),
+    onSuccess: () => {
+      setUploadError(null)
+      invalidate(['homeBgPhoto', 'settings'])
+    },
+    onError: (err: Error) => setUploadError(err.message)
+  })
+
+  const clear = useMutation({
+    mutationFn: () => rpc('homeBg:clear', undefined),
+    onSuccess: () => {
+      setUploadError(null)
+      invalidate(['homeBgPhoto', 'settings'])
+    }
+  })
+
+  const handleFile = (file: File | null): void => {
+    if (!file) return
+    if (file.size > 11 * 1024 * 1024) {
+      setUploadError('Please pick an image smaller than 11 MB')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        upload.mutate(reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-line/60 pt-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-extrabold text-ink-soft">Home Screen Background</span>
+        {current.kind !== 'default' && (
+          <button
+            type="button"
+            onClick={() => onSave({ kind: 'default' })}
+            className="text-xs font-extrabold text-ember-deep"
+          >
+            Reset to Default
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {HOME_GRADIENT_PRESETS.map((preset) => {
+          const active = current.kind === 'gradient' && current.presetId === preset.id
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onSave({ kind: 'gradient', presetId: preset.id })}
+              className={`h-14 rounded-xl border-2 p-1.5 text-left ${
+                active ? 'border-ember ring-2 ring-ember/40' : 'border-line'
+              }`}
+              style={{ background: preset.cssLight }}
+            >
+              <span
+                className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  preset.darkInLightMode ? 'bg-black/40 text-white' : 'bg-white/75 text-stone-800'
+                }`}
+              >
+                {preset.label}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {HOME_SOLID_SWATCHES.map((sw) => {
+          const active = current.kind === 'solid' && current.color.toLowerCase() === sw.hex.toLowerCase()
+          return (
+            <button
+              key={sw.id}
+              type="button"
+              title={sw.label}
+              aria-label={sw.label}
+              onClick={() => onSave({ kind: 'solid', color: sw.hex })}
+              className={`h-9 w-9 rounded-xl border-2 ${
+                active ? 'border-ember ring-2 ring-ember/40' : 'border-line'
+              }`}
+              style={{ backgroundColor: sw.hex }}
+            />
+          )
+        })}
+        <label className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-paper px-2.5 text-xs font-bold text-ink-soft">
+          <input
+            type="color"
+            value={current.kind === 'solid' ? current.color : '#F3E9DC'}
+            onChange={(e) => onSave({ kind: 'solid', color: e.target.value })}
+            className="h-5 w-5 cursor-pointer border-0 bg-transparent"
+          />
+          Custom
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-line/70 bg-paper p-2.5">
+        {photo?.dataUrl && (
+          <button
+            type="button"
+            onClick={() => onSave({ kind: 'photo' })}
+            className={`relative h-24 w-full overflow-hidden rounded-lg border-2 ${
+              current.kind === 'photo' ? 'border-ember' : 'border-line'
+            }`}
+          >
+            <img src={photo.dataUrl} alt="Home background" className="h-full w-full object-cover" />
+          </button>
+        )}
+        <div className="flex items-center gap-2">
+          <label className="pressable flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-ember px-3 text-xs font-extrabold text-white">
+            {upload.isPending ? 'Uploading…' : photo?.dataUrl ? 'Upload New Photo' : 'Upload Photo from Phone'}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          {photo?.dataUrl && (
+            <button
+              type="button"
+              disabled={clear.isPending}
+              onClick={() => clear.mutate()}
+              className="min-h-10 rounded-xl border border-line px-3 text-xs font-extrabold text-ink-soft"
+            >
+              Remove
+            </button>
+          )}
+        </div>
+        {uploadError && <p className="text-xs font-bold text-red-600">{uploadError}</p>}
+      </div>
+    </div>
   )
 }

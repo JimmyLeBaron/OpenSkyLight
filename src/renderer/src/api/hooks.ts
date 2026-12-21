@@ -576,6 +576,23 @@ export function useGospelDaily() {
   })
 }
 
+export function useHomeBackgroundPhoto() {
+  return useQuery({
+    queryKey: ['homeBackgroundPhoto'],
+    queryFn: () => ipcInvoke('homeBg:get', undefined),
+    staleTime: Infinity
+  })
+}
+
+export function useHomeBackgroundMutations() {
+  const keys = [['homeBackgroundPhoto'], ['settings']]
+  return {
+    pickFile: useInvalidatingMutation(() => ipcInvoke('homeBg:pickFile', undefined), keys),
+    upload: useInvalidatingMutation((input: { dataUrl: string }) => ipcInvoke('homeBg:upload', input), keys),
+    clear: useInvalidatingMutation(() => ipcInvoke('homeBg:clear', undefined), keys)
+  }
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()
@@ -585,6 +602,7 @@ export function usePushInvalidation(): void {
       const domain = (data as { domain?: string })?.domain
       if (domain === 'events') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
+      if (domain === 'settings') void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhoto'] })
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       if (domain === 'people') {
         void queryClient.invalidateQueries({ queryKey: ['scriptureTracks'] })

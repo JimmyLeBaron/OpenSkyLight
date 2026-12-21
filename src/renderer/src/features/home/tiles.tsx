@@ -41,7 +41,9 @@ import { tagColorForLeaf } from '@shared/gratitudeSeasons'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { formatTime, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
-import { CheckIcon } from '../../components/icons'
+import { CheckIcon, BookOpenIcon, CalendarIcon, CheckSquareIcon, GearIcon, ListIcon, TagIcon, TargetIcon, TreeIcon } from '../../components/icons'
+import { NAV_SHORTCUT_TARGETS } from '@shared/homeTheme'
+import { useToasts } from '../../stores/toastStore'
 
 export interface TileProps {
   tile: HomeTile
@@ -49,9 +51,16 @@ export interface TileProps {
   compact: boolean
 }
 
-function TileTitle({ children }: { children: React.ReactNode }) {
+function TileTitle({ children, compact }: { children: React.ReactNode; compact?: boolean }) {
   return (
-    <div className="mb-1.5 shrink-0 text-xs font-extrabold tracking-wide text-ink-faint uppercase">{children}</div>
+    <div
+      className={`mb-2 shrink-0 truncate font-display font-bold leading-tight tracking-tight ${
+        compact ? 'text-base' : 'text-xl'
+      }`}
+      style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+    >
+      {children}
+    </div>
   )
 }
 
@@ -260,9 +269,14 @@ export function ListTile({ tile, compact }: TileProps) {
   const maxItems = compact ? 4 : 8
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="mb-1.5 flex shrink-0 items-center gap-1.5">
-        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: list.color }} />
-        <span className="truncate text-xs font-extrabold tracking-wide text-ink-faint uppercase">{list.name}</span>
+      <div className="mb-2 flex shrink-0 items-center gap-2">
+        <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: list.color }} />
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
+          {list.name}
+        </span>
       </div>
       {unchecked.length === 0 ? (
         <Placeholder>All done!</Placeholder>
@@ -657,13 +671,16 @@ export function TempleGoalTile({ compact }: TileProps) {
       <button
         type="button"
         onClick={() => setView('goals')}
-        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+        className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
       >
-        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
           Temple Goal · {monthLabel}
         </span>
         {temple?.optedIn && (
-          <span className="text-xs font-extrabold tabular-nums text-ember">
+          <span className="shrink-0 text-sm font-extrabold tabular-nums text-ember">
             {temple.pooledCompleted ?? 0}/{temple.pooledTarget ?? 0}
           </span>
         )}
@@ -757,10 +774,15 @@ export function ScriptureStudyTile({ compact }: TileProps) {
       <button
         type="button"
         onClick={() => setView('goals')}
-        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+        className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
       >
-        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Scripture Study</span>
-        <span className="text-xs font-bold text-ink-faint">Today</span>
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
+          Scripture Study
+        </span>
+        <span className="shrink-0 text-xs font-bold text-ink-faint">Today</span>
       </button>
 
       {isPending && !scripture ? (
@@ -838,10 +860,15 @@ export function GratitudeTreeTile({ compact }: TileProps) {
       <button
         type="button"
         onClick={() => setView('gratitude')}
-        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+        className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
       >
-        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Gratitude Tree</span>
-        <span className="text-xs font-bold tabular-nums text-ink-faint">
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
+          Gratitude Tree
+        </span>
+        <span className="shrink-0 text-xs font-bold tabular-nums text-ink-faint">
           {allLeaves.length} {allLeaves.length === 1 ? 'note' : 'notes'}
         </span>
       </button>
@@ -912,10 +939,15 @@ export function BargainFindsTile({ compact }: TileProps) {
       <button
         type="button"
         onClick={() => setView('bargains')}
-        className="pressable mb-1.5 flex shrink-0 items-center justify-between text-left"
+        className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
       >
-        <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Bargain Finds</span>
-        <span className="text-xs font-bold tabular-nums text-ink-faint">
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
+          Bargain Finds
+        </span>
+        <span className="shrink-0 text-xs font-bold tabular-nums text-ink-faint">
           {active.length} {active.length === 1 ? 'deal' : 'deals'}
         </span>
       </button>
@@ -1104,5 +1136,73 @@ export function ImageOfTheWeekTile({ compact }: TileProps) {
         </div>
       )}
     </div>
+  )
+}
+
+const SHORTCUT_ICONS = {
+  calendar: CalendarIcon,
+  chores: CheckSquareIcon,
+  lists: ListIcon,
+  goals: TargetIcon,
+  gratitude: TreeIcon,
+  bargains: TagIcon,
+  recipes: BookOpenIcon,
+  settings: GearIcon
+} as const
+
+export function NavShortcutTile({ tile, compact }: TileProps) {
+  const { data: settings } = useSettings()
+  const setView = useUi((s) => s.setView)
+  const lastCalendarView = useUi((s) => s.lastCalendarView)
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  const pushToast = useToasts((s) => s.push)
+
+  const target = tile.config?.target ?? 'calendar'
+  const meta = NAV_SHORTCUT_TARGETS.find((t) => t.target === target) ?? NAV_SHORTCUT_TARGETS[0]!
+  const Icon = SHORTCUT_ICONS[target]
+  const isRow = tile.h === 1 || (tile.w >= 4 && tile.h <= 2)
+
+  const handleOpen = (): void => {
+    if (target === 'calendar') {
+      setView(lastCalendarView)
+    } else if (target === 'settings') {
+      setSettingsOpen(true)
+    } else if (target === 'recipes' && (settings?.recipesMode ?? 'paprika') === 'paprika') {
+      void ipcInvoke('kiosk:openRecipes', undefined).catch(() => {
+        pushToast('Could not launch Paprika')
+      })
+    } else {
+      setView(target)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleOpen}
+      className={`pressable flex h-full w-full items-center justify-center overflow-hidden text-center ${
+        isRow ? 'flex-row gap-3 px-2' : 'flex-col gap-3 p-1'
+      }`}
+    >
+      <span
+        className={`flex shrink-0 items-center justify-center rounded-2xl ${
+          isRow ? 'h-11 w-11' : compact ? 'h-12 w-12' : 'h-16 w-16'
+        }`}
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--tile-accent-color, var(--color-ember)) 16%, transparent)',
+          color: 'var(--tile-title-color, var(--color-ember-deep))'
+        }}
+      >
+        <Icon size={isRow ? 24 : compact ? 26 : 34} />
+      </span>
+      <span
+        className={`truncate font-display font-bold leading-tight tracking-tight ${
+          isRow ? 'text-xl' : compact ? 'text-lg' : 'text-2xl'
+        }`}
+        style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+      >
+        {meta.label}
+      </span>
+    </button>
   )
 }

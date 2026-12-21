@@ -6,6 +6,7 @@ import type {
   BargainPostDto,
   BargainUpdateInput,
   GospelDailyDto,
+  HomeBackgroundPhotoDto,
   CalendarCreateInput,
   CalendarDto,
   CalendarUpdateInput,
@@ -285,6 +286,11 @@ export type IpcContract = {
 
   'gospel:getDaily': { req: void; res: GospelDailyDto }
 
+  'homeBg:get': { req: void; res: HomeBackgroundPhotoDto | null }
+  'homeBg:pickFile': { req: void; res: HomeBackgroundPhotoDto | null }
+  'homeBg:upload': { req: { dataUrl: string }; res: HomeBackgroundPhotoDto }
+  'homeBg:clear': { req: void; res: void }
+
   'sync:now': { req: void; res: void }
   'sync:getStatus': {
     req: void
@@ -335,7 +341,8 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'goals:',
   'gratitude:',
   'bargains:',
-  'gospel:'
+  'gospel:',
+  'homeBg:'
 ] as const
 
 /** Envelope used for every invoke result so errors cross the bridge cleanly. */

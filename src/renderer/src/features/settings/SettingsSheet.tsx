@@ -9,6 +9,7 @@ import type {
   RewardDto
 } from '@shared/types'
 import { DEFAULT_SETTINGS, PERSON_COLORS } from '@shared/types'
+import { HomeBackgroundSheet } from '../home/HomeBackgroundSheet'
 import { describeRecurrence } from '@shared/recurrence/build'
 import {
   useAppInfo,
@@ -1378,6 +1379,7 @@ function DisplaySection() {
   const { data: brightness, isLoading: brightnessLoading, refetch: refetchBrightness } = useBrightness()
   const setBrightness = useSetBrightness()
   const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
+  const [bgOpen, setBgOpen] = useState(false)
   if (!settings) return null
 
   const rawScale = typeof settings.textScale === 'number' ? settings.textScale : 1
@@ -1421,6 +1423,38 @@ function DisplaySection() {
               : 'No location set — using 7:00 pm to 7:00 am. Pick a weather location below for real sun times.'}
           </p>
         )}
+      </div>
+
+      <div className="border-t border-line/60 pt-4">
+        <p className="mb-2 text-sm font-extrabold text-ink-soft">Navigation layout</p>
+        <SegmentedControl
+          value={settings.navLayout ?? DEFAULT_SETTINGS.navLayout}
+          onChange={(navLayout) => mutation.mutate({ navLayout })}
+          options={[
+            { value: 'horizontal', label: 'Horizontal (top bar)' },
+            { value: 'vertical', label: 'Vertical (left sidebar)' }
+          ]}
+        />
+        <p className="mt-2 text-sm font-semibold text-ink-faint">
+          {(settings.navLayout ?? 'horizontal') === 'vertical'
+            ? 'Sidebar shows on app screens and hides on Home — add App Shortcut tiles on Home to jump anywhere.'
+            : 'Navigation tabs stay in the top bar on every screen.'}
+        </p>
+      </div>
+
+      <div className="border-t border-line/60 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-extrabold text-ink-soft">Home screen background</p>
+            <p className="text-sm font-semibold text-ink-faint">
+              Solid color, gradient, or custom photo behind your Home tiles.
+            </p>
+          </div>
+          <BigButton variant="ghost" onClick={() => setBgOpen(true)}>
+            Customize…
+          </BigButton>
+        </div>
+        <HomeBackgroundSheet open={bgOpen} onClose={() => setBgOpen(false)} />
       </div>
 
       <div className="border-t border-line/60 pt-4">

@@ -1,14 +1,17 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { HomeTile } from '@shared/types'
 import { sanitizeLayout } from '@shared/home'
+import { isValidHexColor, TILE_COLOR_SWATCHES } from '@shared/homeTheme'
 import { useAuthMutations, useAuthStatus, useSettings, useSettingsMutation } from '../../api/hooks'
 import { useUi } from '../../stores/uiStore'
-import { BigButton } from '../../components/ui'
+import { BigButton, Sheet } from '../../components/ui'
 import { PinDialog } from '../../components/PinDialog'
-import { GripIcon, PencilIcon, PlusIcon, XIcon } from '../../components/icons'
+import { CheckIcon, GripIcon, ImageIcon, PaletteIcon, PencilIcon, PlusIcon, XIcon } from '../../components/icons'
 import { TILE_REGISTRY } from './tileRegistry'
 import { useHomeGrid } from './useHomeGrid'
 import { AddTileSheet } from './AddTileSheet'
+import { useHomeBackdropInfo } from './HomeBackdrop'
+import { HomeBackgroundSheet } from './HomeBackgroundSheet'
 
 // memo matters: during a drag, HomeView re-renders at pointer-event rate and
 // tile bodies (with their data hooks) must not re-execute for every move
@@ -17,6 +20,26 @@ const TileBody = memo(function TileBody({ tile, compact }: { tile: HomeTile; com
   return <Component tile={tile} compact={compact} />
 })
 
+function tileSurfaceStyle(color: string | undefined, overPhoto: boolean): CSSProperties {
+  if (isValidHexColor(color)) {
+    return {
+      backgroundColor: overPhoto
+        ? `color-mix(in srgb, ${color} 22%, color-mix(in srgb, var(--color-card) 86%, transparent))`
+        : `color-mix(in srgb, ${color} 15%, var(--color-card))`,
+      borderColor: `color-mix(in srgb, ${color} 44%, transparent)`,
+      ['--tile-title-color' as string]: `color-mix(in srgb, ${color} 68%, var(--color-ink))`,
+      ['--tile-accent-color' as string]: color
+    } as CSSProperties
+  }
+  if (overPhoto) {
+    return {
+      backgroundColor: 'color-mix(in srgb, var(--color-card) 86%, transparent)',
+      borderColor: 'rgba(255, 255, 255, 0.28)'
+    }
+  }
+  return {}
+}
+
 export function HomeView() {
   const { data: settings } = useSettings()
   const layout = useMemo(() => sanitizeLayout(settings?.homeLayout), [settings?.homeLayout])
@@ -24,8 +47,11 @@ export function HomeView() {
   const [pinPrompt, setPinPrompt] = useState(false)
   const [pinError, setPinError] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [bgOpen, setBgOpen] = useState(false)
+  const [colorTileId, setColorTileId] = useState<string | null>(null)
   const editing = draft !== null
   const effective = draft ?? layout
+  const backdrop = useHomeBackdropInfo()
 
   const { data: auth } = useAuthStatus()
   const authMutations = useAuthMutations()
@@ -84,6 +110,11 @@ export function HomeView() {
           effective.map((tile) => {
           const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
           const isActive = grid.activeTileId === tile.id
+          const hasColor = isValidHexColor(tile.config?.color)
+          const surface = tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
+          const surfaceClass = `${hasColor ? 'border-2' : backdrop.isPhoto ? 'border' : ''} ${
+            backdrop.isPhoto ? 'backdrop-blur-md' : ''
+          }`
           if (!editing) {
             const meta = TILE_REGISTRY[tile.type]
             const navTarget = meta.navTarget
@@ -93,8 +124,8 @@ export function HomeView() {
                   key={tile.id}
                   data-tile-id={tile.id}
                   data-tile-type={tile.type}
-                  style={grid.tileStyle(tile)}
-                  className="animate-rise rounded-card bg-card p-4 text-left shadow-card overflow-hidden"
+                  style={{ ...grid.tileStyle(tile), ...surface }}
+                  className={`animate-rise rounded-card bg-card p-4 text-left shadow-card ${surfaceClass} overflow-hidden`}
                 >
                   <TileBody tile={tile} compact={compact} />
                 </div>
@@ -106,9 +137,9 @@ export function HomeView() {
                 type="button"
                 data-tile-id={tile.id}
                 data-tile-type={tile.type}
-                style={grid.tileStyle(tile)}
+                style={{ ...grid.tileStyle(tile), ...surface }}
                 onClick={() => navTarget && setView(navTarget)}
-                className={`animate-rise rounded-card bg-card p-4 text-left shadow-card ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
+                className={`animate-rise rounded-card bg-card p-4 text-left shadow-card ${surfaceClass} ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
               >
                 <TileBody tile={tile} compact={compact} />
               </button>
@@ -119,13 +150,24 @@ export function HomeView() {
               key={tile.id}
               data-tile-id={tile.id}
               data-tile-type={tile.type}
-              style={{ ...grid.tileStyle(tile), touchAction: 'none' }}
+              style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'none' }}
               {...grid.tileHandlers(tile.id)}
-              className={`rounded-card bg-card p-4 shadow-card select-none ${
+              className={`rounded-card bg-card p-4 shadow-card select-none ${surfaceClass} ${
                 isActive ? 'ring-4 ring-ember' : 'ring-2 ring-ember/50'
               } overflow-hidden`}
             >
               <TileBody tile={tile} compact={compact} />
+              {/* color picker */}
+              <button
+                type="button"
+                aria-label={`Color ${TILE_REGISTRY[tile.type].label}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setColorTileId(tile.id)}
+                className="pressable absolute top-1.5 right-15 flex h-12 w-12 items-center justify-center rounded-full bg-card/95 text-ink shadow-card ring-1 ring-line"
+                style={hasColor ? { backgroundColor: tile.config?.color, color: '#ffffff' } : undefined}
+              >
+                <PaletteIcon size={18} />
+              </button>
               {/* remove */}
               <button
                 type="button"
@@ -185,6 +227,11 @@ export function HomeView() {
                 <PlusIcon size={18} /> Add tile
               </span>
             </BigButton>
+            <BigButton variant="ghost" onClick={() => setBgOpen(true)}>
+              <span className="flex items-center gap-2">
+                <ImageIcon size={18} /> Background
+              </span>
+            </BigButton>
             <BigButton variant="ghost" onClick={cancel}>
               Cancel
             </BigButton>
@@ -200,6 +247,29 @@ export function HomeView() {
         layout={effective}
         onClose={() => setAddOpen(false)}
         onAdd={(tile) => setDraft([...effective, tile])}
+      />
+
+      <HomeBackgroundSheet open={bgOpen} onClose={() => setBgOpen(false)} />
+
+      <TileColorSheet
+        tile={colorTileId ? effective.find((t) => t.id === colorTileId) ?? null : null}
+        onClose={() => setColorTileId(null)}
+        onPick={(color) => {
+          if (!colorTileId || !draft) return
+          setDraft(
+            draft.map((t) => {
+              if (t.id !== colorTileId) return t
+              const nextConfig = { ...(t.config ?? {}) }
+              if (color) nextConfig.color = color
+              else delete nextConfig.color
+              return {
+                ...t,
+                config: Object.keys(nextConfig).length > 0 ? nextConfig : undefined
+              }
+            })
+          )
+          setColorTileId(null)
+        }}
       />
 
       <PinDialog
@@ -224,5 +294,70 @@ export function HomeView() {
         }
       />
     </div>
+  )
+}
+
+function TileColorSheet({
+  tile,
+  onClose,
+  onPick
+}: {
+  tile: HomeTile | null
+  onClose: () => void
+  onPick: (color: string | null) => void
+}) {
+  const current = tile?.config?.color
+  return (
+    <Sheet open={tile !== null} onClose={onClose} title={tile ? `${TILE_REGISTRY[tile.type].label} color` : 'Tile color'}>
+      <div className="flex flex-col gap-4 pb-3">
+        <button
+          type="button"
+          onClick={() => onPick(null)}
+          className={`pressable flex items-center justify-between rounded-2xl border-2 bg-card px-4 py-3 text-left font-bold ${
+            !current ? 'border-ember text-ink' : 'border-line text-ink-soft'
+          }`}
+        >
+          <span>Default card color</span>
+          {!current && <CheckIcon size={20} className="text-ember" />}
+        </button>
+
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+          {TILE_COLOR_SWATCHES.map((sw) => {
+            const active = current?.toLowerCase() === sw.hex.toLowerCase()
+            return (
+              <button
+                key={sw.id}
+                type="button"
+                onClick={() => onPick(sw.hex)}
+                className={`pressable flex items-center gap-2.5 rounded-2xl border-2 px-3 py-3 text-left transition-all ${
+                  active ? 'border-ember ring-2 ring-ember/40' : 'border-line/70'
+                }`}
+                style={{
+                  backgroundColor: `color-mix(in srgb, ${sw.hex} 18%, var(--color-card))`
+                }}
+              >
+                <span
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: sw.hex }}
+                >
+                  {active && <CheckIcon size={15} />}
+                </span>
+                <span className="truncate text-sm font-extrabold text-ink">{sw.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <label className="pressable flex cursor-pointer items-center justify-between rounded-2xl border-2 border-line bg-paper-deep/50 px-4 py-3 text-sm font-extrabold text-ink-soft">
+          <span>Custom hex color…</span>
+          <input
+            type="color"
+            value={isValidHexColor(current) ? current : '#E06D3B'}
+            onChange={(e) => onPick(e.target.value)}
+            className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent"
+          />
+        </label>
+      </div>
+    </Sheet>
   )
 }

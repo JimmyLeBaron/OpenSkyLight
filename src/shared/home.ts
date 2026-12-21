@@ -21,27 +21,28 @@ export interface TileSpec {
 }
 
 export const TILE_SPECS: Record<HomeTileType, TileSpec> = {
-  todayEvents: { minW: 3, minH: 3, defaultW: 4, defaultH: 6, allowMultiple: false, configKeys: [] },
-  weekAgenda: { minW: 4, minH: 3, defaultW: 5, defaultH: 4, allowMultiple: false, configKeys: [] },
-  weather: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: [] },
-  choresProgress: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: [] },
-  starBalances: { minW: 2, minH: 2, defaultW: 2, defaultH: 2, allowMultiple: false, configKeys: [] },
-  list: { minW: 2, minH: 3, defaultW: 3, defaultH: 4, allowMultiple: true, configKeys: ['listId'] },
-  meals: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: [] },
-  clock: { minW: 2, minH: 2, defaultW: 2, defaultH: 2, allowMultiple: false, configKeys: [] },
-  photo: { minW: 2, minH: 2, defaultW: 3, defaultH: 4, allowMultiple: true, configKeys: [] },
-  news: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['feedId'] },
-  camera: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['cameraId'] },
-  birdnet: { minW: 3, minH: 2, defaultW: 4, defaultH: 4, allowMultiple: true, configKeys: ['birdnetUrl'] },
-  timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] },
-  templeGoal: { minW: 3, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: [] },
-  scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: [] },
-  gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] },
-  bargainFinds: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: [] },
-  comeFollowMe: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: [] },
-  verseOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: [] },
-  quoteOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: [] },
-  imageOfTheWeek: { minW: 2, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: [] }
+  todayEvents: { minW: 3, minH: 3, defaultW: 4, defaultH: 6, allowMultiple: false, configKeys: ['color'] },
+  weekAgenda: { minW: 4, minH: 3, defaultW: 5, defaultH: 4, allowMultiple: false, configKeys: ['color'] },
+  weather: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  choresProgress: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  starBalances: { minW: 2, minH: 2, defaultW: 2, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  list: { minW: 2, minH: 3, defaultW: 3, defaultH: 4, allowMultiple: true, configKeys: ['listId', 'color'] },
+  meals: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  clock: { minW: 2, minH: 2, defaultW: 2, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  photo: { minW: 2, minH: 2, defaultW: 3, defaultH: 4, allowMultiple: true, configKeys: ['color'] },
+  news: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['feedId', 'color'] },
+  camera: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['cameraId', 'color'] },
+  birdnet: { minW: 3, minH: 2, defaultW: 4, defaultH: 4, allowMultiple: true, configKeys: ['birdnetUrl', 'color'] },
+  timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  templeGoal: { minW: 3, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  bargainFinds: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  comeFollowMe: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  verseOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  quoteOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  imageOfTheWeek: { minW: 2, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] }
 }
 
 /** Tiles the full 12x6 grid with no gaps. Clock/weather tiles are NOT placed by
@@ -131,10 +132,15 @@ export function sanitizeLayout(raw: unknown): HomeTile[] {
       const rawConfig = t.config as Record<string, unknown>
       for (const key of spec.configKeys) {
         const value = rawConfig[key]
-        // 200 (not 80) so a birdnet URL fits; MUST match homeTileSchema's max
-        if (typeof value === 'string' && value.length >= 1 && value.length <= 200) {
-          config = { ...config, [key]: value }
+        if (typeof value !== 'string' || value.length < 1 || value.length > 200) continue
+        if (key === 'color' && !/^#[0-9a-fA-F]{6}$/.test(value)) continue
+        if (
+          key === 'target' &&
+          !['calendar', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes', 'settings'].includes(value)
+        ) {
+          continue
         }
+        config = { ...config, [key]: value }
       }
     }
     out.push({
