@@ -39,7 +39,7 @@ export function Sidebar() {
   const pushToast = useToasts((s) => s.push)
 
   const navLayout = settings?.navLayout ?? DEFAULT_SETTINGS.navLayout
-  if (navLayout !== 'vertical' || view === 'home') return null
+  if (navLayout !== 'vertical') return null
 
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
   const recipesMode = settings?.recipesMode ?? 'paprika'
@@ -58,7 +58,7 @@ export function Sidebar() {
       aria-label="Primary navigation"
       className="flex w-24 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-4 min-[1500px]:w-28"
     >
-      <div className="flex flex-1 flex-col gap-1.5 rounded-3xl bg-paper-deep/80 p-2 shadow-card">
+      <div className="flex flex-1 flex-col gap-1.5 rounded-3xl bg-paper-deep/85 p-2 shadow-card backdrop-blur-md">
         {items.map(({ id, label, Icon }) => {
           const active = activeId === id
           return (

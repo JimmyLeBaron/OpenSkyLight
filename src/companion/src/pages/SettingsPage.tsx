@@ -356,7 +356,7 @@ function DisplaySection({
             ))}
           </div>
           <p className="text-xs font-semibold text-ink-faint">
-            Vertical mode hides the sidebar on the Home screen so your tiles fill the display.
+            Choose whether navigation tabs sit along the top bar or in a left vertical sidebar.
           </p>
         </div>
 

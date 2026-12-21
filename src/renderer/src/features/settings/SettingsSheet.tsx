@@ -1437,7 +1437,7 @@ function DisplaySection() {
         />
         <p className="mt-2 text-sm font-semibold text-ink-faint">
           {(settings.navLayout ?? 'horizontal') === 'vertical'
-            ? 'Sidebar shows on app screens and hides on Home — add App Shortcut tiles on Home to jump anywhere.'
+            ? 'Navigation tabs appear in a vertical rail along the left edge of the screen.'
             : 'Navigation tabs stay in the top bar on every screen.'}
         </p>
       </div>

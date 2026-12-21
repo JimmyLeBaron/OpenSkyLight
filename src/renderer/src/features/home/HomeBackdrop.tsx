@@ -62,14 +62,6 @@ export function HomeBackdrop() {
     return (
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <img src={photo.dataUrl} alt="" className="h-full w-full object-cover" />
-        {/* Subtle readability scrim: slightly stronger behind the top bar so Clock & Weather stay crisp */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(15, 18, 24, 0.52) 0%, rgba(15, 18, 24, 0.16) 24%, rgba(15, 18, 24, 0.22) 100%)'
-          }}
-        />
       </div>
     )
   }

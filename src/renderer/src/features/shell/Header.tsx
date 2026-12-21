@@ -91,11 +91,10 @@ export function Header() {
     : view === 'recipes' || view === 'comeFollowMe'
       ? ''
       : view
-  const lightTextOnDarkBg = backdrop.active && backdrop.isDarkSurface
   return (
     <header
       className={`kiosk-header relative z-10 flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5 ${
-        lightTextOnDarkBg ? 'text-white' : ''
+        backdrop.active ? 'mb-3 bg-paper/82 shadow-xs backdrop-blur-md' : ''
       }`}
     >
       {/* Today + a big clock (the header is the only clock since the home
@@ -106,26 +105,16 @@ export function Header() {
           <div className="font-display text-[2.05rem] leading-none font-semibold tracking-tight min-[1500px]:text-[2.6rem]">
             {now.toFormat('cccc')}
           </div>
-          <div
-            className={`mt-1 text-base font-bold min-[1500px]:text-lg ${
-              lightTextOnDarkBg ? 'text-white/85' : 'text-ink-soft'
-            }`}
-          >
-            {now.toFormat('LLLL d')}
-          </div>
+          <div className="mt-1 text-base font-bold text-ink-soft min-[1500px]:text-lg">{now.toFormat('LLLL d')}</div>
         </div>
-        <div className={`w-px self-stretch ${lightTextOnDarkBg ? 'bg-white/30' : 'bg-ink-faint/30'}`} />
+        <div className="w-px self-stretch bg-ink-faint/30" />
         <div className="font-display text-[2.05rem] leading-none font-semibold tracking-tight tabular-nums min-[1500px]:text-[3.1rem]">
           {timeFormat === '24h' ? (
             now.toFormat('HH:mm')
           ) : (
             <>
               {now.toFormat('h:mm')}
-              <span
-                className={`ml-1 text-lg font-bold min-[1500px]:ml-1.5 min-[1500px]:text-2xl ${
-                  lightTextOnDarkBg ? 'text-white/85' : 'text-ink-soft'
-                }`}
-              >
+              <span className="ml-1 text-lg font-bold text-ink-soft min-[1500px]:ml-1.5 min-[1500px]:text-2xl">
                 {now.toFormat('a').toLowerCase()}
               </span>
             </>
