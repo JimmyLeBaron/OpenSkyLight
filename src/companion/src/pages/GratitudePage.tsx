@@ -13,12 +13,30 @@ import {
   type GratitudeSeasonConfig
 } from '@shared/gratitudeSeasons'
 import {
+  applyScreenPan,
+  clampZoom,
+  clientToSvg,
+  svgToWorld,
+  zoomAroundAnchor,
+  type CameraState,
+  type SvgSpace
+} from '@shared/panZoom'
+import {
   useGratitudeHouseholds,
   useGratitudeMedia,
   useGratitudeMutations,
   useGratitudeTree
 } from '../api/hooks'
 import { Card, EmptyNote, GhostButton, PrimaryButton } from '../components/ui'
+
+const PHONE_SVG_SPACE: SvgSpace = {
+  viewW: 1000,
+  viewH: 540,
+  worldCx: 500,
+  worldCy: 295,
+  minZoom: 0.75,
+  maxZoom: 2.8
+}
 
 function displayText(leaf: GratitudeLeafDto): string {
   if (leaf.kind === 'text') return leaf.textBody?.trim() || 'Grateful'
@@ -229,10 +247,13 @@ export function GratitudePage() {
   const [selectedLeaf, setSelectedLeaf] = useState<GratitudeLeafDto | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
 
-  const defaultCam = season.isPine ? { scale: 1.05, x: 0, y: -16 } : { scale: 1.15, x: 0, y: 42 }
-  const [zoom, setZoom] = useState(defaultCam.scale)
-  const [pan, setPan] = useState({ x: defaultCam.x, y: defaultCam.y })
+  const defaultCam: CameraState = season.isPine
+    ? { zoom: 0.94, panX: 0, panY: 8 }
+    : { zoom: 1.15, panX: 0, panY: 42 }
+  const [cam, setCam] = useState<CameraState>(defaultCam)
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
+  const pinchRef = useRef<{ dist: number; zoom: number; anchorWorld: { x: number; y: number } } | null>(null)
   const suppressRef = useRef(false)
 
   const { data: households = [] } = useGratitudeHouseholds(year)
@@ -316,9 +337,40 @@ export function GratitudePage() {
             style={{ touchAction: 'none' }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
-              dragRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false }
+              pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+              if (pointersRef.current.size === 1) {
+                dragRef.current = { x: e.clientX, y: e.clientY, panX: cam.panX, panY: cam.panY, moved: false }
+                pinchRef.current = null
+              } else if (pointersRef.current.size === 2) {
+                const [a, b] = Array.from(pointersRef.current.values())
+                const rect = e.currentTarget.getBoundingClientRect()
+                const midSvg = clientToSvg((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, rect, PHONE_SVG_SPACE)
+                pinchRef.current = {
+                  dist: Math.hypot(a!.x - b!.x, a!.y - b!.y),
+                  zoom: cam.zoom,
+                  anchorWorld: svgToWorld(midSvg.x, midSvg.y, cam, PHONE_SVG_SPACE)
+                }
+                dragRef.current = null
+                suppressRef.current = true
+              }
             }}
             onPointerMove={(e) => {
+              if (!pointersRef.current.has(e.pointerId)) return
+              pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+              const rect = e.currentTarget.getBoundingClientRect()
+
+              if (pointersRef.current.size >= 2 && pinchRef.current) {
+                const [a, b] = Array.from(pointersRef.current.values())
+                const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+                if (pinchRef.current.dist > 10) {
+                  const midSvg = clientToSvg((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, rect, PHONE_SVG_SPACE)
+                  const nextZoom = pinchRef.current.zoom * (dist / pinchRef.current.dist)
+                  setCam(zoomAroundAnchor(pinchRef.current.anchorWorld, midSvg, nextZoom, PHONE_SVG_SPACE))
+                }
+                suppressRef.current = true
+                return
+              }
+
               if (!dragRef.current) return
               const dx = e.clientX - dragRef.current.x
               const dy = e.clientY - dragRef.current.y
@@ -327,21 +379,34 @@ export function GratitudePage() {
                 suppressRef.current = true
               }
               if (dragRef.current.moved) {
-                setPan({
-                  x: Math.max(-360, Math.min(360, dragRef.current.panX + dx * 2)),
-                  y: Math.max(-260, Math.min(260, dragRef.current.panY + dy * 2))
-                })
+                const { panX, panY } = applyScreenPan(dragRef.current, dx, dy, cam.zoom, rect, PHONE_SVG_SPACE)
+                setCam((prev) => ({ ...prev, panX, panY }))
               }
             }}
-            onPointerUp={() => {
-              dragRef.current = null
-              window.setTimeout(() => {
-                suppressRef.current = false
-              }, 40)
+            onPointerUp={(e) => {
+              pointersRef.current.delete(e.pointerId)
+              if (pointersRef.current.size < 2) {
+                pinchRef.current = null
+                if (pointersRef.current.size === 1) {
+                  const [rem] = Array.from(pointersRef.current.values())
+                  dragRef.current = { x: rem!.x, y: rem!.y, panX: cam.panX, panY: cam.panY, moved: true }
+                }
+              }
+              if (pointersRef.current.size === 0) {
+                dragRef.current = null
+                window.setTimeout(() => {
+                  suppressRef.current = false
+                }, 40)
+              }
+            }}
+            onPointerCancel={(e) => {
+              pointersRef.current.delete(e.pointerId)
+              if (pointersRef.current.size < 2) pinchRef.current = null
+              if (pointersRef.current.size === 0) dragRef.current = null
             }}
           >
-            <svg viewBox="0 0 1000 540" className="h-full w-full select-none">
-              <g transform={`translate(${500 + pan.x}, ${270 + pan.y}) scale(${zoom}) translate(-500, -295)`}>
+            <svg viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid meet" className="h-full w-full select-none">
+              <g transform={`translate(${500 + cam.panX}, ${270 + cam.panY}) scale(${cam.zoom}) translate(-500, -295)`}>
                 <CompanionTreeScene season={season} />
                 {leaves.slice(-28).map((leaf, i) => {
                   const pos = leafCanopyPosition(i, leaf.id, season.isPine)
@@ -378,7 +443,12 @@ export function GratitudePage() {
               <button
                 type="button"
                 aria-label="Zoom out"
-                onClick={() => setZoom((z) => Math.max(0.8, +(z - 0.25).toFixed(2)))}
+                onClick={() =>
+                  setCam((prev) => ({
+                    ...prev,
+                    zoom: clampZoom(+(prev.zoom - 0.25).toFixed(2), PHONE_SVG_SPACE)
+                  }))
+                }
                 className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-paper-deep text-sm font-extrabold"
               >
                 −
@@ -386,17 +456,19 @@ export function GratitudePage() {
               <button
                 type="button"
                 aria-label="Zoom in"
-                onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.25).toFixed(2)))}
+                onClick={() =>
+                  setCam((prev) => ({
+                    ...prev,
+                    zoom: clampZoom(+(prev.zoom + 0.25).toFixed(2), PHONE_SVG_SPACE)
+                  }))
+                }
                 className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-paper-deep text-sm font-extrabold"
               >
                 +
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setZoom(defaultCam.scale)
-                  setPan({ x: defaultCam.x, y: defaultCam.y })
-                }}
+                onClick={() => setCam(defaultCam)}
                 className="pressable rounded-full bg-paper-deep px-2 py-1 text-[11px] font-extrabold text-ink-soft"
               >
                 Reset

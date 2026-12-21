@@ -12,9 +12,26 @@ import {
   wrapLeafLines,
   type GratitudeSeasonConfig
 } from '@shared/gratitudeSeasons'
+import {
+  applyScreenPan,
+  clampZoom,
+  clientToSvg,
+  svgToWorld,
+  zoomAroundAnchor,
+  type CameraState,
+  type SvgSpace
+} from '@shared/panZoom'
 import { ZONE } from '../../stores/uiStore'
 
 const PAGE_SIZE = 48
+const KIOSK_SVG_SPACE: SvgSpace = {
+  viewW: 1000,
+  viewH: 500,
+  worldCx: 500,
+  worldCy: 295,
+  minZoom: 0.75,
+  maxZoom: 2.8
+}
 
 export function leafDisplayText(leaf: GratitudeLeafDto): string {
   if (leaf.kind === 'text') return leaf.textBody?.trim() || 'Grateful'
@@ -452,49 +469,55 @@ export function TreeIllustration({
 
   // Default camera: zoomed comfortably into the branches/canopy with ~1/3 of trunk visible,
   // filling most of the horizontal kiosk window!
-  const defaultCam = season.isPine ? { scale: 0.94, x: 0, y: 8 } : { scale: 1.18, x: 0, y: 54 }
-  const [zoom, setZoom] = useState(defaultCam.scale)
-  const [pan, setPan] = useState({ x: defaultCam.x, y: defaultCam.y })
+  const defaultCam: CameraState = season.isPine
+    ? { zoom: 0.94, panX: 0, panY: 8 }
+    : { zoom: 1.18, panX: 0, panY: 54 }
+  const [cam, setCam] = useState<CameraState>(defaultCam)
 
-  // Track active pointers for smooth drag-pan + 2-finger pinch-zoom
+  // Track active pointers for 1:1 drag-pan + focal-point 2-finger pinch-to-zoom
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const dragOriginRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
-  const pinchOriginRef = useRef<{ dist: number; zoom: number } | null>(null)
+  const pinchOriginRef = useRef<{
+    dist: number
+    zoom: number
+    anchorWorld: { x: number; y: number }
+  } | null>(null)
   const suppressClickRef = useRef(false)
 
-  const clampZoom = (z: number): number => Math.max(0.75, Math.min(2.6, z))
-  const clampPan = (x: number, y: number): { x: number; y: number } => ({
-    x: Math.max(-460, Math.min(460, x)),
-    y: Math.max(-320, Math.min(320, y))
-  })
-
-  const resetCamera = (): void => {
-    setZoom(defaultCam.scale)
-    setPan({ x: defaultCam.x, y: defaultCam.y })
-  }
+  const resetCamera = (): void => setCam(defaultCam)
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     e.currentTarget.setPointerCapture(e.pointerId)
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointersRef.current.size === 1) {
-      dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false }
+      dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: cam.panX, panY: cam.panY, moved: false }
       pinchOriginRef.current = null
     } else if (pointersRef.current.size === 2) {
       const [a, b] = Array.from(pointersRef.current.values())
-      pinchOriginRef.current = { dist: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom }
+      const rect = e.currentTarget.getBoundingClientRect()
+      const midSvg = clientToSvg((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, rect, KIOSK_SVG_SPACE)
+      pinchOriginRef.current = {
+        dist: Math.hypot(a!.x - b!.x, a!.y - b!.y),
+        zoom: cam.zoom,
+        anchorWorld: svgToWorld(midSvg.x, midSvg.y, cam, KIOSK_SVG_SPACE)
+      }
       dragOriginRef.current = null
+      suppressClickRef.current = true
     }
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>): void => {
     if (!pointersRef.current.has(e.pointerId)) return
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const rect = e.currentTarget.getBoundingClientRect()
 
-    if (pointersRef.current.size === 2 && pinchOriginRef.current) {
+    if (pointersRef.current.size >= 2 && pinchOriginRef.current) {
       const [a, b] = Array.from(pointersRef.current.values())
       const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y)
       if (pinchOriginRef.current.dist > 10) {
-        setZoom(clampZoom(pinchOriginRef.current.zoom * (dist / pinchOriginRef.current.dist)))
+        const midSvg = clientToSvg((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, rect, KIOSK_SVG_SPACE)
+        const nextZoom = pinchOriginRef.current.zoom * (dist / pinchOriginRef.current.dist)
+        setCam(zoomAroundAnchor(pinchOriginRef.current.anchorWorld, midSvg, nextZoom, KIOSK_SVG_SPACE))
       }
       suppressClickRef.current = true
       return
@@ -508,14 +531,22 @@ export function TreeIllustration({
         suppressClickRef.current = true
       }
       if (dragOriginRef.current.moved) {
-        setPan(clampPan(dragOriginRef.current.panX + dx, dragOriginRef.current.panY + dy))
+        const { panX, panY } = applyScreenPan(dragOriginRef.current, dx, dy, cam.zoom, rect, KIOSK_SVG_SPACE)
+        setCam((prev) => ({ ...prev, panX, panY }))
       }
     }
   }
 
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>): void => {
     pointersRef.current.delete(e.pointerId)
-    if (pointersRef.current.size < 2) pinchOriginRef.current = null
+    if (pointersRef.current.size < 2) {
+      pinchOriginRef.current = null
+      if (pointersRef.current.size === 1) {
+        // Seamlessly continue 1:1 pan with the remaining finger without jumping
+        const [rem] = Array.from(pointersRef.current.values())
+        dragOriginRef.current = { x: rem!.x, y: rem!.y, panX: cam.panX, panY: cam.panY, moved: true }
+      }
+    }
     if (pointersRef.current.size === 0) {
       dragOriginRef.current = null
       window.setTimeout(() => {
@@ -526,11 +557,15 @@ export function TreeIllustration({
 
   const onWheel = (e: React.WheelEvent<HTMLDivElement>): void => {
     e.preventDefault()
-    setZoom((z) => clampZoom(+(z + (e.deltaY < 0 ? 0.16 : -0.16)).toFixed(2)))
+    const rect = e.currentTarget.getBoundingClientRect()
+    const cursorSvg = clientToSvg(e.clientX, e.clientY, rect, KIOSK_SVG_SPACE)
+    const anchorWorld = svgToWorld(cursorSvg.x, cursorSvg.y, cam, KIOSK_SVG_SPACE)
+    const nextZoom = clampZoom(+(cam.zoom + (e.deltaY < 0 ? 0.16 : -0.16)).toFixed(2), KIOSK_SVG_SPACE)
+    setCam(zoomAroundAnchor(anchorWorld, cursorSvg, nextZoom, KIOSK_SVG_SPACE))
   }
 
   const nodeScale = visibleLeaves.length > 28 ? 0.78 : visibleLeaves.length > 14 ? 0.88 : 1
-  const zoomPercent = Math.round((zoom / defaultCam.scale) * 100)
+  const zoomPercent = Math.round((cam.zoom / defaultCam.zoom) * 100)
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-card shadow-card">
@@ -544,7 +579,7 @@ export function TreeIllustration({
         onWheel={onWheel}
       >
         <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" className="block h-full w-full select-none">
-          <g transform={`translate(${500 + pan.x}, ${250 + pan.y}) scale(${zoom}) translate(-500, -295)`}>
+          <g transform={`translate(${500 + cam.panX}, ${250 + cam.panY}) scale(${cam.zoom}) translate(-500, -295)`}>
             <SeasonalTreeScene season={season} uid="kiosk" />
             {visibleLeaves.map((leaf, idx) => {
               const pos = leafCanopyPosition(idx, leaf.id, season.isPine)
@@ -584,7 +619,12 @@ export function TreeIllustration({
           <button
             type="button"
             aria-label="Zoom out"
-            onClick={() => setZoom((z) => clampZoom(+(z - 0.2).toFixed(2)))}
+            onClick={() =>
+              setCam((prev) => ({
+                ...prev,
+                zoom: clampZoom(+(prev.zoom - 0.2).toFixed(2), KIOSK_SVG_SPACE)
+              }))
+            }
             className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-paper-deep text-lg font-extrabold text-ink"
           >
             −
@@ -595,7 +635,12 @@ export function TreeIllustration({
           <button
             type="button"
             aria-label="Zoom in"
-            onClick={() => setZoom((z) => clampZoom(+(z + 0.2).toFixed(2)))}
+            onClick={() =>
+              setCam((prev) => ({
+                ...prev,
+                zoom: clampZoom(+(prev.zoom + 0.2).toFixed(2), KIOSK_SVG_SPACE)
+              }))
+            }
             className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-paper-deep text-lg font-extrabold text-ink"
           >
             +
