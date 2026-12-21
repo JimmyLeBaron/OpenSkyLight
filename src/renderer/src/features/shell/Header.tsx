@@ -92,11 +92,17 @@ export function Header() {
       ? ''
       : view
   return (
-    <header
-      className={`kiosk-header relative z-10 flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5 ${
-        backdrop.active ? 'mb-3 bg-paper/82 shadow-xs backdrop-blur-md' : ''
-      }`}
-    >
+    <header className="kiosk-header relative z-10 flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5">
+      {backdrop.active && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -bottom-6 -z-10"
+          style={{
+            background:
+              'linear-gradient(180deg, color-mix(in srgb, var(--color-paper) 92%, transparent) 0%, color-mix(in srgb, var(--color-paper) 74%, transparent) 55%, color-mix(in srgb, var(--color-paper) 28%, transparent) 82%, transparent 100%)'
+          }}
+        />
+      )}
       {/* Today + a big clock (the header is the only clock since the home
           screen dropped its clock tile); scales down so everything still
           fits on 1280-wide displays */}
