@@ -9,6 +9,7 @@ import { pickLanAddresses } from './lanAddress'
 
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_MEDIA_BODY_BYTES = Math.floor(2.5 * 1024 * 1024)
+const MAX_WALLPAPER_BODY_BYTES = 16 * 1024 * 1024
 const LARGE_BODY_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'gratitude:createLeaf',
   'bargains:create',
@@ -111,7 +112,12 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Unknown channel' } })
       return
     }
-    const maxBytes = LARGE_BODY_CHANNELS.has(channel) ? MAX_MEDIA_BODY_BYTES : MAX_BODY_BYTES
+    const maxBytes =
+      channel === 'homeBg:upload'
+        ? MAX_WALLPAPER_BODY_BYTES
+        : LARGE_BODY_CHANNELS.has(channel)
+          ? MAX_MEDIA_BODY_BYTES
+          : MAX_BODY_BYTES
     const body = await readBody(req, maxBytes)
     if (body === null) {
       sendJson(res, 413, { ok: false, error: { code: 'TOO_LARGE', message: 'Request too large' } })
