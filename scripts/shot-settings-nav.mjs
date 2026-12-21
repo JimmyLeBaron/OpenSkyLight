@@ -320,9 +320,10 @@ try {
 
   // Restore all tabs visible and re-open Settings for remaining shots
   await page.evaluate(async () => {
-    await window.osl.invoke('settings:set', {
-      patch: { visibleTabs: { chores: true, lists: true, goals: true, gratitude: true, recipes: true } }
+    const res = await window.osl.invoke('settings:set', {
+      patch: { visibleTabs: { chores: true, lists: true, goals: true, gratitude: true, bargains: true, recipes: true } }
     })
+    if (!res.ok) throw new Error(`restore visibleTabs failed: ${res.error?.message}`)
   })
   await page.waitForTimeout(350)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -438,6 +439,7 @@ try {
 
   // 11b. Toggle Lists & Gratitude Tree off in Companion Settings and assert bottom nav hides them
   await phone.getByLabel('Show Lists tab').click()
+  await phone.waitForTimeout(350)
   await phone.getByLabel('Show Gratitude Tree tab').click()
   await phone.waitForTimeout(450)
   const compListsHidden = (await phone.locator('nav').getByRole('button', { name: 'Lists' }).count()) === 0
@@ -454,6 +456,7 @@ try {
 
   // Restore Lists & Gratitude Tree tabs
   await phone.getByLabel('Show Lists tab').click()
+  await phone.waitForTimeout(350)
   await phone.getByLabel('Show Gratitude Tree tab').click()
   await phone.waitForTimeout(400)
 
