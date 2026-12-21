@@ -82,5 +82,6 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'bargains:update',
   'bargains:markEnded',
   'bargains:delete',
-  'bargains:getPhoto'
+  'bargains:getPhoto',
+  'gospel:getDaily'
 ])

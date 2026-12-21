@@ -156,6 +156,7 @@ export type CalendarViewKind =
   | 'gratitude'
   | 'bargains'
   | 'recipes'
+  | 'comeFollowMe'
 
 export type OptionalNavTab = 'chores' | 'lists' | 'goals' | 'gratitude' | 'bargains' | 'recipes'
 
@@ -188,6 +189,10 @@ export type HomeTileType =
   | 'scriptureStudy'
   | 'gratitudeTree'
   | 'bargainFinds'
+  | 'comeFollowMe'
+  | 'verseOfTheDay'
+  | 'quoteOfTheDay'
+  | 'imageOfTheWeek'
 
 export interface HomeTileConfig {
   /** 'list' tiles: which list to show */
@@ -474,6 +479,50 @@ export interface BargainUpdateInput {
 export interface BargainPhotoDto {
   mimeType: string
   dataUrl: string
+}
+
+export interface GospelComeFollowMeDto {
+  title: string
+  dateRange: string | null
+  volume: string | null
+  startDate: string | null
+  endDate: string | null
+  href: string | null
+  imageDataUrl: string | null
+}
+
+export interface GospelVerseDto {
+  date: string | null
+  reference: string
+  text: string
+  href: string | null
+}
+
+export interface GospelQuoteDto {
+  date: string | null
+  author: string
+  text: string
+  href: string | null
+  imageDataUrl: string | null
+}
+
+export interface GospelImageOfWeekDto {
+  title: string
+  artist: string | null
+  startDate: string | null
+  endDate: string | null
+  scriptureUri: string | null
+  imageDataUrl: string | null
+}
+
+export interface GospelDailyDto {
+  connected: boolean
+  date: string
+  fetchedAt: string | null
+  comeFollowMe: GospelComeFollowMeDto | null
+  verseOfTheDay: GospelVerseDto | null
+  quoteOfTheDay: GospelQuoteDto | null
+  imageOfTheWeek: GospelImageOfWeekDto | null
 }
 
 export interface AppSettings {

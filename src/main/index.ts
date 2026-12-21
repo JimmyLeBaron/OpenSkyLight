@@ -39,6 +39,7 @@ import { createFamilyHubService } from './services/familyHubService'
 import { createGoalsService } from './services/goalsService'
 import { createGratitudeService } from './services/gratitudeService'
 import { createBargainsService } from './services/bargainsService'
+import { createGospelDailyService } from './services/gospelDailyService'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
 if (process.env.OSL_USER_DATA) {
@@ -92,6 +93,7 @@ if (!gotLock) {
       familyHub,
       mediaDir: join(app.getPath('userData'), 'bargain-media')
     })
+    const gospelDaily = createGospelDailyService({ familyHub, deviceTz })
     const syncManager = createSyncManager({
       db,
       auth: googleAuth,
@@ -144,7 +146,8 @@ if (!gotLock) {
       familyHub,
       goals,
       gratitude,
-      bargains
+      bargains,
+      gospelDaily
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

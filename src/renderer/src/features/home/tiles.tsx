@@ -11,6 +11,7 @@ import {
   useBargains,
   useChoresDay,
   useFamilyHubStatus,
+  useGospelDaily,
   useGratitudeTree,
   useLists,
   useMeals,
@@ -965,6 +966,143 @@ export function BargainFindsTile({ compact }: TileProps) {
           + Share
         </button>
       </div>
+    </div>
+  )
+}
+
+export function ComeFollowMeTile({ compact }: TileProps) {
+  const { data: daily, isPending } = useGospelDaily()
+  const cfm = daily?.comeFollowMe
+  const metaLine = [cfm?.dateRange, cfm?.volume].filter(Boolean).join(' · ')
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <TileTitle>Come, Follow Me</TileTitle>
+      {isPending && !daily ? (
+        <Placeholder>Loading…</Placeholder>
+      ) : daily && !daily.connected ? (
+        <Placeholder>Connect Family Hub in Settings</Placeholder>
+      ) : !cfm ? (
+        <Placeholder>Unable to load this week’s reading</Placeholder>
+      ) : (
+        <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-hidden">
+          {cfm.imageDataUrl && !compact && (
+            <div className="h-full w-24 shrink-0 overflow-hidden rounded-xl bg-paper-deep/40">
+              <img src={cfm.imageDataUrl} alt={cfm.title} className="h-full w-full object-cover" />
+            </div>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
+            <div className="min-h-0 overflow-hidden">
+              {metaLine && (
+                <div className="mb-1 truncate text-xs font-extrabold tracking-wide text-ember-deep uppercase">
+                  {metaLine}
+                </div>
+              )}
+              <div
+                className={`font-display font-bold leading-snug text-ink ${compact ? 'line-clamp-3 text-base' : 'line-clamp-3 text-lg'}`}
+              >
+                {cfm.title}
+              </div>
+            </div>
+            {!compact && cfm.href && (
+              <div className="mt-1 shrink-0 text-xs font-extrabold text-ink-faint">Tap to open lesson →</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function VerseOfTheDayTile({ compact }: TileProps) {
+  const { data: daily, isPending } = useGospelDaily()
+  const verse = daily?.verseOfTheDay
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <TileTitle>Verse of the Day</TileTitle>
+      {isPending && !daily ? (
+        <Placeholder>Loading…</Placeholder>
+      ) : daily && !daily.connected ? (
+        <Placeholder>Connect Family Hub in Settings</Placeholder>
+      ) : !verse ? (
+        <Placeholder>Unable to load today’s verse</Placeholder>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
+          <p
+            className={`min-h-0 overflow-hidden font-semibold leading-snug text-ink ${compact ? 'line-clamp-4 text-sm' : 'line-clamp-5 text-base'}`}
+          >
+            {verse.text}
+          </p>
+          <div className="mt-2 shrink-0 text-sm font-extrabold text-ember-deep">{verse.reference}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function QuoteOfTheDayTile({ compact }: TileProps) {
+  const { data: daily, isPending } = useGospelDaily()
+  const quote = daily?.quoteOfTheDay
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <TileTitle>Quote of the Day</TileTitle>
+      {isPending && !daily ? (
+        <Placeholder>Loading…</Placeholder>
+      ) : daily && !daily.connected ? (
+        <Placeholder>Connect Family Hub in Settings</Placeholder>
+      ) : !quote ? (
+        <Placeholder>Unable to load today’s quote</Placeholder>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
+          <p
+            className={`min-h-0 overflow-hidden font-semibold leading-snug text-ink ${compact ? 'line-clamp-4 text-sm' : 'line-clamp-5 text-base'}`}
+          >
+            “{quote.text}”
+          </p>
+          <div className="mt-2 flex shrink-0 items-center gap-2">
+            {quote.imageDataUrl && !compact && (
+              <img
+                src={quote.imageDataUrl}
+                alt={quote.author}
+                className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-line"
+              />
+            )}
+            <span className="truncate text-sm font-extrabold text-ink-soft">— {quote.author}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ImageOfTheWeekTile({ compact }: TileProps) {
+  const { data: daily, isPending } = useGospelDaily()
+  const img = daily?.imageOfTheWeek
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <TileTitle>Image of the Week</TileTitle>
+      {isPending && !daily ? (
+        <Placeholder>Loading…</Placeholder>
+      ) : daily && !daily.connected ? (
+        <Placeholder>Connect Family Hub in Settings</Placeholder>
+      ) : !img || !img.imageDataUrl ? (
+        <Placeholder>Unable to load this week’s image</Placeholder>
+      ) : (
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-paper-deep/40">
+          <img src={img.imageDataUrl} alt={img.title} className="h-full w-full object-cover" />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3 pt-6 pb-2.5 text-white">
+            <div className={`truncate font-display font-bold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
+              {img.title}
+            </div>
+            {img.artist && !compact && (
+              <div className="truncate text-xs font-semibold text-white/85">{img.artist}</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

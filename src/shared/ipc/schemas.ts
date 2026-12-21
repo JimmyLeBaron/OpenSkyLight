@@ -101,7 +101,11 @@ const homeTileSchema = z.object({
     'templeGoal',
     'scriptureStudy',
     'gratitudeTree',
-    'bargainFinds'
+    'bargainFinds',
+    'comeFollowMe',
+    'verseOfTheDay',
+    'quoteOfTheDay',
+    'imageOfTheWeek'
   ]),
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0).max(5),

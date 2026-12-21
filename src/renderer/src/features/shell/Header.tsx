@@ -85,7 +85,7 @@ export function Header() {
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
   const activeTopTab: TopNavTab | '' = isCalendarView(view)
     ? 'calendar'
-    : view === 'recipes'
+    : view === 'recipes' || view === 'comeFollowMe'
       ? ''
       : view
   return (

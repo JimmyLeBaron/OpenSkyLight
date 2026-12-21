@@ -34,6 +34,7 @@ import type { FamilyHubService } from '../services/familyHubService'
 import type { GoalsService } from '../services/goalsService'
 import type { GratitudeService } from '../services/gratitudeService'
 import type { BargainsService } from '../services/bargainsService'
+import type { GospelDailyService } from '../services/gospelDailyService'
 
 export interface Services {
   settings: SettingsService
@@ -62,6 +63,7 @@ export interface Services {
   goals: GoalsService
   gratitude: GratitudeService
   bargains: BargainsService
+  gospelDaily: GospelDailyService
 }
 
 /**
@@ -496,6 +498,8 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('bargains:markEnded', s.idSchema, (req) => services.bargains.markEnded(req.id))
   handle('bargains:delete', s.idSchema, (req) => services.bargains.deletePost(req.id))
   handle('bargains:getPhoto', s.bargainPhotoSchema, (req) => services.bargains.getPhoto(req.postId))
+
+  handle('gospel:getDaily', null, () => services.gospelDaily.getDaily())
 
   return table
 }

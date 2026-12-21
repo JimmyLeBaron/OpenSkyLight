@@ -16,6 +16,7 @@ import { GoalsView } from './features/goals/GoalsView'
 import { GratitudeView } from './features/gratitude/GratitudeView'
 import { BargainsView } from './features/bargains/BargainsView'
 import { MealieView } from './features/recipes/MealieView'
+import { ComeFollowMeView } from './features/gospel/ComeFollowMeView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
 import { KioskOverlays } from './features/kiosk/KioskOverlays'
@@ -59,6 +60,7 @@ export default function App() {
         {view === 'gratitude' && <GratitudeView />}
         {view === 'bargains' && <BargainsView />}
         {view === 'recipes' && <MealieView />}
+        {view === 'comeFollowMe' && <ComeFollowMeView />}
       </main>
       {view !== 'chores' &&
         view !== 'lists' &&
@@ -66,7 +68,8 @@ export default function App() {
         view !== 'gratitude' &&
         view !== 'bargains' &&
         view !== 'home' &&
-        view !== 'recipes' && <Fab />}
+        view !== 'recipes' &&
+        view !== 'comeFollowMe' && <Fab />}
       <EventEditor />
       <SettingsSheet />
       <OskTray />

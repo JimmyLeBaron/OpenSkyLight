@@ -567,6 +567,15 @@ export function useBargainMutations() {
   }
 }
 
+export function useGospelDaily() {
+  return useQuery({
+    queryKey: ['gospelDaily'],
+    queryFn: () => ipcInvoke('gospel:getDaily', undefined),
+    staleTime: 30 * 60_000,
+    refetchInterval: 60 * 60_000
+  })
+}
+
 /** Refetch when the main process announces data changes (sync engine, other windows). */
 export function usePushInvalidation(): void {
   const queryClient = useQueryClient()
@@ -597,6 +606,7 @@ export function usePushInvalidation(): void {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
         void queryClient.invalidateQueries({ queryKey: ['bargains'] })
+        void queryClient.invalidateQueries({ queryKey: ['gospelDaily'] })
       }
       if (domain === 'gratitude') {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })

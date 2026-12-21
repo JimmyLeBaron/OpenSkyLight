@@ -7,15 +7,19 @@ import {
   TimerTile,
   ChoresProgressTile,
   ClockTile,
+  ComeFollowMeTile,
   GratitudeTreeTile,
+  ImageOfTheWeekTile,
   ListTile,
   MealsTile,
   NewsTile,
   PhotoTile,
+  QuoteOfTheDayTile,
   ScriptureStudyTile,
   StarBalancesTile,
   TempleGoalTile,
   TodayEventsTile,
+  VerseOfTheDayTile,
   WeatherTile,
   WeekAgendaTile,
   type TileProps
@@ -131,5 +135,26 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     component: BargainFindsTile,
     navTarget: 'bargains',
     interactive: true
+  },
+  comeFollowMe: {
+    label: 'Come, Follow Me',
+    description: "This week's scripture reading — tap to open lesson",
+    component: ComeFollowMeTile,
+    navTarget: 'comeFollowMe'
+  },
+  verseOfTheDay: {
+    label: 'Verse of the Day',
+    description: 'Daily scripture verse from this week’s reading',
+    component: VerseOfTheDayTile
+  },
+  quoteOfTheDay: {
+    label: 'Quote of the Day',
+    description: 'Daily quote from General Conference',
+    component: QuoteOfTheDayTile
+  },
+  imageOfTheWeek: {
+    label: 'Image of the Week',
+    description: 'Weekly curated artwork of Jesus Christ',
+    component: ImageOfTheWeekTile
   }
 }
