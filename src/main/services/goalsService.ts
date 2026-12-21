@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from 'drizzle-orm'
+import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
 import { people, scriptureLogs, scriptureTracks, templeGoalCache } from '../db/schema'
@@ -26,12 +26,16 @@ interface TempleMonthApiResponse {
   pooled_completed: number | null
 }
 
-function toTrackDto(row: typeof scriptureTracks.$inferSelect): ScriptureTrackDto {
+function toTrackDto(
+  row: typeof scriptureTracks.$inferSelect,
+  peopleColors: ReadonlyMap<string, string>
+): ScriptureTrackDto {
+  const liveColor = row.personId ? peopleColors.get(row.personId) : undefined
   return {
     id: row.id,
     label: row.label,
     personId: row.personId ?? null,
-    color: row.color,
+    color: liveColor ?? row.color,
     sortOrder: row.sortOrder,
     active: row.active
   }
@@ -191,14 +195,24 @@ export function createGoalsService(deps: {
       .run()
   }
 
+  function getPeopleColorMap(): Map<string, string> {
+    const rows = db
+      .select({ id: people.id, color: people.color })
+      .from(people)
+      .where(isNull(people.deletedAt))
+      .all()
+    return new Map(rows.map((p) => [p.id, p.color]))
+  }
+
   function listScriptureTracks(): ScriptureTrackDto[] {
     ensureDefaultTrack()
+    const peopleColors = getPeopleColorMap()
     return db
       .select()
       .from(scriptureTracks)
       .orderBy(asc(scriptureTracks.sortOrder), asc(scriptureTracks.createdAt))
       .all()
-      .map(toTrackDto)
+      .map((row) => toTrackDto(row, peopleColors))
   }
 
   function getScriptureMonth(month: string): ScriptureMonthDto {
@@ -242,11 +256,12 @@ export function createGoalsService(deps: {
       monthByTrack.set(log.trackId, list)
     }
 
+    const peopleColors = getPeopleColorMap()
     const tracks: ScriptureTrackMonthDto[] = activeTracks.map((t) => {
       const dates = (monthByTrack.get(t.id) ?? []).sort()
       const allDates = logsByTrack.get(t.id) ?? new Set<string>()
       return {
-        ...toTrackDto(t),
+        ...toTrackDto(t, peopleColors),
         dates,
         monthCount: dates.length,
         streak: computeStreak(allDates, today),
@@ -267,10 +282,10 @@ export function createGoalsService(deps: {
     if (!label) throw new AppError('INVALID_INPUT', 'Track label is required')
 
     const personId = input.personId ?? null
+    const peopleColors = getPeopleColorMap()
     let color = input.color
-    if (!color && personId) {
-      const [person] = db.select().from(people).where(eq(people.id, personId)).all()
-      color = person?.color ?? DEFAULT_MEMBER_COLOR
+    if (personId) {
+      color = peopleColors.get(personId) ?? color ?? DEFAULT_MEMBER_COLOR
     }
     if (!color) color = DEFAULT_FAMILY_TRACK_COLOR
 
@@ -288,7 +303,7 @@ export function createGoalsService(deps: {
     }
     db.insert(scriptureTracks).values(row).run()
     const [inserted] = db.select().from(scriptureTracks).where(eq(scriptureTracks.id, row.id)).all()
-    return toTrackDto(inserted)
+    return toTrackDto(inserted, peopleColors)
   }
 
   function updateScriptureTrack(input: {
@@ -315,7 +330,7 @@ export function createGoalsService(deps: {
       db.update(scriptureTracks).set(patch).where(eq(scriptureTracks.id, input.id)).run()
     }
     const [updated] = db.select().from(scriptureTracks).where(eq(scriptureTracks.id, input.id)).all()
-    return toTrackDto(updated)
+    return toTrackDto(updated, getPeopleColorMap())
   }
 
   function deleteScriptureTrack(id: string): void {

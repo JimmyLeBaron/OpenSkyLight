@@ -85,6 +85,17 @@ describe('goalsService scripture study', () => {
 
     const today = DateTime.now().setZone(ctx.tz()).toISODate()!
     const month = today.slice(0, 7)
+
+    // Updating a family member's color live-syncs their linked scripture track
+    // without touching custom tracks
+    ctx.people.update({ id: mom.id, color: '#FFB224' })
+    const tracksAfterColor = ctx.goals.listScriptureTracks()
+    expect(tracksAfterColor.find((t) => t.id === momTrack.id)?.color).toBe('#FFB224')
+    expect(tracksAfterColor.find((t) => t.id === custom.id)?.color).toBe('#6E56CF')
+    const monthAfterColor = ctx.goals.getScriptureMonth(month)
+    expect(monthAfterColor.tracks.find((t) => t.id === momTrack.id)?.color).toBe('#FFB224')
+    expect(monthAfterColor.tracks.find((t) => t.id === custom.id)?.color).toBe('#6E56CF')
+
     const toggledOn = ctx.goals.toggleScriptureLog(custom.id, today)
     expect(toggledOn.completed).toBe(true)
 

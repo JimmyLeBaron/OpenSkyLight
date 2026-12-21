@@ -78,7 +78,7 @@ export function useEventMutations() {
 }
 
 export function usePeopleMutations() {
-  const keys = [['people'], ['occurrences']]
+  const keys = [['people'], ['occurrences'], ['scriptureTracks'], ['scriptureMonth']]
   return {
     create: useInvalidatingMutation((input: PersonCreateInput) => ipcInvoke('people:create', input), keys),
     update: useInvalidatingMutation((input: PersonUpdateInput) => ipcInvoke('people:update', input), keys),
@@ -577,6 +577,10 @@ export function usePushInvalidation(): void {
       if (domain === 'events') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
+      if (domain === 'people') {
+        void queryClient.invalidateQueries({ queryKey: ['scriptureTracks'] })
+        void queryClient.invalidateQueries({ queryKey: ['scriptureMonth'] })
+      }
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots
         void queryClient.invalidateQueries({ queryKey: ['choresDay'] })

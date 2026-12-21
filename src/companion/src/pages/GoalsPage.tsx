@@ -10,25 +10,45 @@ import {
   useTempleMonth,
   useTempleMutations
 } from '../api/hooks'
-import { Card, CheckCircle, EmptyNote, GhostButton, PrimaryButton, TextInput } from '../components/ui'
+import { Card, CheckCircle, EmptyNote, GhostButton, PrimaryButton, TextInput, textOn } from '../components/ui'
 
 function currentMonthIso(): string {
   return DateTime.now().toFormat('yyyy-MM')
 }
 
-function TempleCircleGrid({ target, completed }: { target: number; completed: number }) {
+function TempleCircleGrid({
+  target,
+  completed,
+  compact = false,
+  ariaLabel
+}: {
+  target: number
+  completed: number
+  compact?: boolean
+  ariaLabel?: string
+}) {
   const safeTarget = Math.max(0, target)
   const safeCompleted = Math.max(0, completed)
   const filledRegular = Math.min(safeCompleted, safeTarget)
   const bonusCount = Math.max(0, safeCompleted - safeTarget)
   const total = safeTarget + bonusCount
-  const size = total > 35 ? 'h-5 w-5' : total > 18 ? 'h-6 w-6' : 'h-7 w-7'
+  const size = compact
+    ? total > 20
+      ? 'h-4 w-4'
+      : 'h-5 w-5'
+    : total > 35
+      ? 'h-5 w-5'
+      : total > 18
+        ? 'h-6 w-6'
+        : 'h-7 w-7'
+  const gap = compact ? 'gap-1.5' : 'gap-2'
+  const defaultLabel = `${safeCompleted} of ${safeTarget} temple circles filled${bonusCount > 0 ? `, plus ${bonusCount} bonus` : ''}`
 
   return (
     <div
-      className="flex flex-wrap gap-2"
+      className={`flex flex-wrap ${gap}`}
       role="img"
-      aria-label={`${safeCompleted} of ${safeTarget} temple circles filled${bonusCount > 0 ? `, plus ${bonusCount} bonus` : ''}`}
+      aria-label={ariaLabel ?? defaultLabel}
     >
       {Array.from({ length: safeTarget }).map((_, i) => (
         <span
@@ -105,7 +125,7 @@ export function GoalsPage() {
   const pooledCompleted = temple?.pooledCompleted ?? 0
   const bonusCount = Math.max(0, pooledCompleted - pooledTarget)
   const myTarget = temple?.myTarget ?? 0
-  const myPct = myTarget > 0 ? Math.min(100, Math.round(((temple?.myCompleted ?? 0) / myTarget) * 100)) : 0
+  const myBonus = Math.max(0, (temple?.myCompleted ?? 0) - myTarget)
 
   return (
     <div className="flex flex-col gap-4 pb-4">
@@ -184,9 +204,19 @@ export function GoalsPage() {
             <TempleCircleGrid target={pooledTarget} completed={pooledCompleted} />
 
             <div className="border-t border-line/70 pt-3">
-              <div className="flex items-center justify-between text-sm font-extrabold">
-                <span className="text-ink-soft">
-                  Your household: <span className="text-ink">{temple.myCompleted} / {myTarget}</span>
+              <div className="flex items-center justify-between gap-2 text-sm font-extrabold">
+                <span className="flex flex-wrap items-center gap-1.5 text-ink-soft">
+                  <span>
+                    Your household:{' '}
+                    <span className="text-ink tabular-nums">
+                      {temple.myCompleted} / {myTarget}
+                    </span>
+                  </span>
+                  {myBonus > 0 && (
+                    <span className="whitespace-nowrap rounded-full bg-amber-400/25 px-2 py-0.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                      +{myBonus} bonus
+                    </span>
+                  )}
                 </span>
                 {isCurrentMonth && (
                   <button
@@ -195,14 +225,19 @@ export function GoalsPage() {
                       setEditGoalDraft(myTarget || 1)
                       setEditingGoal((v) => !v)
                     }}
-                    className="pressable text-sm font-extrabold text-ember"
+                    className="pressable shrink-0 text-sm font-extrabold text-ember"
                   >
                     {editingGoal ? 'Cancel' : 'Edit goal'}
                   </button>
                 )}
               </div>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-paper-deep">
-                <div className="h-full rounded-full bg-ember transition-all" style={{ width: `${myPct}%` }} />
+              <div className="mt-2 rounded-xl border border-line/60 bg-paper-deep/30 px-3 py-2.5">
+                <TempleCircleGrid
+                  target={myTarget}
+                  completed={temple.myCompleted}
+                  compact
+                  ariaLabel={`Your household: ${temple.myCompleted} of ${myTarget} temple circles filled${myBonus > 0 ? `, plus ${myBonus} bonus` : ''}`}
+                />
               </div>
 
               {editingGoal && isCurrentMonth && (
@@ -357,40 +392,48 @@ export function GoalsPage() {
                   </div>
 
                   {expanded && (
-                    <div className="mt-2.5 grid grid-cols-7 gap-1.5 border-t border-line/60 pt-2.5 text-center">
-                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((lbl, i) => (
-                        <span key={`wd-${i}`} className="pb-0.5 text-xs font-extrabold text-ink-faint">
-                          {lbl}
-                        </span>
-                      ))}
-                      {Array.from({ length: dt.startOf('month').weekday % 7 }).map((_, i) => (
-                        <span key={`blank-${i}`} />
-                      ))}
-                      {Array.from({ length: scripture.daysInMonth }).map((_, idx) => {
-                        const day = idx + 1
-                        const dateIso = `${month}-${String(day).padStart(2, '0')}`
-                        const done = logged.has(dateIso)
-                        const isFuture = dateIso > scripture.today
-                        const isToday = dateIso === scripture.today
-                        return (
-                          <button
-                            key={dateIso}
-                            type="button"
-                            disabled={isFuture}
-                            onClick={() => scMut.toggleLog.mutate({ trackId: track.id, date: dateIso })}
-                            className={`pressable mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold ${
-                              isFuture
-                                ? 'border border-line/50 bg-paper-deep/20 text-ink-faint/40'
-                                : done
-                                  ? 'text-white'
-                                  : 'border border-line bg-card text-ink-soft'
-                            } ${isToday ? 'ring-2 ring-ember ring-offset-1' : ''}`}
-                            style={!isFuture && done ? { backgroundColor: track.color } : undefined}
-                          >
-                            {day}
-                          </button>
-                        )
-                      })}
+                    <div className="mt-2.5 rounded-xl border border-line/60 bg-card p-2.5">
+                      <div className="mb-1.5 grid grid-cols-7 gap-1.5 border-b border-line/50 pb-1.5 text-center">
+                        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((lbl, i) => (
+                          <span key={`wd-${i}`} className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+                            {lbl}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-7 gap-1.5 text-center">
+                        {Array.from({ length: dt.startOf('month').weekday % 7 }).map((_, i) => (
+                          <span key={`blank-${i}`} />
+                        ))}
+                        {Array.from({ length: scripture.daysInMonth }).map((_, idx) => {
+                          const day = idx + 1
+                          const dateIso = `${month}-${String(day).padStart(2, '0')}`
+                          const done = logged.has(dateIso)
+                          const isFuture = dateIso > scripture.today
+                          const isToday = dateIso === scripture.today
+                          return (
+                            <button
+                              key={dateIso}
+                              type="button"
+                              disabled={isFuture}
+                              onClick={() => scMut.toggleLog.mutate({ trackId: track.id, date: dateIso })}
+                              className={`pressable mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold ${
+                                isFuture
+                                  ? 'border border-line/50 bg-paper-deep/20 text-ink-faint/40'
+                                  : done
+                                    ? ''
+                                    : 'border border-line bg-paper/40 text-ink-soft'
+                              } ${isToday ? 'ring-2 ring-ember ring-offset-1' : ''}`}
+                              style={
+                                !isFuture && done
+                                  ? { backgroundColor: track.color, color: textOn(track.color) }
+                                  : undefined
+                              }
+                            >
+                              {day}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>

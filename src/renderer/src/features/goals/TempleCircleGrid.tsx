@@ -15,14 +15,18 @@ export function TempleCircleGrid({
   target,
   completed,
   compact = false,
+  household = false,
   tile = false,
-  centered = false
+  centered = false,
+  ariaLabel: ariaLabelOverride
 }: {
   target: number
   completed: number
   compact?: boolean
+  household?: boolean
   tile?: boolean
   centered?: boolean
+  ariaLabel?: string
 }) {
   const safeTarget = Math.max(0, target)
   const safeCompleted = Math.max(0, completed)
@@ -30,7 +34,9 @@ export function TempleCircleGrid({
   const bonusCount = Math.max(0, safeCompleted - safeTarget)
   const totalCircles = safeTarget + bonusCount
 
-  const ariaLabel = `${safeCompleted} of ${safeTarget} temple goal circles filled${bonusCount > 0 ? `, plus ${bonusCount} bonus` : ''}`
+  const ariaLabel =
+    ariaLabelOverride ??
+    `${safeCompleted} of ${safeTarget} temple goal circles filled${bonusCount > 0 ? `, plus ${bonusCount} bonus` : ''}`
 
   if (tile) {
     return (
@@ -43,19 +49,27 @@ export function TempleCircleGrid({
     )
   }
 
-  const sizeClass = compact
-    ? totalCircles > 30
-      ? 'h-3.5 w-3.5'
-      : totalCircles > 16
-        ? 'h-4.5 w-4.5'
-        : 'h-5.5 w-5.5'
-    : totalCircles > 50
-      ? 'h-6.5 w-6.5'
-      : totalCircles > 32
-        ? 'h-8 w-8'
-        : totalCircles > 20
-          ? 'h-10 w-10'
-          : 'h-12 w-12'
+  const sizeClass = household
+    ? totalCircles > 24
+      ? 'h-4 w-4'
+      : totalCircles > 12
+        ? 'h-5 w-5'
+        : 'h-6 w-6'
+    : compact
+      ? totalCircles > 30
+        ? 'h-3.5 w-3.5'
+        : totalCircles > 16
+          ? 'h-4.5 w-4.5'
+          : 'h-5.5 w-5.5'
+      : totalCircles > 50
+        ? 'h-6.5 w-6.5'
+        : totalCircles > 32
+          ? 'h-8 w-8'
+          : totalCircles > 20
+            ? 'h-10 w-10'
+            : 'h-12 w-12'
+
+  const gapClass = household ? 'gap-2' : compact ? 'gap-1.5' : 'gap-2.5'
 
   if (totalCircles === 0) {
     return <p className="text-sm font-semibold text-ink-faint">No goal circles yet.</p>
@@ -63,7 +77,7 @@ export function TempleCircleGrid({
 
   return (
     <div
-      className={`flex flex-wrap ${centered ? 'justify-center' : ''} ${compact ? 'gap-1.5' : 'gap-2.5'}`}
+      className={`flex flex-wrap ${centered ? 'justify-center' : ''} ${gapClass}`}
       role="img"
       aria-label={ariaLabel}
     >

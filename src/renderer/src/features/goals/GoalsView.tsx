@@ -15,6 +15,7 @@ import { useUi, ZONE } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, IconButton } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, XIcon } from '../../components/icons'
+import { textOn } from '../../lib/format'
 import { TempleCircleGrid } from './TempleCircleGrid'
 
 function currentMonthIso(): string {
@@ -116,10 +117,10 @@ function TempleSection({ month, isCurrentMonth }: { month: string; isCurrentMont
   const pooledCompleted = temple.pooledCompleted ?? 0
   const bonusCount = Math.max(0, pooledCompleted - pooledTarget)
   const myTarget = temple.myTarget ?? 0
-  const myPct = myTarget > 0 ? Math.min(100, Math.round((temple.myCompleted / myTarget) * 100)) : 0
+  const myBonus = Math.max(0, temple.myCompleted - myTarget)
 
   return (
-    <section className="rounded-card bg-card p-5 shadow-card">
+    <section className="rounded-card bg-card p-6 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
@@ -153,7 +154,7 @@ function TempleSection({ month, isCurrentMonth }: { month: string; isCurrentMont
       {/* Gated view: grid stays hidden until the household actively opts in for this month */}
       {!temple.optedIn ? (
         isCurrentMonth ? (
-          <div className="mt-5 flex flex-col items-start gap-4 rounded-2xl bg-paper-deep/50 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-5 flex flex-col items-start gap-4 rounded-2xl border border-line/60 bg-paper-deep/40 p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-lg font-extrabold text-ink">Join {monthLabel}&apos;s Temple Goal</h3>
               <p className="mt-1 text-base font-semibold text-ink-soft">
@@ -178,48 +179,63 @@ function TempleSection({ month, isCurrentMonth }: { month: string; isCurrentMont
           </div>
         )
       ) : (
-        <>
-          <div className="mt-4 rounded-2xl bg-paper-deep/30 px-4 py-4">
-            <TempleCircleGrid target={pooledTarget} completed={pooledCompleted} centered />
+        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(23rem,0.95fr)]">
+          <div className="flex flex-col justify-center rounded-2xl border border-line/60 bg-paper-deep/30 p-5">
+            <div className="flex flex-1 items-center justify-center rounded-2xl border border-line/60 bg-card/85 px-6 py-5">
+              <TempleCircleGrid target={pooledTarget} completed={pooledCompleted} centered />
+            </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-            <div className="min-w-52 flex-1">
-              <div className="flex items-center justify-between text-base font-extrabold">
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-line/60 bg-paper-deep/30 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-base font-extrabold">
                 <span className="text-ink-soft">
-                  Your household: <span className="text-ink">{temple.myCompleted} / {myTarget}</span>
+                  Your household:{' '}
+                  <span className="text-ink tabular-nums">
+                    {temple.myCompleted} / {myTarget}
+                  </span>
                 </span>
-                {isCurrentMonth && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditGoalDraft(myTarget || 1)
-                      setGoalDialogOpen(true)
-                    }}
-                    className="pressable rounded-lg px-2.5 py-1 text-sm font-extrabold text-ember hover:bg-ember-soft/40"
-                  >
-                    Edit goal
-                  </button>
+                {myBonus > 0 && (
+                  <span className="ml-1.5 rounded-full bg-amber-400/25 px-2.5 py-0.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                    +{myBonus} bonus
+                  </span>
                 )}
               </div>
-              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-paper-deep">
-                <div
-                  className="h-full rounded-full bg-ember transition-all duration-300"
-                  style={{ width: `${myPct}%` }}
-                />
-              </div>
+              {isCurrentMonth && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditGoalDraft(myTarget || 1)
+                    setGoalDialogOpen(true)
+                  }}
+                  className="pressable rounded-lg px-2.5 py-1 text-sm font-extrabold text-ember hover:bg-ember-soft/40"
+                >
+                  Edit goal
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-line/60 bg-card/85 px-4 py-3.5">
+              <TempleCircleGrid
+                target={myTarget}
+                completed={temple.myCompleted}
+                household
+                ariaLabel={`Your household: ${temple.myCompleted} of ${myTarget} temple circles filled${myBonus > 0 ? `, plus ${myBonus} bonus` : ''}`}
+              />
             </div>
 
             {isCurrentMonth ? (
               <div className="flex items-center gap-2.5">
                 <BigButton
                   variant="ghost"
+                  className="flex-1"
                   onClick={() => templeMut.adjustCount.mutate({ month, delta: -1 })}
                   disabled={temple.myCompleted <= 0 || templeMut.adjustCount.isPending}
                 >
                   Undo
                 </BigButton>
                 <BigButton
+                  className="flex-[2]"
                   onClick={() => templeMut.adjustCount.mutate({ month, delta: 1 })}
                   disabled={templeMut.adjustCount.isPending}
                 >
@@ -227,12 +243,12 @@ function TempleSection({ month, isCurrentMonth }: { month: string; isCurrentMont
                 </BigButton>
               </div>
             ) : (
-              <span className="rounded-full bg-paper-deep px-3 py-1.5 text-sm font-extrabold text-ink-faint">
+              <span className="self-start rounded-full bg-paper-deep px-3 py-1.5 text-sm font-extrabold text-ink-faint">
                 Past month (read-only)
               </span>
             )}
           </div>
-        </>
+        </div>
       )}
 
       <Dialog
@@ -453,13 +469,23 @@ function ScriptureSection({ month }: { month: string }) {
 
   const weekStartsOn = settings?.weekStartsOn ?? 0
   const weekdayLabels =
-    weekStartsOn === 1 ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+    weekStartsOn === 1
+      ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+      : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
   const firstOfMonth = DateTime.fromFormat(`${month}-01`, 'yyyy-MM-dd', { zone: ZONE })
   // Luxon weekday: 1=Mon..7=Sun -> %7 gives 0=Sun..6=Sat
   const leadingBlanks = (firstOfMonth.weekday % 7 - weekStartsOn + 7) % 7
 
+  const trackGridClass = !scripture
+    ? ''
+    : scripture.tracks.length === 1
+      ? 'grid grid-cols-1 max-w-md'
+      : scripture.tracks.length === 2
+        ? 'grid grid-cols-1 gap-5 md:grid-cols-2 max-w-4xl'
+        : 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'
+
   return (
-    <section className="rounded-card bg-card p-5 shadow-card">
+    <section className="rounded-card bg-card p-6 shadow-card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-semibold">Scripture Study</h2>
@@ -479,71 +505,80 @@ function ScriptureSection({ month }: { month: string }) {
           No active study tracks — tap &ldquo;Manage Tracks&rdquo; to enable one.
         </p>
       ) : (
-        <div
-          className={
-            scripture.tracks.length >= 2
-              ? 'grid grid-cols-1 gap-4 xl:grid-cols-2'
-              : 'flex flex-col gap-4'
-          }
-        >
+        <div className={trackGridClass}>
           {scripture.tracks.map((track) => {
             const loggedSet = new Set(track.dates)
+            const inkOnTrack = textOn(track.color)
             return (
-              <div key={track.id} className="rounded-2xl bg-paper-deep/35 p-3.5">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={track.id}
+                className="flex flex-col rounded-2xl border border-line/70 bg-paper-deep/35 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: track.color }} />
+                    <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: track.color }} />
                     <span className="text-lg font-extrabold text-ink">{track.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-sm font-extrabold">
                     <span className="rounded-full bg-card px-3 py-1 text-ink-soft">
-                      {track.monthCount} / {scripture.daysInMonth} days
+                      {track.monthCount}/{scripture.daysInMonth}
                     </span>
                     <span
-                      className="rounded-full px-3 py-1 text-white"
-                      style={{ backgroundColor: track.streak > 0 ? track.color : '#a89f8d' }}
+                      className="rounded-full px-3 py-1"
+                      style={{
+                        backgroundColor: track.streak > 0 ? track.color : '#a89f8d',
+                        color: track.streak > 0 ? inkOnTrack : '#ffffff'
+                      }}
                     >
                       {track.streak}-day streak
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1.5 text-center">
-                  {weekdayLabels.map((lbl, i) => (
-                    <span key={`wd-${i}`} className="pb-0.5 text-sm font-extrabold text-ink-faint">
-                      {lbl}
-                    </span>
-                  ))}
-                  {Array.from({ length: leadingBlanks }).map((_, i) => (
-                    <span key={`blank-${i}`} />
-                  ))}
-                  {Array.from({ length: scripture.daysInMonth }).map((_, idx) => {
-                    const day = idx + 1
-                    const dateIso = `${month}-${String(day).padStart(2, '0')}`
-                    const done = loggedSet.has(dateIso)
-                    const isToday = dateIso === scripture.today
-                    const isFuture = dateIso > scripture.today
-                    return (
-                      <button
-                        key={dateIso}
-                        type="button"
-                        disabled={isFuture}
-                        onClick={() => mut.toggleLog.mutate({ trackId: track.id, date: dateIso })}
-                        aria-label={`${track.label} ${dateIso}${done ? ' completed' : ''}`}
-                        aria-pressed={done}
-                        className={`pressable mx-auto flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold transition-colors ${
-                          isFuture
-                            ? 'cursor-not-allowed border border-line/60 bg-paper-deep/20 text-ink-faint/40'
-                            : done
-                              ? 'text-white shadow-sm'
-                              : 'border-2 border-line bg-card text-ink-soft'
-                        } ${isToday ? 'ring-2 ring-ember ring-offset-2 ring-offset-paper' : ''}`}
-                        style={!isFuture && done ? { backgroundColor: track.color } : undefined}
-                      >
-                        {day}
-                      </button>
-                    )
-                  })}
+                <div className="mt-3 rounded-2xl border border-line/60 bg-card/90 p-3.5 shadow-xs">
+                  <div className="mb-2.5 grid grid-cols-7 gap-1.5 border-b border-line/60 pb-2 text-center">
+                    {weekdayLabels.map((lbl, i) => (
+                      <span key={`wd-${i}`} className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+                        {lbl}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-7 gap-1.5 text-center">
+                    {Array.from({ length: leadingBlanks }).map((_, i) => (
+                      <span key={`blank-${i}`} />
+                    ))}
+                    {Array.from({ length: scripture.daysInMonth }).map((_, idx) => {
+                      const day = idx + 1
+                      const dateIso = `${month}-${String(day).padStart(2, '0')}`
+                      const done = loggedSet.has(dateIso)
+                      const isToday = dateIso === scripture.today
+                      const isFuture = dateIso > scripture.today
+                      return (
+                        <button
+                          key={dateIso}
+                          type="button"
+                          disabled={isFuture}
+                          onClick={() => mut.toggleLog.mutate({ trackId: track.id, date: dateIso })}
+                          aria-label={`${track.label} ${dateIso}${done ? ' completed' : ''}`}
+                          aria-pressed={done}
+                          className={`pressable mx-auto flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold transition-colors ${
+                            isFuture
+                              ? 'cursor-not-allowed border border-line/60 bg-paper-deep/20 text-ink-faint/40'
+                              : done
+                                ? 'shadow-sm'
+                                : 'border-2 border-line bg-paper/40 text-ink-soft'
+                          } ${isToday ? 'ring-2 ring-ember ring-offset-2 ring-offset-card' : ''}`}
+                          style={
+                            !isFuture && done
+                              ? { backgroundColor: track.color, color: inkOnTrack }
+                              : undefined
+                          }
+                        >
+                          {day}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
             )
