@@ -1109,34 +1109,20 @@ export function QuoteOfTheDayTile({ compact }: TileProps) {
   )
 }
 
-export function ImageOfTheWeekTile({ compact }: TileProps) {
+export function ImageOfTheWeekTile(_props: TileProps) {
   const { data: daily, isPending } = useGospelDaily()
   const img = daily?.imageOfTheWeek
 
-  return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <TileTitle>Image of the Week</TileTitle>
-      {isPending && !daily ? (
-        <Placeholder>Loading…</Placeholder>
-      ) : daily && !daily.connected ? (
-        <Placeholder>Connect Family Hub in Settings</Placeholder>
-      ) : !img || !img.imageDataUrl ? (
-        <Placeholder>Unable to load this week’s image</Placeholder>
-      ) : (
-        <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-paper-deep/40">
-          <img src={img.imageDataUrl} alt={img.title} className="h-full w-full object-cover" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3 pt-6 pb-2.5 text-white">
-            <div className={`truncate font-display font-bold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>
-              {img.title}
-            </div>
-            {img.artist && !compact && (
-              <div className="truncate text-xs font-semibold text-white/85">{img.artist}</div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
+  if (isPending && !daily) {
+    return <Placeholder>Loading…</Placeholder>
+  }
+  if (daily && !daily.connected) {
+    return <Placeholder>Connect Family Hub in Settings</Placeholder>
+  }
+  if (!img || !img.imageDataUrl) {
+    return <Placeholder>Unable to load this week’s image</Placeholder>
+  }
+  return <img src={img.imageDataUrl} alt={img.title} className="block h-full w-full object-cover" />
 }
 
 const SHORTCUT_ICONS = {

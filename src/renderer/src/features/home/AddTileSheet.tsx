@@ -10,8 +10,28 @@ import { useLists } from '../../api/hooks'
 import { useToasts } from '../../stores/toastStore'
 import { BigButton, FieldLabel, Sheet } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
-import { XIcon } from '../../components/icons'
-import { TILE_REGISTRY } from './tileRegistry'
+import {
+  BookOpenIcon,
+  CalendarIcon,
+  CheckSquareIcon,
+  ChevronRightIcon,
+  HomeIcon,
+  ImageIcon,
+  SunIcon,
+  TargetIcon,
+  XIcon
+} from '../../components/icons'
+import { TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGroup } from './tileRegistry'
+
+const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
+  calendar: CalendarIcon,
+  gospel: BookOpenIcon,
+  goals: TargetIcon,
+  chores: CheckSquareIcon,
+  kitchen: SunIcon,
+  media: ImageIcon,
+  navigation: HomeIcon
+}
 
 const TILE_TYPES = Object.keys(TILE_REGISTRY) as HomeTileType[]
 type PickerStep = null | 'list' | 'news' | 'camera' | 'birdnet' | 'navShortcut'
@@ -30,6 +50,7 @@ export function AddTileSheet({
   const { data: lists = [] } = useLists()
   const pushToast = useToasts((s) => s.push)
   const [picker, setPicker] = useState<PickerStep>(null)
+  const [expandedGroup, setExpandedGroup] = useState<TileAppGroup | null>('gospel')
 
   const place = (type: HomeTileType, config?: HomeTile['config']): void => {
     const spec = TILE_SPECS[type]
@@ -131,32 +152,69 @@ export function AddTileSheet({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 pb-2 sm:grid-cols-2">
-          {TILE_TYPES.map((type) => {
-            const meta = TILE_REGISTRY[type]
-            const spec = TILE_SPECS[type]
-            const alreadyPlaced = !spec.allowMultiple && layout.some((t) => t.type === type)
+        <div className="flex flex-col gap-2.5 pb-2">
+          {TILE_APP_GROUPS.map((group) => {
+            const types = TILE_TYPES.filter((type) => TILE_REGISTRY[type].group === group.id)
+            if (types.length === 0) return null
+            const isOpen = expandedGroup === group.id
+            const GroupIcon = GROUP_ICONS[group.id]
             return (
-              <button
-                key={type}
-                type="button"
-                disabled={alreadyPlaced}
-                onClick={() =>
-                  type === 'list' ||
-                  type === 'news' ||
-                  type === 'camera' ||
-                  type === 'birdnet' ||
-                  type === 'navShortcut'
-                    ? setPicker(type)
-                    : place(type)
-                }
-                className="pressable rounded-2xl bg-paper-deep/50 p-4 text-left disabled:opacity-40"
+              <div
+                key={group.id}
+                className="overflow-hidden rounded-2xl border border-line/70 bg-paper-deep/40"
               >
-                <span className="block text-lg font-bold">{meta.label}</span>
-                <span className="block text-sm font-semibold text-ink-faint">
-                  {alreadyPlaced ? 'Already added' : meta.description}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setExpandedGroup(isOpen ? null : group.id)}
+                  className="pressable flex w-full items-center gap-3.5 px-4 py-3.5 text-left"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-card text-ember-deep shadow-xs">
+                    <GroupIcon size={22} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-lg font-bold text-ink">{group.label}</span>
+                    <span className="block truncate text-xs font-semibold text-ink-faint">
+                      {types.length} {types.length === 1 ? 'widget' : 'widgets'} · {group.subtitle}
+                    </span>
+                  </span>
+                  <ChevronRightIcon
+                    size={20}
+                    className={`shrink-0 text-ink-faint transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="grid grid-cols-1 gap-2 border-t border-line/60 bg-paper/45 p-3 sm:grid-cols-2">
+                    {types.map((type) => {
+                      const meta = TILE_REGISTRY[type]
+                      const spec = TILE_SPECS[type]
+                      const alreadyPlaced = !spec.allowMultiple && layout.some((t) => t.type === type)
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          disabled={alreadyPlaced}
+                          onClick={() =>
+                            type === 'list' ||
+                            type === 'news' ||
+                            type === 'camera' ||
+                            type === 'birdnet' ||
+                            type === 'navShortcut'
+                              ? setPicker(type)
+                              : place(type)
+                          }
+                          className="pressable rounded-2xl bg-card p-3.5 text-left shadow-xs disabled:opacity-40"
+                        >
+                          <span className="block font-display text-base font-bold text-ink">{meta.label}</span>
+                          <span className="block text-xs font-semibold text-ink-faint">
+                            {alreadyPlaced ? 'Already added' : meta.description}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
         </div>

@@ -110,13 +110,17 @@ export function HomeView() {
           effective.map((tile) => {
           const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
           const isActive = grid.activeTileId === tile.id
-          const hasColor = isValidHexColor(tile.config?.color)
-          const surface = tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
-          const surfaceClass = `${hasColor ? 'border-2' : backdrop.isPhoto ? 'border' : ''} ${
-            backdrop.isPhoto ? 'backdrop-blur-md' : ''
-          }`
+          const meta = TILE_REGISTRY[tile.type]
+          const fullBleed = !!meta.fullBleed
+          const hasColor = !fullBleed && isValidHexColor(tile.config?.color)
+          const surface = fullBleed ? {} : tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
+          const padClass = fullBleed ? 'p-0' : 'p-4'
+          const surfaceClass = fullBleed
+            ? ''
+            : `${hasColor ? 'border-2' : backdrop.isPhoto ? 'border' : ''} ${
+                backdrop.isPhoto ? 'backdrop-blur-md' : ''
+              }`
           if (!editing) {
-            const meta = TILE_REGISTRY[tile.type]
             const navTarget = meta.navTarget
             if (meta.interactive) {
               return (
@@ -125,7 +129,7 @@ export function HomeView() {
                   data-tile-id={tile.id}
                   data-tile-type={tile.type}
                   style={{ ...grid.tileStyle(tile), ...surface }}
-                  className={`animate-rise rounded-card bg-card p-4 text-left shadow-card ${surfaceClass} overflow-hidden`}
+                  className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} overflow-hidden`}
                 >
                   <TileBody tile={tile} compact={compact} />
                 </div>
@@ -139,7 +143,7 @@ export function HomeView() {
                 data-tile-type={tile.type}
                 style={{ ...grid.tileStyle(tile), ...surface }}
                 onClick={() => navTarget && setView(navTarget)}
-                className={`animate-rise rounded-card bg-card p-4 text-left shadow-card ${surfaceClass} ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
+                className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
               >
                 <TileBody tile={tile} compact={compact} />
               </button>
@@ -152,26 +156,28 @@ export function HomeView() {
               data-tile-type={tile.type}
               style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'none' }}
               {...grid.tileHandlers(tile.id)}
-              className={`rounded-card bg-card p-4 shadow-card select-none ${surfaceClass} ${
+              className={`rounded-card bg-card ${padClass} shadow-card select-none ${surfaceClass} ${
                 isActive ? 'ring-4 ring-ember' : 'ring-2 ring-ember/50'
               } overflow-hidden`}
             >
               <TileBody tile={tile} compact={compact} />
               {/* color picker */}
-              <button
-                type="button"
-                aria-label={`Color ${TILE_REGISTRY[tile.type].label}`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => setColorTileId(tile.id)}
-                className="pressable absolute top-1.5 right-15 flex h-12 w-12 items-center justify-center rounded-full bg-card/95 text-ink shadow-card ring-1 ring-line"
-                style={hasColor ? { backgroundColor: tile.config?.color, color: '#ffffff' } : undefined}
-              >
-                <PaletteIcon size={18} />
-              </button>
+              {!fullBleed && (
+                <button
+                  type="button"
+                  aria-label={`Color ${meta.label}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setColorTileId(tile.id)}
+                  className="pressable absolute top-1.5 right-15 flex h-12 w-12 items-center justify-center rounded-full bg-card/95 text-ink shadow-card ring-1 ring-line"
+                  style={hasColor ? { backgroundColor: tile.config?.color, color: '#ffffff' } : undefined}
+                >
+                  <PaletteIcon size={18} />
+                </button>
+              )}
               {/* remove */}
               <button
                 type="button"
-                aria-label={`Remove ${TILE_REGISTRY[tile.type].label}`}
+                aria-label={`Remove ${meta.label}`}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setDraft(effective.filter((t) => t.id !== tile.id))}
                 className="pressable absolute top-1.5 right-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-ink/80 text-paper"
@@ -221,7 +227,7 @@ export function HomeView() {
         </button>
       ) : (
         <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center">
-          <div className="flex items-center gap-3 rounded-full bg-ink/90 p-2 shadow-float backdrop-blur-sm">
+          <div className="flex items-center gap-2 rounded-3xl bg-ink/90 p-2 shadow-float backdrop-blur-sm">
             <BigButton variant="ghost" onClick={() => setAddOpen(true)}>
               <span className="flex items-center gap-2">
                 <PlusIcon size={18} /> Add tile

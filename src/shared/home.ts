@@ -38,9 +38,9 @@ export const TILE_SPECS: Record<HomeTileType, TileSpec> = {
   scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
   gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   bargainFinds: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
-  comeFollowMe: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
-  verseOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
-  quoteOfTheDay: { minW: 3, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  comeFollowMe: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  verseOfTheDay: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
+  quoteOfTheDay: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
   imageOfTheWeek: { minW: 2, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] }
 }
