@@ -452,7 +452,7 @@ export function TreeIllustration({
 
   // Default camera: zoomed comfortably into the branches/canopy with ~1/3 of trunk visible,
   // filling most of the horizontal kiosk window!
-  const defaultCam = season.isPine ? { scale: 1.05, x: 0, y: -22 } : { scale: 1.18, x: 0, y: 54 }
+  const defaultCam = season.isPine ? { scale: 0.94, x: 0, y: 8 } : { scale: 1.18, x: 0, y: 54 }
   const [zoom, setZoom] = useState(defaultCam.scale)
   const [pan, setPan] = useState({ x: defaultCam.x, y: defaultCam.y })
 
