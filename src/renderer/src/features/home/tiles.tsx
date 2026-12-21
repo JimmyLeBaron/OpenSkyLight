@@ -30,7 +30,13 @@ import { startAlarm, stopAlarm } from '../../lib/alarm'
 import { weatherIcon } from '../weather/WeatherHeader'
 import { SLOT_META } from '../meals/Meals'
 import { TempleCircleGrid } from '../goals/TempleCircleGrid'
-import { GratitudeBadge } from '../gratitude/TreeIllustration'
+import {
+  ReadableSeasonalLeaf,
+  SeasonalTreeScene,
+  leafDisplayText,
+  useCurrentGratitudeSeason
+} from '../gratitude/TreeIllustration'
+import { tagColorForLeaf } from '@shared/gratitudeSeasons'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { formatTime, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
@@ -806,9 +812,25 @@ export function ScriptureStudyTile({ compact }: TileProps) {
 
 export function GratitudeTreeTile({ compact }: TileProps) {
   const year = DateTime.now().setZone(ZONE).year
+  const season = useCurrentGratitudeSeason()
   const setView = useUi((s) => s.setView)
   const { data: tree, isPending } = useGratitudeTree('local', year)
-  const recent = (tree?.leaves ?? []).slice(-8).reverse()
+  const allLeaves = tree?.leaves ?? []
+  const recent = allLeaves.slice(compact ? -1 : -2).reverse()
+
+  // Show only 1–2 recent leaves on the miniature seasonal tree, scaled large enough to read!
+  const tileSlots =
+    recent.length <= 1
+      ? [{ x: 500, y: season.isPine ? 305 : 235, rot: -3, scale: 2.35 }]
+      : season.isPine
+        ? [
+            { x: 435, y: 245, rot: 0, scale: 1.85 },
+            { x: 565, y: 398, rot: 0, scale: 1.85 }
+          ]
+        : [
+            { x: 375, y: 188, rot: -7, scale: 1.85 },
+            { x: 615, y: 315, rot: 6, scale: 1.85 }
+          ]
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -819,51 +841,53 @@ export function GratitudeTreeTile({ compact }: TileProps) {
       >
         <span className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Gratitude Tree</span>
         <span className="text-xs font-bold tabular-nums text-ink-faint">
-          {tree?.leaves.length ?? 0} {tree?.leaves.length === 1 ? 'leaf' : 'leaves'}
+          {allLeaves.length} {allLeaves.length === 1 ? 'note' : 'notes'}
         </span>
       </button>
 
       {isPending && !tree ? (
         <div className="flex flex-1 items-center justify-center text-sm font-bold text-ink-faint">Loading…</div>
-      ) : recent.length === 0 ? (
+      ) : (
         <button
           type="button"
           onClick={() => setView('gratitude')}
-          className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/40 p-2 text-center text-sm font-bold text-ink-faint"
+          className="pressable relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl"
+          aria-label="Open Gratitude Tree"
         >
-          No leaves yet this year
+          <svg
+            viewBox={season.isPine ? '155 24 690 520' : '90 30 820 460'}
+            preserveAspectRatio="xMidYMid meet"
+            className="h-full w-full select-none"
+          >
+            <SeasonalTreeScene season={season} uid="home-tile" />
+            {recent.map((leaf, i) => {
+              const slot = tileSlots[i]!
+              const pal = tagColorForLeaf(season, leaf.id, i)
+              return (
+                <ReadableSeasonalLeaf
+                  key={leaf.id}
+                  text={leafDisplayText(leaf)}
+                  x={slot.x}
+                  y={slot.y}
+                  rot={slot.rot}
+                  nodeScale={slot.scale}
+                  season={season}
+                  fill={pal.fill}
+                  border={pal.border}
+                />
+              )
+            })}
+          </svg>
+          {recent.length === 0 && (
+            <span className="pointer-events-none absolute rounded-xl bg-card/90 px-3 py-1.5 text-sm font-bold text-ink-soft shadow-xs">
+              Tap to add the first note
+            </span>
+          )}
         </button>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
-          {recent.map((leaf) => (
-            <button
-              key={leaf.id}
-              type="button"
-              onClick={() => setView('gratitude')}
-              className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 px-2.5 py-2 text-left"
-            >
-              <GratitudeBadge
-                kind={leaf.kind}
-                authorName={leaf.authorName}
-                color={leaf.authorColor}
-                className="h-10 w-10 shrink-0"
-              />
-              <span className="min-w-0 flex-1">
-                <span className={`block truncate font-extrabold text-ink ${compact ? 'text-xs' : 'text-sm'}`}>
-                  {leaf.authorName}
-                </span>
-                <span className={`block truncate font-semibold text-ink-soft ${compact ? 'text-xs' : 'text-sm'}`}>
-                  {leaf.kind === 'text'
-                    ? leaf.textBody
-                    : leaf.caption || (leaf.kind === 'drawing' ? 'Drawing' : 'Voice message')}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
       )}
 
-      <div className="mt-2 flex shrink-0 justify-end border-t border-line/70 pt-2">
+      <div className="mt-2 flex shrink-0 items-center justify-between gap-2 border-t border-line/70 pt-2">
+        <span className="text-xs font-bold text-ink-faint">{season.label}</span>
         <button
           type="button"
           onClick={() => setView('gratitude')}

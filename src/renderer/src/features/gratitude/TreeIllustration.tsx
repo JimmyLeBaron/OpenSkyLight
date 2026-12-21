@@ -1,196 +1,447 @@
-import { useState } from 'react'
-import type { GratitudeLeafDto, GratitudeLeafKind } from '@shared/types'
-import { textOn } from '../../lib/format'
+import { useMemo, useRef, useState } from 'react'
+import { DateTime } from 'luxon'
+import type { GratitudeLeafDto } from '@shared/types'
+import {
+  LEAF_CARD_PATH,
+  MAPLE_PATH,
+  SNOWFLAKE_PATH,
+  getSeasonForMonth,
+  leafCanopyPosition,
+  scallopCluster,
+  tagColorForLeaf,
+  wrapLeafLines,
+  type GratitudeSeasonConfig
+} from '@shared/gratitudeSeasons'
+import { ZONE } from '../../stores/uiStore'
 
 const PAGE_SIZE = 48
 
-function hashStr(s: string): number {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return Math.abs(h)
+export function leafDisplayText(leaf: GratitudeLeafDto): string {
+  if (leaf.kind === 'text') return leaf.textBody?.trim() || 'Grateful'
+  return leaf.caption?.trim() || (leaf.kind === 'drawing' ? 'Drawing' : 'Voice note')
 }
 
-/** Deterministic golden-angle spiral position inside an elliptical canopy. */
-function leafPosition(index: number, seed: string): { x: number; y: number; rot: number } {
-  const golden = 2.399963229728653
-  const norm = Math.sqrt((index + 0.65) / Math.max(12, Math.min(PAGE_SIZE, 28 + (index % 14))))
-  const radius = Math.min(0.95, 0.22 + norm * 0.72)
-  const angle = index * golden + ((hashStr(seed) % 360) * Math.PI) / 180 * 0.08
-  const cx = 500
-  const cy = 235
-  const rx = 315
-  const ry = 165
-  const jitterX = ((hashStr(seed + 'x') % 21) - 10) * 1.4
-  const jitterY = ((hashStr(seed + 'y') % 21) - 10) * 1.1
-  const x = cx + Math.cos(angle) * rx * radius + jitterX
-  const y = cy + Math.sin(angle) * ry * radius + jitterY
-  const rot = ((hashStr(seed + 'r') % 56) - 28)
-  return {
-    x: Math.max(145, Math.min(855, x)),
-    y: Math.max(60, Math.min(395, y)),
-    rot
-  }
+export function useCurrentGratitudeSeason(): GratitudeSeasonConfig {
+  const month = DateTime.now().setZone(ZONE).month
+  return useMemo(() => getSeasonForMonth(month), [month])
 }
 
-function firstInitial(name: string): string {
-  return (name.trim()[0] ?? '?').toUpperCase()
-}
-
-const LEAF_PATH = 'M17 47 C11 31 18 13 49 12 C51 39 36 52 17 47 Z'
-const ACORN_STEM_PATH = 'M32 15.5 Q32.5 11.5 34 9'
-const ACORN_CAP_PATH =
-  'M15 27 C13 18 22 13 32 13 C42 13 51 18 49 27 C43 24.2 37.5 23.2 32 23.2 C26.5 23.2 21 24.2 15 27 Z'
-const ACORN_NUT_PATH =
-  'M17 30.2 C22 27.6 27 26.8 32 26.8 C37 26.8 42 27.6 47 30.2 C48 42.5 42 50.5 34.2 54.6 C32.8 55.4 31.2 55.4 29.8 54.6 C22 50.5 16 42.5 17 30.2 Z'
-const BIRD_PATH = 'M8 30 C11 45 22 52 34 52 C46 52 53 42 52 29 L58 25 L52 22 C50 13 39 11 34 19 C28 28 19 32 8 30 Z'
-
-/** Style C die-cut tree icon: Leaf = Message, Acorn = Drawing, Songbird = Voice, with upright initial. */
-export function GratitudeBadge({
-  kind,
-  authorName,
-  color,
-  className = 'h-12 w-12',
-  tiltDeg = 0
+/** Small seasonal shape badge for List View and Detail Modal headers. */
+export function SeasonalShapeBadge({
+  season,
+  fill,
+  border,
+  className = 'h-10 w-10'
 }: {
-  kind: GratitudeLeafKind
-  authorName: string
-  color: string
+  season: GratitudeSeasonConfig
+  fill: string
+  border: string
   className?: string
-  tiltDeg?: number
 }) {
-  const letter = firstInitial(authorName)
-  const ink = textOn(color)
-  const textPos = kind === 'text' ? { x: 34, y: 31.5 } : kind === 'drawing' ? { x: 32, y: 40.5 } : { x: 33.5, y: 37.5 }
-  const fontSize = kind === 'drawing' ? 20 : 21
-  const shapeTransform = tiltDeg !== 0 ? `rotate(${tiltDeg} 32 32)` : undefined
-
   return (
-    <svg
-      viewBox="0 0 64 64"
-      className={`overflow-visible drop-shadow-sm ${className}`}
-      aria-hidden="true"
-    >
-      <g transform={shapeTransform}>
-        {kind === 'text' && (
-          <>
-            <path
-              d="M17 47 L11 53"
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={LEAF_PATH}
-              strokeWidth="6"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d="M17 47 L11 53" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
-            <path d={LEAF_PATH} fill={color} />
-            <path
-              d="M16.5 47.5 L24.5 39.5"
-              fill="none"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-          </>
-        )}
-
-        {kind === 'drawing' && (
-          <>
-            <path
-              d={ACORN_STEM_PATH}
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={ACORN_CAP_PATH}
-              strokeWidth="6.5"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={ACORN_NUT_PATH}
-              strokeWidth="6.5"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d={ACORN_STEM_PATH} fill="none" stroke={color} strokeWidth="4.8" strokeLinecap="round" />
-            <path d={ACORN_CAP_PATH} fill={color} />
-            <path d={ACORN_NUT_PATH} fill={color} />
-          </>
-        )}
-
-        {kind === 'voice' && (
-          <>
-            <path
-              d={BIRD_PATH}
-              strokeWidth="6"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d={BIRD_PATH} fill={color} />
-            <circle cx="44.5" cy="22.5" r="2.6" className="fill-white dark:fill-[#F5EFE6]/90" />
-          </>
-        )}
-      </g>
-
-      <text
-        x={textPos.x}
-        y={textPos.y}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fill={ink}
-        fontSize={fontSize}
-        fontWeight="800"
-        className="select-none font-sans"
-      >
-        {letter}
-      </text>
+    <svg viewBox="-96 -74 192 148" className={`overflow-visible drop-shadow-xs ${className}`} aria-hidden="true">
+      {season.shape === 'ornament' && (
+        <>
+          <circle cx="0" cy="-58" r="7" fill="none" stroke="#DFA330" strokeWidth="4" />
+          <rect x="-14" y="-52" width="28" height="12" rx="4" fill="#E3AA3A" />
+          <circle cx="0" cy="4" r="52" fill={fill} stroke={border} strokeWidth="6" />
+        </>
+      )}
+      {season.shape === 'maple' && (
+        <>
+          <path d="M0,43 Q-2,56 -6,64" fill="none" stroke={border} strokeWidth="7" strokeLinecap="round" />
+          <path d={MAPLE_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+        </>
+      )}
+      {season.shape === 'snowflake' && (
+        <path d={SNOWFLAKE_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+      )}
+      {season.shape === 'leaf' && (
+        <>
+          <path d="M-74,12 Q-84,16 -92,24" fill="none" stroke={border} strokeWidth="7" strokeLinecap="round" />
+          <path d={LEAF_CARD_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+        </>
+      )}
     </svg>
   )
 }
 
-export function LeafMediaIcon({ kind, className = 'h-4 w-4' }: { kind: GratitudeLeafKind; className?: string }) {
-  if (kind === 'drawing') {
+/** Scandinavian cut-paper seasonal tree background in a 1000×625 world. */
+export function SeasonalTreeScene({
+  season,
+  uid = 'main'
+}: {
+  season: GratitudeSeasonConfig
+  uid?: string
+}) {
+  const [c1, c2, c3, c4] = season.canopy
+  const [t1, t2, t3] = season.trunk
+
+  if (season.isPine) {
+    const lights: readonly [number, number][] = [
+      [446, 192], [500, 204], [554, 192],
+      [388, 278], [456, 294], [544, 294], [612, 278],
+      [330, 372], [418, 392], [500, 398], [582, 392], [670, 372],
+      [274, 474], [370, 492], [462, 498], [538, 498], [630, 492], [726, 474]
+    ]
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M12 5.5 Q12.3 3.5 13.2 2.5" />
-        <path d="M5.5 10.5 C5 7 8 5.5 12 5.5 C16 5.5 19 7 18.5 10.5 C16 9.3 14 9 12 9 C10 9 8 9.3 5.5 10.5 Z" />
-        <path d="M6.8 11.2 C6.5 16 9 19.5 12 21 C15 19.5 17.5 16 17.2 11.2" />
-      </svg>
+      <g aria-hidden="true">
+        <defs>
+          <radialGradient id={`pstar-${uid}`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FFD54F" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#FFD54F" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="500" cy="578" rx="375" ry="28" className="fill-paper-deep/85" />
+        <ellipse cx="500" cy="582" rx="275" ry="16" fill="#FFFFFF" className="opacity-55 dark:opacity-10" />
+        <path d="M466,496 L534,496 L540,576 Q500,582 460,576 Z" fill={t1} />
+        <path d="M484,504 L481,568" stroke={t2} strokeWidth="6" strokeLinecap="round" opacity="0.45" />
+
+        {/* 4 scalloped evergreen bough tiers */}
+        <path
+          d="M500,315 C400,372 288,434 198,504 Q245,528 302,516 Q356,538 418,524 Q462,542 500,532 Q538,542 582,524 Q644,538 698,516 Q755,528 802,504 C712,434 600,372 500,315 Z"
+          fill={c4}
+        />
+        <path
+          d="M500,226 C412,282 316,342 240,410 Q290,432 344,420 Q400,442 456,428 Q500,444 544,428 Q600,442 656,420 Q710,432 760,410 C684,342 588,282 500,226 Z"
+          fill={c2}
+        />
+        <path
+          d="M500,146 C428,198 352,252 290,316 Q340,336 392,324 Q446,342 500,332 Q554,342 608,324 Q660,336 710,316 C648,252 572,198 500,146 Z"
+          fill={c1}
+        />
+        <path
+          d="M500,78 C450,126 398,172 350,222 Q396,240 444,230 Q500,246 556,230 Q604,240 650,222 C602,172 550,126 500,78 Z"
+          fill={c3}
+        />
+
+        {/* Snow-dusted bough accents */}
+        <path d="M214,496 Q254,514 294,504" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" className="opacity-75 dark:opacity-35" />
+        <path d="M786,496 Q746,514 706,504" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" className="opacity-75 dark:opacity-35" />
+        <path d="M254,404 Q296,420 338,412" fill="none" stroke="#FFFFFF" strokeWidth="5.5" strokeLinecap="round" className="opacity-70 dark:opacity-35" />
+        <path d="M746,404 Q704,420 662,412" fill="none" stroke="#FFFFFF" strokeWidth="5.5" strokeLinecap="round" className="opacity-70 dark:opacity-35" />
+
+        {/* Golden garland arcs & warm fairy-light bulbs */}
+        <path d="M364,212 Q500,250 636,212" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        <path d="M306,306 Q500,354 694,306" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        <path d="M256,404 Q500,458 744,404" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        {lights.map(([lx, ly], idx) => (
+          <g key={idx}>
+            <circle cx={lx} cy={ly} r="8" fill="#FFD54F" opacity="0.30" />
+            <circle cx={lx} cy={ly} r="3.2" fill="#FFF8E1" opacity="0.96" />
+          </g>
+        ))}
+
+        {/* Golden star topper */}
+        <circle cx="500" cy="64" r="48" fill={`url(#pstar-${uid})`} />
+        <polygon
+          points="500,30 510,53 535,55 515,71 522,95 500,82 478,95 485,71 465,55 490,53"
+          fill="#FFB830"
+          stroke="#FFFDF9"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+      </g>
     )
   }
-  if (kind === 'voice') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M3 11.5 C4.2 17 8.5 19.5 13 19.5 C17.5 19.5 20 15.8 19.5 11 L22 9.5 L19.5 8.3 C18.8 5 14.6 4.2 12.8 7.3 C10.6 10.8 7.2 12.3 3 11.5 Z" />
-        <circle cx="16.5" cy="8.6" r="0.9" fill="currentColor" stroke="none" />
-      </svg>
-    )
-  }
+
+  const isWinter = season.id === 'winter'
+  const isSpring = season.id === 'spring'
+  const isAutumn = season.id === 'autumn'
+
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M6 18 L3.5 20.5" />
-      <path d="M6 18 C4 12 6.5 4.5 19.5 4 C20 14.5 14 20 6 18 Z" />
-      <path d="M6 18 L9.5 14.5" />
-    </svg>
+    <g aria-hidden="true">
+      <defs>
+        <radialGradient id={`sky-${season.id}-${uid}`} cx="50%" cy="42%" r="55%">
+          <stop offset="0%" stopColor={season.skyGlow} stopOpacity="0.38" />
+          <stop offset="100%" stopColor={season.skyGlow} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="500" cy="260" rx="465" ry="260" fill={`url(#sky-${season.id}-${uid})`} className="dark:opacity-30" />
+      <ellipse cx="500" cy="576" rx="385" ry="30" className="fill-paper-deep/85" />
+
+      {!isWinter ? (
+        <g className="opacity-95 dark:opacity-75">
+          <path d={scallopCluster(235, 310, 145, 118, 11, 1)} fill={c2} />
+          <path d={scallopCluster(765, 310, 145, 118, 11, 2)} fill={c2} />
+          <path d={scallopCluster(500, 268, 290, 152, 14, 3)} fill={c2} />
+          <path d={scallopCluster(335, 195, 158, 122, 11, 4)} fill={c1} />
+          <path d={scallopCluster(665, 195, 158, 122, 11, 5)} fill={c1} />
+          <path d={scallopCluster(240, 275, 125, 102, 10, 6)} fill={c1} />
+          <path d={scallopCluster(760, 275, 125, 102, 10, 7)} fill={c1} />
+          <path d={scallopCluster(500, 148, 178, 112, 12, 8)} fill={c3} />
+          <path d={scallopCluster(325, 325, 118, 88, 10, 11)} fill={c3} />
+          <path d={scallopCluster(675, 325, 118, 88, 10, 12)} fill={c3} />
+          <path d={scallopCluster(410, 150, 88, 62, 9, 9)} fill={c4} opacity={isSpring ? 0.85 : 0.65} />
+          <path d={scallopCluster(605, 162, 92, 65, 9, 10)} fill={c4} opacity={isSpring ? 0.82 : 0.6} />
+        </g>
+      ) : (
+        <g className="opacity-65 dark:opacity-35">
+          <path d={scallopCluster(500, 250, 355, 195, 14, 2)} fill={c4} opacity="0.65" />
+          <path d={scallopCluster(310, 225, 160, 120, 10, 4)} fill={c3} opacity="0.45" />
+          <path d={scallopCluster(690, 225, 160, 120, 10, 6)} fill={c3} opacity="0.45" />
+        </g>
+      )}
+
+      {/* Expressive curved trunk, roots, branches, and tonal bark */}
+      <g>
+        <path
+          d="M415,576 C452,556 462,515 462,455 C462,398 456,358 440,326 C406,274 322,250 238,248 C318,236 398,252 446,292 C452,238 440,182 406,126 C448,168 474,218 484,268 C504,208 538,158 588,116 C552,174 532,226 528,282 C586,240 670,226 762,244 C672,256 592,284 554,336 C538,368 534,405 536,458 C538,518 550,556 588,576 C548,568 522,572 500,572 C478,572 452,568 415,576 Z"
+          fill={t1}
+        />
+        <path d="M442,348 Q358,312 274,334" fill="none" stroke={t1} strokeWidth="13" strokeLinecap="round" />
+        <path d="M554,344 Q640,310 726,334" fill="none" stroke={t1} strokeWidth="13" strokeLinecap="round" />
+        <path d="M454,224 Q388,176 324,186" fill="none" stroke={t1} strokeWidth="10" strokeLinecap="round" />
+        <path d="M544,218 Q614,172 678,186" fill="none" stroke={t1} strokeWidth="10" strokeLinecap="round" />
+        <path d="M352,252 Q305,212 262,208" fill="none" stroke={t1} strokeWidth="7.5" strokeLinecap="round" />
+        <path d="M648,248 Q696,208 742,206" fill="none" stroke={t1} strokeWidth="7.5" strokeLinecap="round" />
+        <path d="M472,562 C472,482 476,396 488,318 C492,292 496,265 498,242" fill="none" stroke={t2} strokeWidth="10" strokeLinecap="round" opacity="0.45" />
+        <path d="M526,562 C522,488 522,408 532,336" fill="none" stroke={t3} strokeWidth="9" strokeLinecap="round" opacity="0.42" />
+        <path d="M498,565 C497,510 500,455 504,405" fill="none" stroke={t3} strokeWidth="4" strokeLinecap="round" opacity="0.32" />
+
+        {isWinter && (
+          <>
+            <path d="M256,244 Q338,236 420,268" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" opacity="0.88" />
+            <path d="M582,262 Q664,230 746,240" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" opacity="0.88" />
+            <path d="M286,328 Q352,312 426,338" fill="none" stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" opacity="0.82" />
+            <path d="M572,334 Q648,310 714,328" fill="none" stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" opacity="0.82" />
+          </>
+        )}
+      </g>
+
+      {/* Seasonal ambient accents */}
+      {isSpring && (
+        <g>
+          {([[135, 285, -35], [865, 285, 35], [285, 98, -20], [715, 98, 20], [495, 52, 8]] as const).map(([x, y, r], i) => (
+            <path key={`sp-${i}`} d="M-12,0 Q0,-8 12,0 Q0,8 -12,0 Z" transform={`translate(${x},${y}) rotate(${r})`} fill={season.springGreen ?? '#7EC87A'} />
+          ))}
+          {([[165, 205], [255, 118], [425, 84], [585, 90], [750, 130], [845, 222], [210, 362], [798, 354], [500, 192]] as const).map(([x, y], i) => (
+            <g key={`bl-${i}`} transform={`translate(${x},${y})`}>
+              <circle cx="0" cy="-5.5" r="4.8" fill="#FFFFFF" />
+              <circle cx="5.2" cy="-1.7" r="4.8" fill="#FFFFFF" />
+              <circle cx="3.2" cy="4.4" r="4.8" fill="#FFFFFF" />
+              <circle cx="-3.2" cy="4.4" r="4.8" fill="#FFFFFF" />
+              <circle cx="-5.2" cy="-1.7" r="4.8" fill="#FFFFFF" />
+              <circle cx="0" cy="0" r="3" fill="#F29CB8" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {isAutumn && (
+        <g>
+          {([[150, 445, -28, '#E6A645'], [225, 515, 35, '#D67B39'], [780, 460, 25, '#E6A645'], [845, 515, -22, '#D67B39']] as const).map(([x, y, r, col], i) => (
+            <g key={`fl-${i}`} transform={`translate(${x},${y}) rotate(${r}) scale(0.18)`}>
+              <path d={MAPLE_PATH} fill={col} opacity="0.9" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {isWinter && (
+        <g>
+          {([[155, 155, 4.5], [240, 105, 3.5], [375, 78, 4], [645, 86, 4], [775, 138, 4.5], [860, 240, 3.5], [145, 355, 4], [845, 375, 4.5], [495, 52, 3.5]] as const).map(([x, y, r], i) => (
+            <circle key={`sn-${i}`} cx={x} cy={y} r={r} fill="#FFFFFF" className="opacity-95 dark:opacity-55" />
+          ))}
+        </g>
+      )}
+    </g>
+  )
+}
+
+/** A single readable seasonal gratitude tag (Leaf, Maple, Ornament, or Snowflake) rendered in SVG. */
+export function ReadableSeasonalLeaf({
+  text,
+  x,
+  y,
+  rot = 0,
+  nodeScale = 1,
+  season,
+  fill,
+  border,
+  onClick
+}: {
+  text: string
+  x: number
+  y: number
+  rot?: number
+  nodeScale?: number
+  season: GratitudeSeasonConfig
+  fill: string
+  border: string
+  onClick?: () => void
+}) {
+  const ink = '#34302A'
+  const interactiveCls = onClick ? 'cursor-pointer transition-opacity hover:opacity-95' : ''
+
+  if (season.shape === 'ornament') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 9
+    return (
+      <g
+        transform={`translate(${x}, ${y}) scale(${nodeScale})`}
+        onClick={onClick}
+        className={interactiveCls}
+        role={onClick ? 'button' : undefined}
+        aria-label={onClick ? text : undefined}
+      >
+        <circle cx="0" cy="-60" r="5" fill="none" stroke="#DFA330" strokeWidth="2.6" />
+        <rect x="-11" y="-56" width="22" height="10" rx="3.5" fill="#E3AA3A" className="stroke-white dark:stroke-[#F5EFE6]" strokeWidth="2" />
+        <circle cx="0" cy="0" r="52" className="fill-white dark:fill-[#F5EFE6]" />
+        <circle cx="0" cy="0" r="48" fill={fill} stroke={border} strokeWidth="2.6" />
+        <path d="M-30,-22 A36,36 0 0,1 -10,-35" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.72" />
+        {lines.map((ln, i) => (
+          <text
+            key={i}
+            x="0"
+            y={startY + i * 18}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={ink}
+            fontSize="14"
+            fontWeight="800"
+            className="select-none font-sans"
+          >
+            {ln}
+          </text>
+        ))}
+      </g>
+    )
+  }
+
+  if (season.shape === 'maple') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 8.5 + 3
+    const tilt = rot * 0.6
+    return (
+      <g
+        transform={`translate(${x}, ${y}) scale(${nodeScale}) rotate(${tilt})`}
+        onClick={onClick}
+        className={interactiveCls}
+        role={onClick ? 'button' : undefined}
+        aria-label={onClick ? text : undefined}
+      >
+        <path d="M0,43 Q-2,55 -6,62" fill="none" className="stroke-white dark:stroke-[#F5EFE6]" strokeWidth="9" strokeLinecap="round" />
+        <path d="M0,43 Q-2,55 -6,62" fill="none" stroke={border} strokeWidth="4" strokeLinecap="round" />
+        <path d={MAPLE_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7.5" strokeLinejoin="round" />
+        <path d={MAPLE_PATH} fill={fill} stroke={border} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M0,42 L0,30 M0,37 L-11,30 M0,37 L11,30" fill="none" stroke={border} strokeWidth="1.6" strokeLinecap="round" opacity="0.55" />
+        <g transform={`rotate(${-tilt})`}>
+          {lines.map((ln, i) => (
+            <text
+              key={i}
+              x="0"
+              y={startY + i * 17.5}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={ink}
+              fontSize="13.5"
+              fontWeight="800"
+              className="select-none font-sans"
+            >
+              {ln}
+            </text>
+          ))}
+        </g>
+      </g>
+    )
+  }
+
+  if (season.shape === 'snowflake') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 8.5
+    const tilt = rot * 0.4
+    return (
+      <g
+        transform={`translate(${x}, ${y}) scale(${nodeScale}) rotate(${tilt})`}
+        onClick={onClick}
+        className={interactiveCls}
+        role={onClick ? 'button' : undefined}
+        aria-label={onClick ? text : undefined}
+      >
+        <path d={SNOWFLAKE_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7" strokeLinejoin="round" />
+        <path d={SNOWFLAKE_PATH} fill={fill} stroke={border} strokeWidth="2.4" strokeLinejoin="round" />
+        {[0, 60, 120, 180, 240, 300].map((deg) => (
+          <line
+            key={deg}
+            x1="0"
+            y1="-44"
+            x2="0"
+            y2="-54"
+            transform={`rotate(${deg})`}
+            stroke={border}
+            strokeWidth="2"
+            strokeLinecap="round"
+            opacity="0.65"
+          />
+        ))}
+        <g transform={`rotate(${-tilt})`}>
+          {lines.map((ln, i) => (
+            <text
+              key={i}
+              x="0"
+              y={startY + i * 17.5}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={ink}
+              fontSize="13.5"
+              fontWeight="800"
+              className="select-none font-sans"
+            >
+              {ln}
+            </text>
+          ))}
+        </g>
+      </g>
+    )
+  }
+
+  // Spring & Summer: Pointed botanical leaf
+  const lines = wrapLeafLines(text, 13, 3)
+  const startY = -(lines.length - 1) * 8.5 + 1
+  return (
+    <g
+      transform={`translate(${x}, ${y}) scale(${nodeScale}) rotate(${rot})`}
+      onClick={onClick}
+      className={interactiveCls}
+      role={onClick ? 'button' : undefined}
+      aria-label={onClick ? text : undefined}
+    >
+      <path d="M-74,12 Q-84,16 -92,24" fill="none" className="stroke-white dark:stroke-[#F5EFE6]" strokeWidth="9" strokeLinecap="round" />
+      <path d="M-74,12 Q-84,16 -92,24" fill="none" stroke={border} strokeWidth="4" strokeLinecap="round" />
+      <path d={LEAF_CARD_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7" strokeLinejoin="round" />
+      <path d={LEAF_CARD_PATH} fill={fill} stroke={border} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M-72,11 Q-56,7 -46,6" fill="none" stroke={border} strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+      <path d="M62,-1 Q73,-3 81,-4" fill="none" stroke={border} strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
+      <g transform={`rotate(${-rot})`}>
+        {lines.map((ln, i) => (
+          <text
+            key={i}
+            x="1"
+            y={startY + i * 17.5}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={ink}
+            fontSize="14"
+            fontWeight="800"
+            className="select-none font-sans"
+          >
+            {ln}
+          </text>
+        ))}
+      </g>
+    </g>
   )
 }
 
 export function TreeIllustration({
   leaves,
+  season,
   onSelectLeaf,
   emptyHint
 }: {
   leaves: GratitudeLeafDto[]
+  season: GratitudeSeasonConfig
   onSelectLeaf: (leaf: GratitudeLeafDto) => void
   emptyHint: string
 }) {
@@ -199,155 +450,197 @@ export function TreeIllustration({
   const safePage = Math.min(page, totalPages - 1)
   const visibleLeaves = leaves.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
 
-  // Slightly shrink leaf buttons when the canopy fills up
-  const leafScale = visibleLeaves.length > 32 ? 0.84 : visibleLeaves.length > 18 ? 0.94 : 1.08
+  // Default camera: zoomed comfortably into the branches/canopy with ~1/3 of trunk visible,
+  // filling most of the horizontal kiosk window!
+  const defaultCam = season.isPine ? { scale: 1.05, x: 0, y: -22 } : { scale: 1.18, x: 0, y: 54 }
+  const [zoom, setZoom] = useState(defaultCam.scale)
+  const [pan, setPan] = useState({ x: defaultCam.x, y: defaultCam.y })
+
+  // Track active pointers for smooth drag-pan + 2-finger pinch-zoom
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const dragOriginRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
+  const pinchOriginRef = useRef<{ dist: number; zoom: number } | null>(null)
+  const suppressClickRef = useRef(false)
+
+  const clampZoom = (z: number): number => Math.max(0.75, Math.min(2.6, z))
+  const clampPan = (x: number, y: number): { x: number; y: number } => ({
+    x: Math.max(-460, Math.min(460, x)),
+    y: Math.max(-320, Math.min(320, y))
+  })
+
+  const resetCamera = (): void => {
+    setZoom(defaultCam.scale)
+    setPan({ x: defaultCam.x, y: defaultCam.y })
+  }
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointersRef.current.size === 1) {
+      dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false }
+      pinchOriginRef.current = null
+    } else if (pointersRef.current.size === 2) {
+      const [a, b] = Array.from(pointersRef.current.values())
+      pinchOriginRef.current = { dist: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom }
+      dragOriginRef.current = null
+    }
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (!pointersRef.current.has(e.pointerId)) return
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (pointersRef.current.size === 2 && pinchOriginRef.current) {
+      const [a, b] = Array.from(pointersRef.current.values())
+      const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+      if (pinchOriginRef.current.dist > 10) {
+        setZoom(clampZoom(pinchOriginRef.current.zoom * (dist / pinchOriginRef.current.dist)))
+      }
+      suppressClickRef.current = true
+      return
+    }
+
+    if (dragOriginRef.current) {
+      const dx = e.clientX - dragOriginRef.current.x
+      const dy = e.clientY - dragOriginRef.current.y
+      if (Math.hypot(dx, dy) > 7) {
+        dragOriginRef.current.moved = true
+        suppressClickRef.current = true
+      }
+      if (dragOriginRef.current.moved) {
+        setPan(clampPan(dragOriginRef.current.panX + dx, dragOriginRef.current.panY + dy))
+      }
+    }
+  }
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>): void => {
+    pointersRef.current.delete(e.pointerId)
+    if (pointersRef.current.size < 2) pinchOriginRef.current = null
+    if (pointersRef.current.size === 0) {
+      dragOriginRef.current = null
+      window.setTimeout(() => {
+        suppressClickRef.current = false
+      }, 40)
+    }
+  }
+
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>): void => {
+    e.preventDefault()
+    setZoom((z) => clampZoom(+(z + (e.deltaY < 0 ? 0.16 : -0.16)).toFixed(2)))
+  }
+
+  const nodeScale = visibleLeaves.length > 28 ? 0.78 : visibleLeaves.length > 14 ? 0.88 : 1
+  const zoomPercent = Math.round((zoom / defaultCam.scale) * 100)
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-card bg-card p-3 shadow-card">
-      <div className="relative aspect-[1000/560] w-full max-w-[1120px] flex-1">
-        <svg viewBox="0 0 1000 560" className="h-full w-full" aria-hidden="true">
-          <defs>
-            <radialGradient id="canopy-glow" cx="50%" cy="46%" r="52%">
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="currentColor" stopOpacity="0.03" />
-            </radialGradient>
-            <linearGradient id="trunk-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#6D4C37" />
-              <stop offset="50%" stopColor="#8A6247" />
-              <stop offset="100%" stopColor="#5A3D2C" />
-            </linearGradient>
-          </defs>
-
-          {/* Soft ground hill */}
-          <ellipse cx="500" cy="542" rx="340" ry="30" className="fill-paper-deep/80" />
-
-          {/* Soft canopy silhouettes */}
-          <g className="text-[#46A758] dark:text-[#6E9E6E]">
-            <ellipse cx="500" cy="235" rx="340" ry="182" fill="url(#canopy-glow)" />
-            <circle cx="310" cy="245" r="145" fill="currentColor" opacity="0.10" />
-            <circle cx="690" cy="245" r="145" fill="currentColor" opacity="0.10" />
-            <circle cx="500" cy="175" r="165" fill="currentColor" opacity="0.12" />
-            <circle cx="405" cy="195" r="120" fill="currentColor" opacity="0.08" />
-            <circle cx="595" cy="195" r="120" fill="currentColor" opacity="0.08" />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-card shadow-card">
+      <div
+        className="relative min-h-0 w-full flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
+        style={{ touchAction: 'none' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onWheel={onWheel}
+      >
+        <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" className="block h-full w-full select-none">
+          <g transform={`translate(${500 + pan.x}, ${250 + pan.y}) scale(${zoom}) translate(-500, -295)`}>
+            <SeasonalTreeScene season={season} uid="kiosk" />
+            {visibleLeaves.map((leaf, idx) => {
+              const pos = leafCanopyPosition(idx, leaf.id, season.isPine)
+              const pal = tagColorForLeaf(season, leaf.id, idx)
+              return (
+                <ReadableSeasonalLeaf
+                  key={leaf.id}
+                  text={leafDisplayText(leaf)}
+                  x={pos.x}
+                  y={pos.y}
+                  rot={pos.rot}
+                  nodeScale={nodeScale}
+                  season={season}
+                  fill={pal.fill}
+                  border={pal.border}
+                  onClick={() => {
+                    if (suppressClickRef.current) return
+                    onSelectLeaf(leaf)
+                  }}
+                />
+              )
+            })}
           </g>
-
-          {/* Trunk and graceful branches */}
-          <path
-            d="M465,535 C470,455 468,385 452,325 C432,272 365,248 295,242
-               C360,235 422,250 462,285 C468,240 462,190 442,140
-               C472,182 490,222 496,265 C512,215 538,168 575,128
-               C548,178 532,228 530,278 C578,240 640,226 710,238
-               C640,248 574,274 542,328 C530,388 532,458 542,535
-               C522,528 510,536 500,536 C490,536 478,528 465,535 Z"
-            fill="url(#trunk-grad)"
-          />
-          {/* Subtle bark highlights */}
-          <path
-            d="M488,520 C486,445 488,370 498,312"
-            fill="none"
-            stroke="#A47B5B"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.35"
-          />
-          <path
-            d="M518,520 C516,455 518,390 524,330"
-            fill="none"
-            stroke="#3E2A1E"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            opacity="0.3"
-          />
-          {/* Tiny decorative foliage twigs */}
-          <path d="M448,325 Q395,295 340,310" fill="none" stroke="#6D4C37" strokeWidth="8" strokeLinecap="round" />
-          <path d="M548,322 Q608,290 662,308" fill="none" stroke="#6D4C37" strokeWidth="8" strokeLinecap="round" />
         </svg>
 
-        {/* Interactive leaves positioned across the canopy */}
-        <div className="absolute inset-0">
-          {visibleLeaves.map((leaf, idx) => {
-            const pos = leafPosition(idx, leaf.id)
-            const tilt = leaf.kind === 'text' ? pos.rot * 0.6 : leaf.kind === 'drawing' ? pos.rot * 0.25 : pos.rot * 0.15
-            return (
-              <button
-                key={leaf.id}
-                type="button"
-                onClick={() => onSelectLeaf(leaf)}
-                title={`${leaf.authorName} — ${leaf.kind}`}
-                aria-label={`${leaf.authorName}'s ${leaf.kind} gratitude leaf`}
-                className="pressable group absolute flex h-14 w-14 items-center justify-center transition-transform hover:z-20 hover:scale-115"
-                style={{
-                  left: `${pos.x / 10}%`,
-                  top: `${pos.y / 5.6}%`,
-                  transform: `translate(-50%, -50%) scale(${leafScale})`
-                }}
-              >
-                <GratitudeBadge
-                  kind={leaf.kind}
-                  authorName={leaf.authorName}
-                  color={leaf.authorColor}
-                  tiltDeg={tilt}
-                  className="h-14 w-14"
-                />
-                <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-card/95 px-2 py-0.5 text-xs font-extrabold whitespace-nowrap text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-                  {leaf.authorName}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
         {leaves.length === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 top-[34%] flex justify-center px-6">
+          <div className="pointer-events-none absolute inset-x-0 top-[36%] flex justify-center px-6">
             <div className="rounded-2xl bg-card/92 px-6 py-4 text-center shadow-card">
               <p className="font-display text-2xl font-semibold text-ink">A bare tree waiting to bloom</p>
               <p className="mt-1 text-base font-semibold text-ink-soft">{emptyHint}</p>
             </div>
           </div>
         )}
-      </div>
 
-      {/* Subtle footer: legend + pagination */}
-      <div className="mt-1 flex w-full flex-wrap items-center justify-between gap-2 px-3 pb-1 text-sm font-bold text-ink-faint">
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <LeafMediaIcon kind="text" className="h-4 w-4" /> Message
+        {/* Floating zoom & pan controls */}
+        <div className="absolute right-4 bottom-3 flex items-center gap-1.5 rounded-full border border-line bg-card/95 px-2 py-1.5 shadow-card backdrop-blur-sm">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => setZoom((z) => clampZoom(+(z - 0.2).toFixed(2)))}
+            className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-paper-deep text-lg font-extrabold text-ink"
+          >
+            −
+          </button>
+          <span className="min-w-12 text-center text-sm font-extrabold tabular-nums text-ink-soft">
+            {zoomPercent}%
           </span>
-          <span className="flex items-center gap-1.5">
-            <LeafMediaIcon kind="drawing" className="h-4 w-4" /> Drawing
-          </span>
-          <span className="flex items-center gap-1.5">
-            <LeafMediaIcon kind="voice" className="h-4 w-4" /> Voice
-          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => setZoom((z) => clampZoom(+(z + 0.2).toFixed(2)))}
+            className="pressable flex h-9 w-9 items-center justify-center rounded-full bg-paper-deep text-lg font-extrabold text-ink"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={resetCamera}
+            className="pressable ml-0.5 h-9 rounded-full bg-paper-deep px-3 text-xs font-extrabold text-ink-soft"
+          >
+            Reset
+          </button>
         </div>
 
-        {totalPages > 1 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="pressable rounded-lg bg-paper-deep px-3 py-1 text-sm font-extrabold text-ink disabled:opacity-35"
-            >
-              ← Older
-            </button>
-            <span className="tabular-nums">
-              Canopy {safePage + 1} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={safePage >= totalPages - 1}
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              className="pressable rounded-lg bg-paper-deep px-3 py-1 text-sm font-extrabold text-ink disabled:opacity-35"
-            >
-              Newer →
-            </button>
-          </div>
-        )}
-
-        <span className="tabular-nums font-extrabold text-ink-soft">
-          {leaves.length} {leaves.length === 1 ? 'leaf' : 'leaves'}
-        </span>
+        {/* Subtle bottom-left status & pagination */}
+        <div className="absolute bottom-3 left-4 flex items-center gap-3 rounded-full border border-line bg-card/92 px-3.5 py-1.5 text-sm font-bold text-ink-faint shadow-xs backdrop-blur-sm">
+          <span>{season.label} · {season.shapeLabel}</span>
+          <span>·</span>
+          <span className="tabular-nums text-ink-soft">
+            {leaves.length} {leaves.length === 1 ? 'note' : 'notes'}
+          </span>
+          {totalPages > 1 && (
+            <>
+              <span>·</span>
+              <button
+                type="button"
+                disabled={safePage === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="pressable rounded-md bg-paper-deep px-2 py-0.5 text-xs font-extrabold text-ink disabled:opacity-35"
+              >
+                ←
+              </button>
+              <span className="text-xs tabular-nums">
+                {safePage + 1}/{totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages - 1}
+                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                className="pressable rounded-md bg-paper-deep px-2 py-0.5 text-xs font-extrabold text-ink disabled:opacity-35"
+              >
+                →
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

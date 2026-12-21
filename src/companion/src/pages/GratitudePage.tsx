@@ -1,200 +1,239 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
-import { PERSON_COLORS, type GratitudeLeafDto, type GratitudeLeafKind } from '@shared/types'
+import type { GratitudeLeafDto } from '@shared/types'
+import {
+  LEAF_CARD_PATH,
+  MAPLE_PATH,
+  SNOWFLAKE_PATH,
+  getSeasonForMonth,
+  leafCanopyPosition,
+  scallopCluster,
+  tagColorForLeaf,
+  wrapLeafLines,
+  type GratitudeSeasonConfig
+} from '@shared/gratitudeSeasons'
 import {
   useGratitudeHouseholds,
   useGratitudeMedia,
   useGratitudeMutations,
-  useGratitudeTree,
-  usePeople
+  useGratitudeTree
 } from '../api/hooks'
-import { Card, EmptyNote, GhostButton, PrimaryButton, TextInput, textOn } from '../components/ui'
+import { Card, EmptyNote, GhostButton, PrimaryButton } from '../components/ui'
 
-const DRAW_COLORS = [
-  '#34302A',
-  '#E5484D',
-  '#F76B15',
-  '#FFB224',
-  '#46A758',
-  '#12A594',
-  '#0091FF',
-  '#6E56CF',
-  '#D6409F',
-  '#8B5A2B'
-]
-
-function firstInitial(name: string): string {
-  return (name.trim()[0] ?? '?').toUpperCase()
+function displayText(leaf: GratitudeLeafDto): string {
+  if (leaf.kind === 'text') return leaf.textBody?.trim() || 'Grateful'
+  return leaf.caption?.trim() || (leaf.kind === 'drawing' ? 'Drawing' : 'Voice note')
 }
 
-const LEAF_PATH = 'M17 47 C11 31 18 13 49 12 C51 39 36 52 17 47 Z'
-const ACORN_STEM_PATH = 'M32 15.5 Q32.5 11.5 34 9'
-const ACORN_CAP_PATH =
-  'M15 27 C13 18 22 13 32 13 C42 13 51 18 49 27 C43 24.2 37.5 23.2 32 23.2 C26.5 23.2 21 24.2 15 27 Z'
-const ACORN_NUT_PATH =
-  'M17 30.2 C22 27.6 27 26.8 32 26.8 C37 26.8 42 27.6 47 30.2 C48 42.5 42 50.5 34.2 54.6 C32.8 55.4 31.2 55.4 29.8 54.6 C22 50.5 16 42.5 17 30.2 Z'
-const BIRD_PATH = 'M8 30 C11 45 22 52 34 52 C46 52 53 42 52 29 L58 25 L52 22 C50 13 39 11 34 19 C28 28 19 32 8 30 Z'
-
-function GratitudeBadge({
-  kind,
-  authorName,
-  color,
-  className = 'h-11 w-11',
-  tiltDeg = 0
+function SeasonalMiniShape({
+  season,
+  fill,
+  border,
+  className = 'h-9 w-9'
 }: {
-  kind: GratitudeLeafKind
-  authorName: string
-  color: string
+  season: GratitudeSeasonConfig
+  fill: string
+  border: string
   className?: string
-  tiltDeg?: number
 }) {
-  const letter = firstInitial(authorName)
-  const ink = textOn(color)
-  const textPos = kind === 'text' ? { x: 34, y: 31.5 } : kind === 'drawing' ? { x: 32, y: 40.5 } : { x: 33.5, y: 37.5 }
-  const fontSize = kind === 'drawing' ? 20 : 21
-  const shapeTransform = tiltDeg !== 0 ? `rotate(${tiltDeg} 32 32)` : undefined
-
   return (
-    <svg viewBox="0 0 64 64" className={`overflow-visible drop-shadow-sm ${className}`} aria-hidden="true">
-      <g transform={shapeTransform}>
-        {kind === 'text' && (
-          <>
-            <path
-              d="M17 47 L11 53"
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={LEAF_PATH}
-              strokeWidth="6"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d="M17 47 L11 53" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
-            <path d={LEAF_PATH} fill={color} />
-            <path
-              d="M16.5 47.5 L24.5 39.5"
-              fill="none"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-          </>
-        )}
+    <svg viewBox="-96 -74 192 148" className={`overflow-visible ${className}`} aria-hidden="true">
+      {season.shape === 'ornament' && (
+        <>
+          <circle cx="0" cy="-58" r="7" fill="none" stroke="#DFA330" strokeWidth="4" />
+          <rect x="-14" y="-52" width="28" height="12" rx="4" fill="#E3AA3A" />
+          <circle cx="0" cy="4" r="52" fill={fill} stroke={border} strokeWidth="6" />
+        </>
+      )}
+      {season.shape === 'maple' && (
+        <path d={MAPLE_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+      )}
+      {season.shape === 'snowflake' && (
+        <path d={SNOWFLAKE_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+      )}
+      {season.shape === 'leaf' && (
+        <path d={LEAF_CARD_PATH} fill={fill} stroke={border} strokeWidth="5.5" strokeLinejoin="round" />
+      )}
+    </svg>
+  )
+}
 
-        {kind === 'drawing' && (
-          <>
-            <path
-              d={ACORN_STEM_PATH}
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              className="stroke-white dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={ACORN_CAP_PATH}
-              strokeWidth="6.5"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path
-              d={ACORN_NUT_PATH}
-              strokeWidth="6.5"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d={ACORN_STEM_PATH} fill="none" stroke={color} strokeWidth="4.8" strokeLinecap="round" />
-            <path d={ACORN_CAP_PATH} fill={color} />
-            <path d={ACORN_NUT_PATH} fill={color} />
-          </>
-        )}
+function CompanionTreeScene({ season }: { season: GratitudeSeasonConfig }) {
+  const [c1, c2, c3, c4] = season.canopy
+  const [t1, t2, t3] = season.trunk
 
-        {kind === 'voice' && (
-          <>
-            <path
-              d={BIRD_PATH}
-              strokeWidth="6"
-              strokeLinejoin="round"
-              className="fill-white stroke-white dark:fill-[#F5EFE6]/85 dark:stroke-[#F5EFE6]/85"
-            />
-            <path d={BIRD_PATH} fill={color} />
-            <circle cx="44.5" cy="22.5" r="2.6" className="fill-white dark:fill-[#F5EFE6]/90" />
-          </>
-        )}
+  if (season.isPine) {
+    const lights: readonly [number, number][] = [
+      [446, 192], [554, 192], [388, 278], [500, 294], [612, 278],
+      [330, 372], [450, 394], [550, 394], [670, 372],
+      [274, 474], [390, 494], [500, 498], [610, 494], [726, 474]
+    ]
+    return (
+      <g aria-hidden="true">
+        <ellipse cx="500" cy="578" rx="375" ry="28" className="fill-paper-deep/85" />
+        <path d="M466,496 L534,496 L540,576 Q500,582 460,576 Z" fill={t1} />
+        <path d="M500,315 C400,372 288,434 198,504 Q245,528 302,516 Q356,538 418,524 Q462,542 500,532 Q538,542 582,524 Q644,538 698,516 Q755,528 802,504 C712,434 600,372 500,315 Z" fill={c4} />
+        <path d="M500,226 C412,282 316,342 240,410 Q290,432 344,420 Q400,442 456,428 Q500,444 544,428 Q600,442 656,420 Q710,432 760,410 C684,342 588,282 500,226 Z" fill={c2} />
+        <path d="M500,146 C428,198 352,252 290,316 Q340,336 392,324 Q446,342 500,332 Q554,342 608,324 Q660,336 710,316 C648,252 572,198 500,146 Z" fill={c1} />
+        <path d="M500,78 C450,126 398,172 350,222 Q396,240 444,230 Q500,246 556,230 Q604,240 650,222 C602,172 550,126 500,78 Z" fill={c3} />
+        <path d="M364,212 Q500,250 636,212" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        <path d="M306,306 Q500,354 694,306" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        <path d="M256,404 Q500,458 744,404" fill="none" stroke="#FFE082" strokeWidth="2.5" opacity="0.52" />
+        {lights.map(([lx, ly], i) => (
+          <g key={i}>
+            <circle cx={lx} cy={ly} r="8" fill="#FFD54F" opacity="0.28" />
+            <circle cx={lx} cy={ly} r="3.2" fill="#FFF8E1" opacity="0.95" />
+          </g>
+        ))}
+        <polygon
+          points="500,30 510,53 535,55 515,71 522,95 500,82 478,95 485,71 465,55 490,53"
+          fill="#FFB830"
+          stroke="#FFFDF9"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
       </g>
-
-      <text
-        x={textPos.x}
-        y={textPos.y}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fill={ink}
-        fontSize={fontSize}
-        fontWeight="800"
-        className="select-none font-sans"
-      >
-        {letter}
-      </text>
-    </svg>
-  )
-}
-
-function LeafIcon({ kind, className = 'h-4 w-4' }: { kind: GratitudeLeafKind; className?: string }) {
-  if (kind === 'drawing') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M12 5.5 Q12.3 3.5 13.2 2.5" />
-        <path d="M5.5 10.5 C5 7 8 5.5 12 5.5 C16 5.5 19 7 18.5 10.5 C16 9.3 14 9 12 9 C10 9 8 9.3 5.5 10.5 Z" />
-        <path d="M6.8 11.2 C6.5 16 9 19.5 12 21 C15 19.5 17.5 16 17.2 11.2" />
-      </svg>
     )
   }
-  if (kind === 'voice') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M3 11.5 C4.2 17 8.5 19.5 13 19.5 C17.5 19.5 20 15.8 19.5 11 L22 9.5 L19.5 8.3 C18.8 5 14.6 4.2 12.8 7.3 C10.6 10.8 7.2 12.3 3 11.5 Z" />
-        <circle cx="16.5" cy="8.6" r="0.9" fill="currentColor" stroke="none" />
-      </svg>
-    )
-  }
+
+  const isWinter = season.id === 'winter'
+  const isSpring = season.id === 'spring'
+
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M6 18 L3.5 20.5" />
-      <path d="M6 18 C4 12 6.5 4.5 19.5 4 C20 14.5 14 20 6 18 Z" />
-      <path d="M6 18 L9.5 14.5" />
-    </svg>
+    <g aria-hidden="true">
+      <ellipse cx="500" cy="576" rx="385" ry="30" className="fill-paper-deep/85" />
+      {!isWinter ? (
+        <g className="opacity-95 dark:opacity-75">
+          <path d={scallopCluster(235, 310, 145, 118, 11, 1)} fill={c2} />
+          <path d={scallopCluster(765, 310, 145, 118, 11, 2)} fill={c2} />
+          <path d={scallopCluster(500, 268, 290, 152, 14, 3)} fill={c2} />
+          <path d={scallopCluster(335, 195, 158, 122, 11, 4)} fill={c1} />
+          <path d={scallopCluster(665, 195, 158, 122, 11, 5)} fill={c1} />
+          <path d={scallopCluster(500, 148, 178, 112, 12, 8)} fill={c3} />
+          <path d={scallopCluster(325, 325, 118, 88, 10, 11)} fill={c3} />
+          <path d={scallopCluster(675, 325, 118, 88, 10, 12)} fill={c3} />
+          <path d={scallopCluster(410, 150, 88, 62, 9, 9)} fill={c4} opacity={isSpring ? 0.85 : 0.65} />
+          <path d={scallopCluster(605, 162, 92, 65, 9, 10)} fill={c4} opacity={isSpring ? 0.82 : 0.6} />
+        </g>
+      ) : (
+        <g className="opacity-65 dark:opacity-35">
+          <path d={scallopCluster(500, 250, 355, 195, 14, 2)} fill={c4} opacity="0.65" />
+        </g>
+      )}
+      <path
+        d="M415,576 C452,556 462,515 462,455 C462,398 456,358 440,326 C406,274 322,250 238,248 C318,236 398,252 446,292 C452,238 440,182 406,126 C448,168 474,218 484,268 C504,208 538,158 588,116 C552,174 532,226 528,282 C586,240 670,226 762,244 C672,256 592,284 554,336 C538,368 534,405 536,458 C538,518 550,556 588,576 C548,568 522,572 500,572 C478,572 452,568 415,576 Z"
+        fill={t1}
+      />
+      <path d="M472,562 C472,482 476,396 488,318" fill="none" stroke={t2} strokeWidth="10" strokeLinecap="round" opacity="0.45" />
+      <path d="M526,562 C522,488 522,408 532,336" fill="none" stroke={t3} strokeWidth="9" strokeLinecap="round" opacity="0.42" />
+    </g>
   )
 }
 
-function hashStr(s: string): number {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
+function CompanionReadableNode({
+  text,
+  x,
+  y,
+  rot,
+  season,
+  fill,
+  border,
+  onClick
+}: {
+  text: string
+  x: number
+  y: number
+  rot: number
+  season: GratitudeSeasonConfig
+  fill: string
+  border: string
+  onClick: () => void
+}) {
+  const ink = '#34302A'
+  if (season.shape === 'ornament') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 9
+    return (
+      <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer">
+        <circle cx="0" cy="-60" r="5" fill="none" stroke="#DFA330" strokeWidth="2.6" />
+        <rect x="-11" y="-56" width="22" height="10" rx="3.5" fill="#E3AA3A" className="stroke-white dark:stroke-[#F5EFE6]" strokeWidth="2" />
+        <circle cx="0" cy="0" r="52" className="fill-white dark:fill-[#F5EFE6]" />
+        <circle cx="0" cy="0" r="48" fill={fill} stroke={border} strokeWidth="2.6" />
+        {lines.map((ln, i) => (
+          <text key={i} x="0" y={startY + i * 18} textAnchor="middle" dominantBaseline="central" fill={ink} fontSize="14" fontWeight="800">
+            {ln}
+          </text>
+        ))}
+      </g>
+    )
   }
-  return Math.abs(h)
-}
 
-function leafPos(i: number, id: string): { x: number; y: number; rot: number } {
-  const golden = 2.399963229728653
-  const r = Math.min(0.92, 0.25 + Math.sqrt((i + 0.6) / 14) * 0.65)
-  const angle = i * golden + ((hashStr(id) % 360) * Math.PI) / 180 * 0.08
-  return {
-    x: Math.max(16, Math.min(84, 50 + Math.cos(angle) * 32 * r)),
-    y: Math.max(14, Math.min(68, 42 + Math.sin(angle) * 26 * r)),
-    rot: (hashStr(id + 'r') % 52) - 26
+  if (season.shape === 'maple') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 8.5 + 3
+    const tilt = rot * 0.6
+    return (
+      <g transform={`translate(${x}, ${y}) rotate(${tilt})`} onClick={onClick} className="cursor-pointer">
+        <path d={MAPLE_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7.5" strokeLinejoin="round" />
+        <path d={MAPLE_PATH} fill={fill} stroke={border} strokeWidth="2.5" strokeLinejoin="round" />
+        <g transform={`rotate(${-tilt})`}>
+          {lines.map((ln, i) => (
+            <text key={i} x="0" y={startY + i * 17.5} textAnchor="middle" dominantBaseline="central" fill={ink} fontSize="13.5" fontWeight="800">
+              {ln}
+            </text>
+          ))}
+        </g>
+      </g>
+    )
   }
+
+  if (season.shape === 'snowflake') {
+    const lines = wrapLeafLines(text, 12, 3)
+    const startY = -(lines.length - 1) * 8.5
+    return (
+      <g transform={`translate(${x}, ${y})`} onClick={onClick} className="cursor-pointer">
+        <path d={SNOWFLAKE_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7" strokeLinejoin="round" />
+        <path d={SNOWFLAKE_PATH} fill={fill} stroke={border} strokeWidth="2.4" strokeLinejoin="round" />
+        {lines.map((ln, i) => (
+          <text key={i} x="0" y={startY + i * 17.5} textAnchor="middle" dominantBaseline="central" fill={ink} fontSize="13.5" fontWeight="800">
+            {ln}
+          </text>
+        ))}
+      </g>
+    )
+  }
+
+  const lines = wrapLeafLines(text, 13, 3)
+  const startY = -(lines.length - 1) * 8.5 + 1
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${rot})`} onClick={onClick} className="cursor-pointer">
+      <path d={LEAF_CARD_PATH} className="fill-white stroke-white dark:fill-[#F5EFE6] dark:stroke-[#F5EFE6]" strokeWidth="7" strokeLinejoin="round" />
+      <path d={LEAF_CARD_PATH} fill={fill} stroke={border} strokeWidth="2.5" strokeLinejoin="round" />
+      <g transform={`rotate(${-rot})`}>
+        {lines.map((ln, i) => (
+          <text key={i} x="1" y={startY + i * 17.5} textAnchor="middle" dominantBaseline="central" fill={ink} fontSize="14" fontWeight="800">
+            {ln}
+          </text>
+        ))}
+      </g>
+    </g>
+  )
 }
 
 export function GratitudePage() {
-  const thisYear = DateTime.now().year
-  const [year, setYear] = useState(thisYear)
+  const now = DateTime.now()
+  const season = useMemo(() => getSeasonForMonth(now.month), [now.month])
+  const [year, setYear] = useState(now.year)
   const [selectedHh, setSelectedHh] = useState<string>('local')
   const [viewMode, setViewMode] = useState<'tree' | 'list'>('tree')
   const [selectedLeaf, setSelectedLeaf] = useState<GratitudeLeafDto | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
+
+  const defaultCam = season.isPine ? { scale: 1.05, x: 0, y: -16 } : { scale: 1.15, x: 0, y: 42 }
+  const [zoom, setZoom] = useState(defaultCam.scale)
+  const [pan, setPan] = useState({ x: defaultCam.x, y: defaultCam.y })
+  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null)
+  const suppressRef = useRef(false)
 
   const { data: households = [] } = useGratitudeHouseholds(year)
   const { data: tree, isPending } = useGratitudeTree(selectedHh, year)
@@ -271,105 +310,132 @@ export function GratitudePage() {
       {isPending && !tree ? (
         <Card><EmptyNote>Loading…</EmptyNote></Card>
       ) : viewMode === 'tree' ? (
-        <Card className="p-3">
-          <div className="relative aspect-[4/3] w-full overflow-hidden">
-            <svg viewBox="0 0 400 300" className="h-full w-full" aria-hidden="true">
-              <ellipse cx="200" cy="285" rx="150" ry="18" className="fill-paper-deep/80" />
-              <g className="text-[#46A758] dark:text-[#6E9E6E]">
-                <circle cx="130" cy="126" r="70" fill="currentColor" opacity="0.11" />
-                <circle cx="270" cy="126" r="70" fill="currentColor" opacity="0.11" />
-                <circle cx="200" cy="96" r="82" fill="currentColor" opacity="0.13" />
+        <Card className="p-2.5">
+          <div
+            className="relative aspect-[4/3.6] w-full overflow-hidden rounded-xl"
+            style={{ touchAction: 'none' }}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              dragRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false }
+            }}
+            onPointerMove={(e) => {
+              if (!dragRef.current) return
+              const dx = e.clientX - dragRef.current.x
+              const dy = e.clientY - dragRef.current.y
+              if (Math.hypot(dx, dy) > 6) {
+                dragRef.current.moved = true
+                suppressRef.current = true
+              }
+              if (dragRef.current.moved) {
+                setPan({
+                  x: Math.max(-360, Math.min(360, dragRef.current.panX + dx * 2)),
+                  y: Math.max(-260, Math.min(260, dragRef.current.panY + dy * 2))
+                })
+              }
+            }}
+            onPointerUp={() => {
+              dragRef.current = null
+              window.setTimeout(() => {
+                suppressRef.current = false
+              }, 40)
+            }}
+          >
+            <svg viewBox="0 0 1000 540" className="h-full w-full select-none">
+              <g transform={`translate(${500 + pan.x}, ${270 + pan.y}) scale(${zoom}) translate(-500, -295)`}>
+                <CompanionTreeScene season={season} />
+                {leaves.slice(-28).map((leaf, i) => {
+                  const pos = leafCanopyPosition(i, leaf.id, season.isPine)
+                  const pal = tagColorForLeaf(season, leaf.id, i)
+                  return (
+                    <CompanionReadableNode
+                      key={leaf.id}
+                      text={displayText(leaf)}
+                      x={pos.x}
+                      y={pos.y}
+                      rot={pos.rot}
+                      season={season}
+                      fill={pal.fill}
+                      border={pal.border}
+                      onClick={() => {
+                        if (suppressRef.current) return
+                        setSelectedLeaf(leaf)
+                      }}
+                    />
+                  )
+                })}
               </g>
-              <path
-                d="M184,284 C188,238 186,198 176,166 C158,142 128,132 104,130
-                   C136,125 162,134 182,150 C186,122 182,98 174,76
-                   C188,96 196,116 198,138 C206,114 218,90 232,70
-                   C220,96 214,122 212,146 C234,128 264,122 294,128
-                   C262,136 232,148 218,172 C212,202 214,240 218,284 Z"
-                fill="#7B563D"
-              />
             </svg>
-
-            {leaves.slice(-28).map((leaf, i) => {
-              const p = leafPos(i, leaf.id)
-              const tilt = leaf.kind === 'text' ? p.rot * 0.6 : leaf.kind === 'drawing' ? p.rot * 0.25 : p.rot * 0.15
-              return (
-                <button
-                  key={leaf.id}
-                  type="button"
-                  onClick={() => setSelectedLeaf(leaf)}
-                  aria-label={`${leaf.authorName}'s ${leaf.kind} leaf`}
-                  className="pressable absolute flex h-11 w-11 items-center justify-center"
-                  style={{
-                    left: `${p.x}%`,
-                    top: `${p.y}%`,
-                    transform: 'translate(-50%, -50%)'
-                  }}
-                >
-                  <GratitudeBadge
-                    kind={leaf.kind}
-                    authorName={leaf.authorName}
-                    color={leaf.authorColor}
-                    tiltDeg={tilt}
-                    className="h-11 w-11"
-                  />
-                </button>
-              )
-            })}
 
             {leaves.length === 0 && (
               <div className="pointer-events-none absolute inset-x-0 top-[36%] text-center">
                 <span className="rounded-xl bg-card/90 px-4 py-2 text-sm font-bold text-ink-soft shadow-sm">
-                  No leaves yet for {year}
+                  No notes yet for {year}
                 </span>
               </div>
             )}
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs font-bold text-ink-faint">
-            <div className="flex items-center gap-2.5">
-              <span className="flex items-center gap-1"><LeafIcon kind="text" className="h-3.5 w-3.5" /> Note</span>
-              <span className="flex items-center gap-1"><LeafIcon kind="drawing" className="h-3.5 w-3.5" /> Draw</span>
-              <span className="flex items-center gap-1"><LeafIcon kind="voice" className="h-3.5 w-3.5" /> Voice</span>
+
+            <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-full border border-line bg-card/95 px-1.5 py-1 shadow-sm">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => setZoom((z) => Math.max(0.8, +(z - 0.25).toFixed(2)))}
+                className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-paper-deep text-sm font-extrabold"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.25).toFixed(2)))}
+                className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-paper-deep text-sm font-extrabold"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(defaultCam.scale)
+                  setPan({ x: defaultCam.x, y: defaultCam.y })
+                }}
+                className="pressable rounded-full bg-paper-deep px-2 py-1 text-[11px] font-extrabold text-ink-soft"
+              >
+                Reset
+              </button>
             </div>
-            <span className="tabular-nums">{leaves.length} {leaves.length === 1 ? 'leaf' : 'leaves'}</span>
+          </div>
+
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-xs font-bold text-ink-faint">
+            <span>{season.label} · {season.shapeLabel}</span>
+            <span className="tabular-nums">{leaves.length} {leaves.length === 1 ? 'note' : 'notes'}</span>
           </div>
         </Card>
       ) : (
         <div className="flex flex-col gap-2">
           {leaves.length === 0 ? (
-            <Card><EmptyNote>No leaves yet for {year}.</EmptyNote></Card>
+            <Card><EmptyNote>No notes yet for {year}.</EmptyNote></Card>
           ) : (
             leaves
               .slice()
               .reverse()
-              .map((leaf) => (
-                <button
-                  key={leaf.id}
-                  type="button"
-                  onClick={() => setSelectedLeaf(leaf)}
-                  className="pressable flex items-center gap-3 rounded-card bg-card p-3.5 text-left shadow-card"
-                >
-                  <GratitudeBadge
-                    kind={leaf.kind}
-                    authorName={leaf.authorName}
-                    color={leaf.authorColor}
-                    className="h-10 w-10 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-extrabold text-ink">{leaf.authorName}</span>
-                      <span className="shrink-0 text-xs font-bold text-ink-faint">
+              .map((leaf, idx) => {
+                const pal = tagColorForLeaf(season, leaf.id, idx)
+                return (
+                  <button
+                    key={leaf.id}
+                    type="button"
+                    onClick={() => setSelectedLeaf(leaf)}
+                    className="pressable flex items-center gap-3 rounded-card bg-card p-3.5 text-left shadow-card"
+                  >
+                    <SeasonalMiniShape season={season} fill={pal.fill} border={pal.border} className="h-9 w-9 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-base font-bold text-ink">{displayText(leaf)}</p>
+                      <span className="text-xs font-bold text-ink-faint">
                         {DateTime.fromISO(leaf.createdAt).toFormat('LLL d')}
                       </span>
                     </div>
-                    <p className="truncate text-sm font-semibold text-ink-soft">
-                      {leaf.kind === 'text'
-                        ? leaf.textBody
-                        : leaf.caption || (leaf.kind === 'drawing' ? 'Drawing' : 'Voice message')}
-                    </p>
-                  </div>
-                </button>
-              ))
+                  </button>
+                )
+              })
           )}
         </div>
       )}
@@ -377,6 +443,7 @@ export function GratitudePage() {
       {selectedLeaf && (
         <MobileLeafModal
           leaf={selectedLeaf}
+          season={season}
           canDelete={isOwn}
           onClose={() => setSelectedLeaf(null)}
         />
@@ -394,39 +461,37 @@ export function GratitudePage() {
 
 function MobileLeafModal({
   leaf,
+  season,
   canDelete,
   onClose
 }: {
   leaf: GratitudeLeafDto
+  season: GratitudeSeasonConfig
   canDelete: boolean
   onClose: () => void
 }) {
   const mut = useGratitudeMutations()
   const { data: media, isPending } = useGratitudeMedia(leaf.id, leaf.kind !== 'text')
+  const pal = tagColorForLeaf(season, leaf.id, 0)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-3 backdrop-blur-[3px] sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
       <div
         className="flex w-full max-w-md flex-col gap-3 rounded-card bg-card p-5 shadow-float"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
-          <GratitudeBadge
-            kind={leaf.kind}
-            authorName={leaf.authorName}
-            color={leaf.authorColor}
-            className="h-11 w-11 shrink-0"
-          />
+          <SeasonalMiniShape season={season} fill={pal.fill} border={pal.border} className="h-10 w-10 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h3 className="truncate font-display text-xl font-semibold">{leaf.authorName}</h3>
+            <h3 className="truncate font-display text-xl font-semibold">Gratitude Note</h3>
             <p className="text-xs font-bold text-ink-faint">
-              {DateTime.fromISO(leaf.createdAt).toFormat('LLL d, yyyy · h:mm a')}
+              {DateTime.fromISO(leaf.createdAt).toFormat('LLL d, yyyy')}
             </p>
           </div>
         </div>
 
         {leaf.kind === 'text' && (
-          <p className="whitespace-pre-wrap rounded-xl bg-paper-deep/50 p-4 font-display text-lg text-ink">{leaf.textBody}</p>
+          <p className="whitespace-pre-wrap rounded-xl bg-paper-deep/50 p-4 font-display text-xl text-ink">{leaf.textBody}</p>
         )}
 
         {leaf.kind === 'drawing' && (
@@ -471,311 +536,50 @@ function MobileLeafModal({
 }
 
 function MobileComposerModal({ year, onClose }: { year: number; onClose: () => void }) {
-  const { data: people = [] } = usePeople()
   const mut = useGratitudeMutations()
-  const [kind, setKind] = useState<GratitudeLeafKind>('text')
-  const [authorId, setAuthorId] = useState<string>('guest')
-  const [guestName, setGuestName] = useState('')
   const [textBody, setTextBody] = useState('')
-  const [caption, setCaption] = useState('')
   const [error, setError] = useState<string | null>(null)
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const drawingRef = useRef(false)
-  const lastRef = useRef<{ x: number; y: number } | null>(null)
-  const [brushColor, setBrushColor] = useState(DRAW_COLORS[6])
-  const [hasDrawing, setHasDrawing] = useState(false)
-
-  const canVoice =
-    typeof window !== 'undefined' &&
-    window.isSecureContext &&
-    Boolean(navigator.mediaDevices?.getUserMedia)
-  const recorderRef = useRef<MediaRecorder | null>(null)
-  const [recording, setRecording] = useState(false)
-  const [audioDataUrl, setAudioDataUrl] = useState<string | null>(null)
-  const [durationMs, setDurationMs] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (people.length > 0 && authorId === 'guest') {
-      setAuthorId(people[0].id)
-    }
-  }, [people])
-
-  useEffect(() => {
-    if (kind !== 'drawing') return
-    const ctx = canvasRef.current?.getContext('2d')
-    if (ctx && !hasDrawing) {
-      ctx.fillStyle = '#FFFDF8'
-      ctx.fillRect(0, 0, 520, 320)
-    }
-  }, [kind, hasDrawing])
-
-  const getPt = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = canvasRef.current!.getBoundingClientRect()
-    return { x: ((e.clientX - r.left) / r.width) * 520, y: ((e.clientY - r.top) / r.height) * 320 }
-  }
-
-  const startVoice = async (): Promise<void> => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const rec = new MediaRecorder(stream)
-      const chunks: Blob[] = []
-      const started = Date.now()
-      rec.ondataavailable = (ev) => ev.data.size > 0 && chunks.push(ev.data)
-      rec.onstop = () => {
-        const dur = Math.min(30_000, Date.now() - started)
-        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' })
-        const reader = new FileReader()
-        reader.onloadend = () => {
-          if (typeof reader.result === 'string') {
-            setAudioDataUrl(reader.result)
-            setDurationMs(dur)
-          }
-        }
-        reader.readAsDataURL(blob)
-        stream.getTracks().forEach((t) => t.stop())
-      }
-      recorderRef.current = rec
-      rec.start(250)
-      setRecording(true)
-      setTimeout(() => {
-        if (rec.state !== 'inactive') {
-          rec.stop()
-          setRecording(false)
-        }
-      }, 30_000)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Microphone unavailable')
-    }
-  }
 
   const save = (): void => {
     setError(null)
-    const person = people.find((p) => p.id === authorId)
-    const authorName = person ? person.name : guestName.trim()
-    const authorColor = person ? person.color : PERSON_COLORS[2]
-    if (!authorName) {
-      setError('Enter a name')
+    const trimmed = textBody.trim()
+    if (!trimmed) {
+      setError('Write something you are grateful for.')
       return
     }
-    if (kind === 'text') {
-      if (!textBody.trim()) return setError('Write a message')
-      mut.createLeaf.mutate(
-        { year, authorMemberId: person?.id ?? null, authorName, authorColor, kind, textBody: textBody.trim() },
-        { onSuccess: onClose, onError: (e) => setError(e.message) }
-      )
-      return
-    }
-    if (kind === 'drawing') {
-      if (!canvasRef.current || !hasDrawing) return setError('Draw something first')
-      mut.createLeaf.mutate(
-        {
-          year,
-          authorMemberId: person?.id ?? null,
-          authorName,
-          authorColor,
-          kind,
-          caption: caption.trim() || null,
-          mediaDataUrl: canvasRef.current.toDataURL('image/png')
-        },
-        { onSuccess: onClose, onError: (e) => setError(e.message) }
-      )
-      return
-    }
-    if (!audioDataUrl) return setError('Record a voice message first')
     mut.createLeaf.mutate(
       {
         year,
-        authorMemberId: person?.id ?? null,
-        authorName,
-        authorColor,
-        kind,
-        caption: caption.trim() || null,
-        mediaDataUrl: audioDataUrl,
-        durationMs
+        authorMemberId: null,
+        authorName: 'Family',
+        authorColor: '#46A758',
+        kind: 'text',
+        textBody: trimmed
       },
       { onSuccess: onClose, onError: (e) => setError(e.message) }
     )
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-3 backdrop-blur-[3px] sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
       <div
         className="flex max-h-[88vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-card bg-card p-5 shadow-float"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="font-display text-xl font-semibold">Add {year} Gratitude Leaf</h3>
-
-        <div className="flex flex-wrap gap-1.5">
-          {people.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setAuthorId(p.id)}
-              className={`pressable rounded-full border px-3 py-1 text-xs font-extrabold ${
-                authorId === p.id ? 'border-ink bg-ink text-card' : 'border-line bg-paper text-ink-soft'
-              }`}
-            >
-              {p.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setAuthorId('guest')}
-            className={`pressable rounded-full border px-3 py-1 text-xs font-extrabold ${
-              authorId === 'guest' ? 'border-ink bg-ink text-card' : 'border-line bg-paper text-ink-soft'
-            }`}
-          >
-            Guest
-          </button>
-        </div>
-
-        {authorId === 'guest' && (
-          <TextInput value={guestName} onChange={setGuestName} placeholder="Guest name" />
-        )}
-
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-paper-deep p-1">
-          {(
-            [
-              { id: 'text', label: 'Message' },
-              { id: 'drawing', label: 'Draw' },
-              { id: 'voice', label: 'Voice' }
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setKind(tab.id)}
-              className={`pressable rounded-lg py-2 text-xs font-extrabold ${
-                kind === tab.id ? 'bg-card text-ink shadow-sm' : 'text-ink-soft'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {kind === 'text' && (
-          <textarea
-            rows={3}
-            value={textBody}
-            onChange={(e) => setTextBody(e.target.value)}
-            placeholder="What are you grateful for?"
-            className="w-full resize-none rounded-xl border border-line bg-paper px-3 py-2.5 text-base font-semibold outline-none placeholder:text-ink-faint focus:border-ember"
-          />
-        )}
-
-        {kind === 'drawing' && (
-          <div className="flex flex-col gap-2">
-            <canvas
-              ref={canvasRef}
-              width={520}
-              height={320}
-              style={{ touchAction: 'none' }}
-              onPointerDown={(e) => {
-                const ctx = canvasRef.current?.getContext('2d')
-                if (!ctx) return
-                canvasRef.current!.setPointerCapture(e.pointerId)
-                drawingRef.current = true
-                lastRef.current = getPt(e)
-                setHasDrawing(true)
-              }}
-              onPointerMove={(e) => {
-                if (!drawingRef.current || !lastRef.current) return
-                const ctx = canvasRef.current?.getContext('2d')
-                if (!ctx) return
-                const pt = getPt(e)
-                ctx.beginPath()
-                ctx.moveTo(lastRef.current.x, lastRef.current.y)
-                ctx.lineTo(pt.x, pt.y)
-                ctx.strokeStyle = brushColor
-                ctx.lineWidth = 8
-                ctx.lineCap = 'round'
-                ctx.stroke()
-                lastRef.current = pt
-              }}
-              onPointerUp={() => {
-                drawingRef.current = false
-                lastRef.current = null
-              }}
-              className="w-full rounded-xl border border-line bg-[#FFFDF8]"
-            />
-            <div className="flex flex-wrap items-center gap-1.5">
-              {DRAW_COLORS.slice(0, 8).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setBrushColor(c)}
-                  className={`h-7 w-7 rounded-full ${brushColor === c ? 'ring-2 ring-ink ring-offset-1' : ''}`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  const ctx = canvasRef.current?.getContext('2d')
-                  if (ctx) {
-                    ctx.fillStyle = '#FFFDF8'
-                    ctx.fillRect(0, 0, 520, 320)
-                    setHasDrawing(false)
-                  }
-                }}
-                className="ml-auto rounded-lg bg-paper-deep px-2.5 py-1 text-xs font-extrabold text-ink-soft"
-              >
-                Clear
-              </button>
-            </div>
-            <textarea
-              rows={3}
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Write a caption (optional)"
-              className="w-full resize-none rounded-xl border border-line bg-paper px-3 py-2.5 text-base font-semibold outline-none placeholder:text-ink-faint focus:border-ember"
-            />
-          </div>
-        )}
-
-        {kind === 'voice' && (
-          <div className="flex flex-col gap-2 rounded-xl bg-paper-deep/50 p-3 text-center">
-            {!canVoice ? (
-              <p className="text-sm font-semibold text-ink-soft">
-                Voice recording requires HTTPS in mobile browsers. Use Message or Draw here, or record voice right on the wall calendar!
-              </p>
-            ) : (
-              <>
-                {recording ? (
-                  <PrimaryButton
-                    onClick={() => {
-                      recorderRef.current?.stop()
-                      setRecording(false)
-                    }}
-                  >
-                    Stop Recording
-                  </PrimaryButton>
-                ) : (
-                  <PrimaryButton onClick={() => void startVoice()}>
-                    {audioDataUrl ? 'Re-record' : 'Start Recording (30s max)'}
-                  </PrimaryButton>
-                )}
-                {audioDataUrl && !recording && <audio controls src={audioDataUrl} className="w-full" />}
-                <textarea
-                  rows={3}
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Write a caption (optional)"
-                  className="w-full resize-none rounded-xl border border-line bg-paper px-3 py-2.5 text-base font-semibold outline-none placeholder:text-ink-faint focus:border-ember"
-                />
-              </>
-            )}
-          </div>
-        )}
-
+        <h3 className="font-display text-xl font-semibold">Add to {year} Gratitude Tree</h3>
+        <textarea
+          rows={4}
+          value={textBody}
+          onChange={(e) => setTextBody(e.target.value)}
+          placeholder="What are you grateful for?"
+          autoFocus
+          className="w-full resize-none rounded-xl border border-line bg-paper px-3 py-2.5 text-base font-semibold outline-none placeholder:text-ink-faint focus:border-ember"
+        />
         {error && <p className="text-sm font-bold text-ember-deep">{error}</p>}
-
         <div className="flex gap-2">
           <GhostButton className="flex-1" onClick={onClose}>Cancel</GhostButton>
-          <PrimaryButton className="flex-1" onClick={save} disabled={mut.createLeaf.isPending || recording}>
-            Save Leaf
+          <PrimaryButton className="flex-1" onClick={save} disabled={mut.createLeaf.isPending}>
+            {mut.createLeaf.isPending ? 'Saving…' : 'Add to Tree'}
           </PrimaryButton>
         </div>
       </div>

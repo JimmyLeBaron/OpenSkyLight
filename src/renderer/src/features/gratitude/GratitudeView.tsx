@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { DateTime } from 'luxon'
-import type { GratitudeLeafDto, GratitudeLeafKind } from '@shared/types'
+import type { GratitudeLeafDto } from '@shared/types'
+import { tagColorForLeaf } from '@shared/gratitudeSeasons'
 import {
   useAuthMutations,
   useAuthStatus,
@@ -12,17 +13,21 @@ import { BigButton, IconButton, SegmentedControl } from '../../components/ui'
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../../components/icons'
 import { PinDialog } from '../../components/PinDialog'
 import { ZONE } from '../../stores/uiStore'
-import { GratitudeBadge, TreeIllustration } from './TreeIllustration'
+import {
+  SeasonalShapeBadge,
+  TreeIllustration,
+  leafDisplayText,
+  useCurrentGratitudeSeason
+} from './TreeIllustration'
 import { LeafComposerDialog } from './LeafComposerDialog'
 import { LeafDetailDialog } from './LeafDetailDialog'
 
 export function GratitudeView() {
   const thisYear = DateTime.now().setZone(ZONE).year
+  const season = useCurrentGratitudeSeason()
   const [year, setYear] = useState(thisYear)
   const [selectedHouseholdId, setSelectedHouseholdId] = useState<string>('local')
   const [viewMode, setViewMode] = useState<'tree' | 'list'>('tree')
-  const [filterKind, setFilterKind] = useState<'all' | GratitudeLeafKind>('all')
-  const [filterAuthor, setFilterAuthor] = useState<string>('all')
 
   const [composerOpen, setComposerOpen] = useState(false)
   const [selectedLeaf, setSelectedLeaf] = useState<GratitudeLeafDto | null>(null)
@@ -38,19 +43,7 @@ export function GratitudeView() {
   const isOwnTree = tree ? tree.isSelf : selectedHouseholdId === 'local'
   const leaves = tree?.leaves ?? []
 
-  const authors = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const l of leaves) map.set(l.authorName, l.authorColor)
-    return Array.from(map.entries()).map(([name, color]) => ({ name, color }))
-  }, [leaves])
-
-  const filteredLeaves = useMemo(() => {
-    return leaves
-      .filter((l) => (filterKind === 'all' ? true : l.kind === filterKind))
-      .filter((l) => (filterAuthor === 'all' ? true : l.authorName === filterAuthor))
-      .slice()
-      .reverse()
-  }, [leaves, filterKind, filterAuthor])
+  const reversedLeaves = useMemo(() => leaves.slice().reverse(), [leaves])
 
   const openAdd = (): void => {
     if (settings?.gratitude?.pinGateAdd && auth?.pinSet && !auth.unlocked) {
@@ -88,11 +81,7 @@ export function GratitudeView() {
                   <button
                     key={hh.householdId}
                     type="button"
-                    onClick={() => {
-                      setSelectedHouseholdId(hh.householdId)
-                      setFilterAuthor('all')
-                      setFilterKind('all')
-                    }}
+                    onClick={() => setSelectedHouseholdId(hh.householdId)}
                     className={`pressable min-h-11 rounded-xl px-3.5 text-sm font-extrabold transition-colors ${
                       active ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
                     }`}
@@ -144,98 +133,48 @@ export function GratitudeView() {
       ) : viewMode === 'tree' ? (
         <TreeIllustration
           leaves={leaves}
+          season={season}
           onSelectLeaf={setSelectedLeaf}
           emptyHint={
             isOwnTree
-              ? 'Tap "+ Add Leaf" to share a message, drawing, or voice note!'
-              : `${tree?.displayName ?? 'This family'} hasn't added leaves for ${year} yet.`
+              ? 'Tap "+ Add Leaf" to share something you are grateful for!'
+              : `${tree?.displayName ?? 'This family'} hasn't added notes for ${year} yet.`
           }
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden rounded-card bg-card p-5 shadow-card">
-          {/* Filter chips */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(['all', 'text', 'drawing', 'voice'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setFilterKind(k)}
-                className={`pressable rounded-full border-2 px-3.5 py-1.5 text-sm font-extrabold capitalize ${
-                  filterKind === k ? 'border-ink bg-ink text-card' : 'border-line bg-paper-deep/40 text-ink-soft'
-                }`}
-              >
-                {k === 'all' ? 'All types' : k === 'text' ? 'Messages' : k === 'drawing' ? 'Drawings' : 'Voice'}
-              </button>
-            ))}
-
-            {authors.length > 1 && <span className="mx-1 h-5 w-px bg-line" />}
-
-            {authors.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setFilterAuthor('all')}
-                  className={`pressable rounded-full border-2 px-3.5 py-1.5 text-sm font-extrabold ${
-                    filterAuthor === 'all'
-                      ? 'border-ink bg-ink text-card'
-                      : 'border-line bg-paper-deep/40 text-ink-soft'
-                  }`}
-                >
-                  Everyone
-                </button>
-                {authors.map((a) => (
-                  <button
-                    key={a.name}
-                    type="button"
-                    onClick={() => setFilterAuthor(a.name)}
-                    className={`pressable flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-sm font-extrabold ${
-                      filterAuthor === a.name
-                        ? 'border-ink bg-ink text-card'
-                        : 'border-line bg-paper-deep/40 text-ink-soft'
-                    }`}
-                  >
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: a.color }} />
-                    {a.name}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-
-          {filteredLeaves.length === 0 ? (
+          {reversedLeaves.length === 0 ? (
             <div className="flex flex-1 items-center justify-center">
-              <p className="text-base font-semibold text-ink-faint">No leaves match your filters yet.</p>
+              <p className="text-base font-semibold text-ink-faint">No gratitude notes yet for {year}.</p>
             </div>
           ) : (
             <div className="grid min-h-0 flex-1 content-start grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredLeaves.map((leaf) => (
-                <button
-                  key={leaf.id}
-                  type="button"
-                  onClick={() => setSelectedLeaf(leaf)}
-                  className="pressable flex flex-col gap-2 rounded-2xl bg-paper-deep/40 p-4 text-left"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <GratitudeBadge
-                      kind={leaf.kind}
-                      authorName={leaf.authorName}
-                      color={leaf.authorColor}
-                      className="h-11 w-11 shrink-0"
+              {reversedLeaves.map((leaf, idx) => {
+                const pal = tagColorForLeaf(season, leaf.id, idx)
+                return (
+                  <button
+                    key={leaf.id}
+                    type="button"
+                    onClick={() => setSelectedLeaf(leaf)}
+                    className="pressable flex items-start gap-3 rounded-2xl bg-paper-deep/40 p-4 text-left"
+                  >
+                    <SeasonalShapeBadge
+                      season={season}
+                      fill={pal.fill}
+                      border={pal.border}
+                      className="mt-0.5 h-10 w-10 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-base font-extrabold text-ink">{leaf.authorName}</div>
-                      <div className="text-xs font-bold text-ink-faint">
+                      <p className="line-clamp-3 text-lg font-bold leading-snug text-ink">
+                        {leafDisplayText(leaf)}
+                      </p>
+                      <div className="mt-1.5 text-xs font-bold text-ink-faint">
                         {DateTime.fromISO(leaf.createdAt).setZone(ZONE).toFormat('LLL d')}
                       </div>
                     </div>
-                  </div>
-                  <p className="line-clamp-2 text-base font-semibold text-ink-soft">
-                    {leaf.kind === 'text'
-                      ? leaf.textBody
-                      : leaf.caption || (leaf.kind === 'drawing' ? 'Tap to view drawing' : `Voice message (${Math.max(1, Math.round((leaf.durationMs ?? 0) / 1000))}s)`)}
-                  </p>
-                </button>
-              ))}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -245,7 +184,7 @@ export function GratitudeView() {
       <LeafDetailDialog leaf={selectedLeaf} canDelete={isOwnTree} onClose={() => setSelectedLeaf(null)} />
       <PinDialog
         open={pinPrompt}
-        title="Enter parent PIN to add a leaf"
+        title="Enter parent PIN to add a note"
         error={pinError}
         onClose={() => {
           setPinPrompt(false)

@@ -231,76 +231,34 @@ try {
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await page.waitForTimeout(300)
 
-  // 3. List view with filters
+  // 3. List view
   await clickBtn(page, 'List')
-  await page.waitForSelector('text=All types', { state: 'attached', timeout: 10000 })
+  await page.waitForSelector('text=Grateful for cozy warm blankets.', { state: 'attached', timeout: 10000 })
   await page.waitForTimeout(400)
   await snap(page, '3-gratitude-list-view.png')
 
-  // 4. Drawing leaf detail modal
-  await page.getByText('Our house and sunshine!').first().evaluate((el) => el.click())
-  await page.waitForSelector('img[alt="Our house and sunshine!"]', { state: 'attached', timeout: 10000 })
+  // 4. Leaf detail modal
+  await page.getByText('Grateful for cozy warm blankets.').first().evaluate((el) => el.click())
+  await page.waitForSelector('text=Gratitude Note', { state: 'attached', timeout: 10000 })
   await page.waitForTimeout(400)
   await snap(page, '4-gratitude-leaf-modal.png')
   await clickBtn(page, 'Close')
   await page.waitForTimeout(250)
 
-  // 5. Drawing composer dialog (1600x960)
+  // 5. Text-only composer dialog (1600x960)
   await clickBtn(page, 'Add Leaf')
-  await page.waitForSelector('text=Who is sharing?', { state: 'attached', timeout: 10000 })
-  await clickBtn(page, 'Draw')
+  await page.waitForSelector('text=What are you grateful for?', { state: 'attached', timeout: 10000 })
   await page.waitForTimeout(400)
-  const composerBox = await page.evaluate(() => {
-    const h = [...document.querySelectorAll('h3')].find((el) => el.textContent?.includes('Gratitude Leaf'))
-    const card = h?.closest('div.relative')
-    const rect = card?.getBoundingClientRect()
-    const canvas = card?.querySelector('canvas')?.getBoundingClientRect()
-    return {
-      winW: window.innerWidth,
-      winH: window.innerHeight,
-      cardW: Math.round(rect?.width ?? 0),
-      cardH: Math.round(rect?.height ?? 0),
-      areaPct: rect ? Math.round(((rect.width * rect.height) / (window.innerWidth * window.innerHeight)) * 100) : 0,
-      canvasW: Math.round(canvas?.width ?? 0),
-      canvasH: Math.round(canvas?.height ?? 0),
-      cardScrollH: card?.scrollHeight ?? 0,
-      cardClientH: card?.clientHeight ?? 0
-    }
-  })
-  console.log('COMPOSER_BOX_1600:', JSON.stringify(composerBox))
   await snap(page, '5-gratitude-composer-draw.png')
+  await clickBtn(page, 'Cancel')
+  await page.waitForTimeout(250)
 
-  // 5b. Drawing composer dialog at 1280x800
+  // 6. Narrow 1280x800 Home screen with Gratitude Tree tile + header overflow check
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0]
     win.setContentSize(1280, 800)
     win.center()
   })
-  await page.waitForTimeout(400)
-  const composerBox1280 = await page.evaluate(() => {
-    const h = [...document.querySelectorAll('h3')].find((el) => el.textContent?.includes('Gratitude Leaf'))
-    const card = h?.closest('div.relative')
-    const rect = card?.getBoundingClientRect()
-    const canvas = card?.querySelector('canvas')?.getBoundingClientRect()
-    return {
-      winW: window.innerWidth,
-      winH: window.innerHeight,
-      cardW: Math.round(rect?.width ?? 0),
-      cardH: Math.round(rect?.height ?? 0),
-      areaPct: rect ? Math.round(((rect.width * rect.height) / (window.innerWidth * window.innerHeight)) * 100) : 0,
-      canvasW: Math.round(canvas?.width ?? 0),
-      canvasH: Math.round(canvas?.height ?? 0),
-      cardScrollH: card?.scrollHeight ?? 0,
-      cardClientH: card?.clientHeight ?? 0
-    }
-  })
-  console.log('COMPOSER_BOX_1280:', JSON.stringify(composerBox1280))
-  await snap(page, '5b-gratitude-composer-draw-1280.png')
-
-  await clickBtn(page, 'Cancel')
-  await page.waitForTimeout(250)
-
-  // 6. Narrow 1280x800 Home screen with Gratitude Tree tile + 9-tab header overflow check
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0]
     win.setContentSize(1280, 800)

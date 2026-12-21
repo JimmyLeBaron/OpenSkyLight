@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DateTime } from 'luxon'
 import type { GratitudeLeafDto } from '@shared/types'
+import { tagColorForLeaf } from '@shared/gratitudeSeasons'
 import {
   useAuthMutations,
   useAuthStatus,
@@ -10,7 +11,7 @@ import {
 import { BigButton, Dialog } from '../../components/ui'
 import { PinDialog } from '../../components/PinDialog'
 import { ZONE } from '../../stores/uiStore'
-import { GratitudeBadge } from './TreeIllustration'
+import { SeasonalShapeBadge, useCurrentGratitudeSeason } from './TreeIllustration'
 
 export function LeafDetailDialog({
   leaf,
@@ -21,6 +22,7 @@ export function LeafDetailDialog({
   canDelete: boolean
   onClose: () => void
 }) {
+  const season = useCurrentGratitudeSeason()
   const mut = useGratitudeMutations()
   const { data: auth } = useAuthStatus()
   const authMut = useAuthMutations()
@@ -54,28 +56,24 @@ export function LeafDetailDialog({
 
   if (!leaf) return null
 
-  const formattedDate = DateTime.fromISO(leaf.createdAt).setZone(ZONE).toFormat('LLLL d, yyyy · h:mm a')
+  const formattedDate = DateTime.fromISO(leaf.createdAt).setZone(ZONE).toFormat('LLLL d, yyyy')
+  const pal = tagColorForLeaf(season, leaf.id, 0)
 
   return (
     <>
       <Dialog open onClose={onClose} size="lg">
         <div className="flex w-full flex-col gap-4">
           <div className="flex items-center gap-3">
-            <GratitudeBadge
-              kind={leaf.kind}
-              authorName={leaf.authorName}
-              color={leaf.authorColor}
-              className="h-13 w-13 shrink-0"
-            />
+            <SeasonalShapeBadge season={season} fill={pal.fill} border={pal.border} className="h-12 w-12 shrink-0" />
             <div className="min-w-0 flex-1">
-              <h3 className="truncate font-display text-2xl font-semibold text-ink">{leaf.authorName}</h3>
+              <h3 className="truncate font-display text-2xl font-semibold text-ink">Gratitude Note</h3>
               <p className="text-sm font-bold text-ink-faint">{formattedDate}</p>
             </div>
           </div>
 
           {leaf.kind === 'text' && (
-            <div className="rounded-2xl bg-paper-deep/45 p-5">
-              <p className="whitespace-pre-wrap font-display text-2xl leading-relaxed text-ink">{leaf.textBody}</p>
+            <div className="rounded-2xl bg-paper-deep/45 p-6">
+              <p className="whitespace-pre-wrap font-display text-3xl leading-relaxed text-ink">{leaf.textBody}</p>
             </div>
           )}
 
@@ -87,7 +85,7 @@ export function LeafDetailDialog({
                 ) : mediaErr || !media ? (
                   <p className="text-base font-bold text-ember-deep">Could not load drawing.</p>
                 ) : (
-                  <img src={media.dataUrl} alt={leaf.caption ?? `${leaf.authorName}'s drawing`} className="max-h-[420px] w-full object-contain" />
+                  <img src={media.dataUrl} alt={leaf.caption ?? 'Drawing'} className="max-h-[420px] w-full object-contain" />
                 )}
               </div>
               {leaf.caption && (
@@ -105,11 +103,6 @@ export function LeafDetailDialog({
               ) : (
                 <audio controls src={media.dataUrl} className="w-full" />
               )}
-              {leaf.durationMs !== null && (
-                <p className="text-sm font-bold text-ink-faint">
-                  Duration: {Math.max(1, Math.round(leaf.durationMs / 1000))} seconds
-                </p>
-              )}
               {leaf.caption && (
                 <p className="whitespace-pre-wrap font-display text-xl font-semibold text-ink">{leaf.caption}</p>
               )}
@@ -123,7 +116,7 @@ export function LeafDetailDialog({
                 onClick={requestDelete}
                 disabled={mut.deleteLeaf.isPending}
               >
-                Delete Leaf
+                Delete Note
               </BigButton>
             ) : (
               <span className="text-sm font-bold text-ink-faint">Read-only family tree</span>
