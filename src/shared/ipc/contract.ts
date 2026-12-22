@@ -34,6 +34,7 @@ import type {
   PersonUpdateInput,
   RedemptionDto,
   RewardDto,
+  ScreensaverPhotoEntry,
   ScriptureMonthDto,
   ScriptureTrackDto,
   StarBalanceDto,
@@ -225,6 +226,10 @@ export type IpcContract = {
 
   'screensaver:pickFolder': { req: void; res: { folder: string | null } }
   'screensaver:listPhotos': { req: void; res: string[] }
+  'screensaver:listEntries': { req: void; res: ScreensaverPhotoEntry[] }
+  'screensaver:getThumb': { req: { name: string }; res: { name: string; dataUrl: string } }
+  'screensaver:uploadPhoto': { req: { dataUrl: string; filename?: string }; res: ScreensaverPhotoEntry }
+  'screensaver:deletePhoto': { req: { name: string }; res: void }
   'kiosk:previewScreensaver': { req: void; res: void }
   /** Renderer-reported user activity (throttled); drives idle detection on Linux. */
   'kiosk:activity': { req: void; res: void }

@@ -633,6 +633,9 @@ export function usePushInvalidation(): void {
       if (domain === 'bargains') {
         void queryClient.invalidateQueries({ queryKey: ['bargains'] })
       }
+      if (domain === 'screensaver' || domain === 'settings') {
+        void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
+      }
     })
     const offAuth = window.osl.on('push:authChanged', () => {
       void queryClient.invalidateQueries({ queryKey: ['authStatus'] })

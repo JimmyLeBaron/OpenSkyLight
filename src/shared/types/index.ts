@@ -509,6 +509,12 @@ export interface BargainPhotoDto {
   dataUrl: string
 }
 
+export interface ScreensaverPhotoEntry {
+  name: string
+  sizeBytes: number
+  mtimeMs: number
+}
+
 export interface GospelComeFollowMeDto {
   title: string
   dateRange: string | null

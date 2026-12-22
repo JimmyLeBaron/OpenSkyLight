@@ -1,21 +1,45 @@
-import { app, dialog, net, powerMonitor, powerSaveBlocker, protocol } from 'electron'
-import { readdirSync } from 'node:fs'
-import { join, resolve, extname } from 'node:path'
+import { app, dialog, nativeImage, net, powerMonitor, powerSaveBlocker, protocol } from 'electron'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, resolve, extname, sep, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DateTime } from 'luxon'
+import type { ScreensaverPhotoEntry } from '@shared/types'
 import type { SettingsService } from '../services/settingsService'
+import { AppError } from '../services/errors'
 import { isInSleepWindow } from '@shared/sleepWindow'
 import { isLinuxAutostartEnabled, setLinuxAutostart } from './linuxAutostart'
 import { panelOff, panelOn } from './linuxDisplay'
 
 const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif'
+}
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp'
+}
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 const IDLE_POLL_MS = 5_000
 const SLEEP_POLL_MS = 5_000
 /** Matches the renderer's tap-to-wake override during the sleep window. */
 const WAKE_OVERRIDE_MS = 5 * 60 * 1000
 
-export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: string, p: unknown) => void }) {
+export function createKiosk(deps: {
+  settings: SettingsService
+  broadcast: (ch: string, p: unknown) => void
+  photosDir?: string
+}) {
   const { settings, broadcast } = deps
+  const getManagedPhotosDir = (): string => deps.photosDir ?? join(app.getPath('userData'), 'screensaver-photos')
   let idleTimer: NodeJS.Timeout | null = null
   let sleepTimer: NodeJS.Timeout | null = null
   let screensaverOn = false
@@ -88,6 +112,104 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     } catch {
       return []
     }
+  }
+
+  function resolvePhotoPath(name: string): { folder: string; full: string } {
+    const folder = settings.getAll().screensaver.folder
+    if (!folder) throw new AppError('NOT_FOUND', 'No screensaver folder configured')
+    if (!name || name.includes('/') || name.includes('\\') || name.includes('..')) {
+      throw new AppError('INVALID_INPUT', 'Invalid photo filename')
+    }
+    const root = resolve(folder)
+    const full = resolve(join(root, name))
+    if (!full.startsWith(root + sep)) {
+      throw new AppError('FORBIDDEN', 'Invalid photo path')
+    }
+    return { folder: root, full }
+  }
+
+  function listPhotoEntries(): ScreensaverPhotoEntry[] {
+    const folder = settings.getAll().screensaver.folder
+    if (!folder) return []
+    try {
+      const entries: ScreensaverPhotoEntry[] = []
+      for (const f of readdirSync(folder)) {
+        if (!PHOTO_EXTENSIONS.has(extname(f).toLowerCase())) continue
+        try {
+          const st = statSync(join(folder, f))
+          if (!st.isFile()) continue
+          entries.push({ name: f, sizeBytes: st.size, mtimeMs: st.mtimeMs })
+        } catch {
+          // ignore disappearing/unreadable files
+        }
+      }
+      entries.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+      return entries
+    } catch {
+      return []
+    }
+  }
+
+  function getPhotoThumb(name: string): { name: string; dataUrl: string } {
+    const { full } = resolvePhotoPath(name)
+    if (!existsSync(full)) throw new AppError('NOT_FOUND', 'Photo not found')
+    try {
+      if (nativeImage && typeof nativeImage.createFromPath === 'function') {
+        const img = nativeImage.createFromPath(full)
+        if (!img.isEmpty()) {
+          const size = img.getSize()
+          const thumb = size.width > 360 ? img.resize({ width: 360, quality: 'good' }) : img
+          const jpg = thumb.toJPEG(80)
+          if (jpg.length > 0) {
+            return { name, dataUrl: `data:image/jpeg;base64,${jpg.toString('base64')}` }
+          }
+        }
+      }
+    } catch {
+      // fall back to raw file bytes (e.g. headless unit tests)
+    }
+    const raw = readFileSync(full)
+    const mime = EXT_TO_MIME[extname(full).toLowerCase()] ?? 'image/jpeg'
+    return { name, dataUrl: `data:${mime};base64,${raw.toString('base64')}` }
+  }
+
+  function uploadPhoto(input: { dataUrl: string; filename?: string }): ScreensaverPhotoEntry {
+    const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i.exec(input.dataUrl.trim())
+    if (!match) {
+      throw new AppError('INVALID_INPUT', 'Unsupported image format (use JPEG, PNG, WebP, or GIF)')
+    }
+    const mime = match[1].toLowerCase()
+    const ext = MIME_TO_EXT[mime] ?? '.jpg'
+    const buf = Buffer.from(match[2].replace(/\s+/g, ''), 'base64')
+    if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) {
+      throw new AppError('INVALID_INPUT', 'Image must be between 1 byte and 12 MB')
+    }
+
+    const current = settings.getAll().screensaver
+    const folder = current.folder || getManagedPhotosDir()
+    mkdirSync(folder, { recursive: true })
+    if (!current.folder) {
+      settings.set({ screensaver: { ...current, folder } })
+    }
+
+    const rawStem = input.filename ? basename(input.filename, extname(input.filename)) : 'photo'
+    const safeStem = rawStem.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'photo'
+    const name = `${safeStem}-${Date.now()}-${randomBytes(3).toString('hex')}${ext}`
+    const target = join(folder, name)
+    const tmp = `${target}.tmp`
+    writeFileSync(tmp, buf)
+    renameSync(tmp, target)
+    const st = statSync(target)
+
+    broadcast('push:dataChanged', { domain: 'screensaver' })
+    return { name, sizeBytes: st.size, mtimeMs: st.mtimeMs }
+  }
+
+  function deletePhoto(name: string): void {
+    const { full } = resolvePhotoPath(name)
+    if (!existsSync(full)) return
+    unlinkSync(full)
+    broadcast('push:dataChanged', { domain: 'screensaver' })
   }
 
   async function pickFolder(): Promise<{ folder: string | null }> {
@@ -167,7 +289,20 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     return stored
   }
 
-  return { start, stop, listPhotos, pickFolder, previewScreensaver, setLaunchOnStartup, getLaunchOnStartup, reportActivity }
+  return {
+    start,
+    stop,
+    listPhotos,
+    listPhotoEntries,
+    getPhotoThumb,
+    uploadPhoto,
+    deletePhoto,
+    pickFolder,
+    previewScreensaver,
+    setLaunchOnStartup,
+    getLaunchOnStartup,
+    reportActivity
+  }
 }
 
 export type Kiosk = ReturnType<typeof createKiosk>

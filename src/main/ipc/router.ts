@@ -403,6 +403,10 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('screensaver:pickFolder', null, () => services.kiosk.pickFolder())
   handle('screensaver:listPhotos', null, () => services.kiosk.listPhotos())
+  handle('screensaver:listEntries', null, () => services.kiosk.listPhotoEntries())
+  handle('screensaver:getThumb', s.screensaverPhotoNameSchema, (req) => services.kiosk.getPhotoThumb(req.name))
+  handle('screensaver:uploadPhoto', s.screensaverUploadSchema, (req) => services.kiosk.uploadPhoto(req))
+  handle('screensaver:deletePhoto', s.screensaverPhotoNameSchema, (req) => services.kiosk.deletePhoto(req.name))
   handle('kiosk:previewScreensaver', null, () => services.kiosk.previewScreensaver())
   handle('kiosk:activity', null, () => services.kiosk.reportActivity())
   handle('kiosk:openRecipes', null, () => {

@@ -12,10 +12,11 @@ import { AgendaPage } from './pages/AgendaPage'
 import { GoalsPage } from './pages/GoalsPage'
 import { GratitudePage } from './pages/GratitudePage'
 import { BargainsPage } from './pages/BargainsPage'
+import { PhotosPage } from './pages/PhotosPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type TabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'agenda' | 'settings'
+type TabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'photos' | 'agenda' | 'settings'
 
 function TabIcon({ id }: { id: TabId }): ReactNode {
   const cls = 'h-5 w-5'
@@ -62,6 +63,14 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
           <line x1="7" y1="7" x2="7.01" y2="7" />
         </svg>
       )
+    case 'photos':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <circle cx="8.5" cy="9.5" r="1.5" />
+          <path d="M21 15l-5-5L5 20" />
+        </svg>
+      )
     case 'agenda':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
@@ -86,6 +95,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'goals', label: 'Goals' },
   { id: 'gratitude', label: 'Tree' },
   { id: 'bargains', label: 'Deals' },
+  { id: 'photos', label: 'Photos' },
   { id: 'agenda', label: 'Agenda' },
   { id: 'settings', label: 'Settings' }
 ]
@@ -119,6 +129,7 @@ export default function App() {
         return visibleTabs.gratitude !== false
       case 'bargains':
         return visibleTabs.bargains !== false
+      case 'photos':
       case 'agenda':
       case 'settings':
         return true
@@ -182,6 +193,7 @@ export default function App() {
           {tab === 'goals' && <GoalsPage />}
           {tab === 'gratitude' && <GratitudePage />}
           {tab === 'bargains' && <BargainsPage />}
+          {tab === 'photos' && <PhotosPage />}
           {tab === 'agenda' && <AgendaPage />}
           {tab === 'settings' && <SettingsPage />}
         </div>

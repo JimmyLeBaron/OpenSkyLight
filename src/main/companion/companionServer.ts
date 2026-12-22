@@ -113,7 +113,7 @@ export function createCompanionServer(deps: CompanionServerDeps) {
       return
     }
     const maxBytes =
-      channel === 'homeBg:upload'
+      channel === 'homeBg:upload' || channel === 'screensaver:uploadPhoto'
         ? MAX_WALLPAPER_BODY_BYTES
         : LARGE_BODY_CHANNELS.has(channel)
           ? MAX_MEDIA_BODY_BYTES

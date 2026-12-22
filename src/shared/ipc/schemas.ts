@@ -423,3 +423,16 @@ export const bargainUpdateSchema = z.object({
 })
 
 export const bargainPhotoSchema = z.object({ postId: id })
+
+export const screensaverPhotoNameSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine((n) => !n.includes('/') && !n.includes('\\') && !n.includes('..'), 'Invalid filename')
+})
+
+export const screensaverUploadSchema = z.object({
+  dataUrl: z.string().min(20).max(16_500_000),
+  filename: z.string().max(160).optional()
+})

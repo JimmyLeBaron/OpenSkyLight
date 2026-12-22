@@ -86,5 +86,10 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'gospel:getDaily',
   'homeBg:get',
   'homeBg:upload',
-  'homeBg:clear'
+  'homeBg:clear',
+  'screensaver:listEntries',
+  'screensaver:getThumb',
+  'screensaver:uploadPhoto',
+  'screensaver:deletePhoto',
+  'kiosk:previewScreensaver'
 ])
