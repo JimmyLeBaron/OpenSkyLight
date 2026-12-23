@@ -33,7 +33,6 @@ export const TILE_SPECS: Record<BuiltinHomeTileType, TileSpec> = {
   photo: { minW: 2, minH: 2, defaultW: 3, defaultH: 4, allowMultiple: true, configKeys: ['color'] },
   news: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['feedId', 'color'] },
   camera: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['cameraId', 'color'] },
-  birdnet: { minW: 3, minH: 2, defaultW: 4, defaultH: 4, allowMultiple: true, configKeys: ['birdnetUrl', 'color'] },
   timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   templeGoal: { minW: 3, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },

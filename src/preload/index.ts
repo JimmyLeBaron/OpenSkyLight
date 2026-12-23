@@ -22,7 +22,6 @@ const ALLOWED_INVOKE_PREFIXES = [
   'rss:',
   'camera:',
   'companion:',
-  'birdnet:',
   'familyHub:',
   'goals:',
   'gratitude:',

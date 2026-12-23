@@ -34,7 +34,7 @@ const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
 }
 
 const TILE_TYPES = Object.keys(TILE_REGISTRY) as BuiltinHomeTileType[]
-type PickerStep = null | 'list' | 'news' | 'camera' | 'birdnet' | 'navShortcut'
+type PickerStep = null | 'list' | 'news' | 'camera' | 'navShortcut'
 
 export function AddTileSheet({
   open,
@@ -83,11 +83,9 @@ export function AddTileSheet({
         ? 'Which news feed?'
         : picker === 'camera'
           ? 'Which camera?'
-          : picker === 'birdnet'
-            ? 'BirdNET-Go address'
-            : picker === 'navShortcut'
-              ? 'Which screen?'
-              : 'Add a tile'
+          : picker === 'navShortcut'
+            ? 'Which screen?'
+            : 'Add a tile'
 
   return (
     <Sheet
@@ -117,8 +115,6 @@ export function AddTileSheet({
         </div>
       ) : picker === 'camera' ? (
         <CameraPicker onPick={(cameraId) => place('camera', { cameraId })} />
-      ) : picker === 'birdnet' ? (
-        <BirdNetPicker onPick={(birdnetUrl) => place('birdnet', { birdnetUrl })} />
       ) : picker === 'navShortcut' ? (
         <div className="grid grid-cols-1 gap-2 pb-2 sm:grid-cols-2">
           {NAV_SHORTCUT_TARGETS.map((item) => (
@@ -200,7 +196,6 @@ export function AddTileSheet({
                             type === 'list' ||
                             type === 'news' ||
                             type === 'camera' ||
-                            type === 'birdnet' ||
                             type === 'navShortcut'
                               ? setPicker(type)
                               : place(type)
@@ -347,38 +342,6 @@ function CameraPicker({ onPick }: { onPick: (cameraId: string) => void }) {
           Add camera & place tile
         </BigButton>
       </div>
-    </div>
-  )
-}
-
-function BirdNetPicker({ onPick }: { onPick: (url: string) => void }) {
-  const pushToast = useToasts((s) => s.push)
-  const [url, setUrl] = useState('')
-  const [testing, setTesting] = useState(false)
-
-  const testAndAdd = async (): Promise<void> => {
-    setTesting(true)
-    try {
-      // the service normalizes (e.g. strips /ui/dashboard) and returns the origin to persist
-      const result = await ipcInvoke('birdnet:getDetections', { url: url.trim() })
-      onPick(result.url)
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Could not reach BirdNET-Go')
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
-      <FieldLabel>BirdNET-Go address</FieldLabel>
-      <OskInput value={url} onChange={setUrl} placeholder="http://192.168.0.208:8080" />
-      <p className="text-sm font-semibold text-ink-faint">
-        Enter your BirdNET-Go web address on the LAN. The dashboard URL is fine — we'll trim it.
-      </p>
-      <BigButton onClick={() => void testAndAdd()} disabled={!/^https?:\/\/.+/i.test(url.trim()) || testing}>
-        {testing ? 'Testing…' : 'Test & place tile'}
-      </BigButton>
     </div>
   )
 }

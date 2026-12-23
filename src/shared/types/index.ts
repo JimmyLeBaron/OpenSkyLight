@@ -209,7 +209,6 @@ export type BuiltinHomeTileType =
   | 'photo'
   | 'news'
   | 'camera'
-  | 'birdnet'
   | 'timer'
   | 'templeGoal'
   | 'scriptureStudy'
@@ -226,8 +225,6 @@ export interface HomeTileConfig {
   feedId?: string
   /** 'camera' tiles: which configured camera to stream */
   cameraId?: string
-  /** 'birdnet' tiles: the BirdNET-Go base URL on the LAN */
-  birdnetUrl?: string
   /** 'navShortcut' tiles: which screen or modal to open */
   target?: NavShortcutTarget
   /** Optional hex accent color (#RRGGBB) for soft-tinted tile styling */

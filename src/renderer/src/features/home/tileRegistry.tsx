@@ -9,7 +9,6 @@ import {
 import type { TileSpec } from '@shared/home'
 import {
   BargainFindsTile,
-  BirdNetTile,
   CameraTile,
   TimerTile,
   ChoresProgressTile,
@@ -48,7 +47,7 @@ export const TILE_APP_GROUPS: readonly TileAppGroupMeta[] = [
   { id: 'goals', label: 'Family Goals & Gratitude', subtitle: 'Temple goal, scripture study, and gratitude tree' },
   { id: 'chores', label: 'Chores, Lists & Deals', subtitle: 'Chores, star balances, lists, and bargain finds' },
   { id: 'kitchen', label: 'Meals & Kitchen', subtitle: 'Meal plan and countdown timers' },
-  { id: 'media', label: 'Media & Smart Home', subtitle: 'Photos, news, cameras, and BirdNET-Go' },
+  { id: 'media', label: 'Media & Smart Home', subtitle: 'Photos, news, and cameras' },
   { id: 'navigation', label: 'Navigation & Utilities', subtitle: 'App shortcuts, weather, and clock' }
 ] as const
 
@@ -137,12 +136,6 @@ export const TILE_REGISTRY: Record<BuiltinHomeTileType, TileMeta> = {
     description: 'Live view from an IP camera (RTSP)',
     group: 'media',
     component: CameraTile
-  },
-  birdnet: {
-    label: 'Birds',
-    description: 'Recent detections from your BirdNET-Go',
-    group: 'media',
-    component: BirdNetTile
   },
   timer: {
     label: 'Timers',

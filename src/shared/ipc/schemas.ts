@@ -95,7 +95,6 @@ const builtinTileTypeSchema = z.enum([
   'photo',
   'news',
   'camera',
-  'birdnet',
   'timer',
   'templeGoal',
   'scriptureStudy',
@@ -118,7 +117,6 @@ const homeTileSchema = z.object({
       listId: z.string().min(1).max(200).optional(),
       feedId: z.string().min(1).max(200).optional(),
       cameraId: z.string().min(1).max(200).optional(),
-      birdnetUrl: z.string().min(1).max(200).optional(),
       target: z.enum(['calendar', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes', 'settings']).optional(),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
     })
@@ -126,14 +124,6 @@ const homeTileSchema = z.object({
 })
 
 export const rssFeedSchema = z.object({ feedId: z.string().min(1).max(40) })
-
-export const birdnetUrlSchema = z.object({
-  url: z
-    .string()
-    .trim()
-    .max(500)
-    .regex(/^https?:\/\/.+/i, 'Must be an http:// or https:// URL')
-})
 
 export const cameraAddSchema = z.object({
   name: z.string().trim().min(1).max(60),
