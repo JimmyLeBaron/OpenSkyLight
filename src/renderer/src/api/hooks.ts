@@ -650,6 +650,10 @@ export function usePushInvalidation(): void {
       if (domain === 'extensions') {
         void queryClient.invalidateQueries({ queryKey: ['extensions'] })
       }
+      if (domain?.startsWith('ext:')) {
+        const extId = domain.slice(4)
+        if (extId) void queryClient.invalidateQueries({ queryKey: ['ext', extId] })
+      }
       if (domain === 'gratitude') {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })

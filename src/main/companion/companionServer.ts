@@ -13,7 +13,8 @@ const MAX_WALLPAPER_BODY_BYTES = 16 * 1024 * 1024
 const LARGE_BODY_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'gratitude:createLeaf',
   'bargains:create',
-  'bargains:update'
+  'bargains:update',
+  'extensions:invoke'
 ])
 const AUTH_FAIL_LIMIT = 30 // failures per IP per minute → 429
 const AUTH_FAIL_WINDOW_MS = 60_000

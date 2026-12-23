@@ -5,9 +5,23 @@ import { create } from 'zustand'
 import type { InstalledExtensionDto } from '@shared/extensions'
 import type { CalendarViewKind, HomeTile } from '@shared/types'
 import { ipcInvoke } from '../api/client'
-import { useExtensions, usePeople, useSettings } from '../api/hooks'
-import { useUi } from '../stores/uiStore'
-import { BigButton, FieldLabel, Toggle } from '../components/ui'
+import { useAuthStatus, useExtensions, usePeople, useSettings } from '../api/hooks'
+import { useToasts } from '../stores/toastStore'
+import { useUi, ZONE } from '../stores/uiStore'
+import { textOn } from '../lib/format'
+import { BigButton, Dialog, FieldLabel, IconButton, SegmentedControl, Sheet, Toggle } from '../components/ui'
+import { OskInput, OskTextarea } from '../components/Osk'
+import { PinDialog } from '../components/PinDialog'
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+  XIcon
+} from '../components/icons'
 
 export interface ExtensionTileComponentProps {
   tile: HomeTile
@@ -78,6 +92,32 @@ function useExtensionQuery<T = unknown>(
   })
 }
 
+function useExtensionMutation<TInput = unknown, TOutput = unknown>(
+  extensionId: string,
+  method: string,
+  opts?: { invalidate?: boolean; onSuccess?: (data: TOutput) => void }
+) {
+  const qc = useQueryClient()
+  return useMutation<TOutput, Error, TInput>({
+    mutationFn: (input) =>
+      ipcInvoke('extensions:invoke', { extensionId, method, payload: input }) as Promise<TOutput>,
+    onSuccess: (data) => {
+      if (opts?.invalidate !== false) {
+        void qc.invalidateQueries({ queryKey: ['ext', extensionId] })
+      }
+      opts?.onSuccess?.(data)
+    },
+    onError: (err) => useToasts.getState().push(err.message)
+  })
+}
+
+function useInvalidateExtension(extensionId: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: ['ext', extensionId] })
+  }
+}
+
 function useExtensionSettings(extensionId: string) {
   const qc = useQueryClient()
   const query = useQuery({
@@ -105,9 +145,14 @@ export interface OslRendererSdk {
   jsxRuntime: typeof jsxRuntime
   invoke: <T = unknown>(extensionId: string, method: string, payload?: unknown) => Promise<T>
   useExtensionQuery: typeof useExtensionQuery
+  useExtensionMutation: typeof useExtensionMutation
+  useInvalidateExtension: typeof useInvalidateExtension
   useExtensionSettings: typeof useExtensionSettings
   usePeople: typeof usePeople
   useSettings: typeof useSettings
+  useAuthStatus: typeof useAuthStatus
+  verifyPin: (pin: string) => Promise<{ valid: boolean }>
+  pushToast: (msg: string) => void
   navigate: (view: CalendarViewKind) => void
   register: (extensionId: string, def: ExtensionRendererDefinition) => void
   ui: {
@@ -116,6 +161,27 @@ export interface OslRendererSdk {
     BigButton: typeof BigButton
     FieldLabel: typeof FieldLabel
     Toggle: typeof Toggle
+    Dialog: typeof Dialog
+    Sheet: typeof Sheet
+    IconButton: typeof IconButton
+    SegmentedControl: typeof SegmentedControl
+    OskInput: typeof OskInput
+    OskTextarea: typeof OskTextarea
+    PinDialog: typeof PinDialog
+  }
+  icons: {
+    ChevronLeftIcon: typeof ChevronLeftIcon
+    ChevronRightIcon: typeof ChevronRightIcon
+    PlusIcon: typeof PlusIcon
+    XIcon: typeof XIcon
+    CheckIcon: typeof CheckIcon
+    TrashIcon: typeof TrashIcon
+    PencilIcon: typeof PencilIcon
+    LockIcon: typeof LockIcon
+  }
+  format: {
+    textOn: typeof textOn
+    ZONE: typeof ZONE
   }
 }
 
@@ -136,9 +202,14 @@ export function initExtensionSdk(): void {
     invoke: <T = unknown,>(extensionId: string, method: string, payload?: unknown) =>
       ipcInvoke('extensions:invoke', { extensionId, method, payload }) as Promise<T>,
     useExtensionQuery,
+    useExtensionMutation,
+    useInvalidateExtension,
     useExtensionSettings,
     usePeople,
     useSettings,
+    useAuthStatus,
+    verifyPin: (pin: string) => ipcInvoke('auth:verifyPin', { pin }),
+    pushToast: (msg: string) => useToasts.getState().push(msg),
     navigate: (view) => useUi.getState().setView(view),
     register: (extensionId, def) => useExtensionRegistry.getState().register(extensionId, def),
     ui: {
@@ -146,7 +217,28 @@ export function initExtensionSdk(): void {
       Placeholder: SdkPlaceholder,
       BigButton,
       FieldLabel,
-      Toggle
+      Toggle,
+      Dialog,
+      Sheet,
+      IconButton,
+      SegmentedControl,
+      OskInput,
+      OskTextarea,
+      PinDialog
+    },
+    icons: {
+      ChevronLeftIcon,
+      ChevronRightIcon,
+      PlusIcon,
+      XIcon,
+      CheckIcon,
+      TrashIcon,
+      PencilIcon,
+      LockIcon
+    },
+    format: {
+      textOn,
+      ZONE
     }
   }
 }

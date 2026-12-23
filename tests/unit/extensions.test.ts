@@ -173,6 +173,10 @@ describe('extensions framework', () => {
           dataDir: ctx.dataDir
         }), { companion: true });
         ctx.ipc.handle('kioskOnly', () => ({ ok: true }));
+        ctx.ipc.handle('notify', () => {
+          ctx.broadcast();
+          return { notified: true };
+        });
       };
     `
     const zipBuf = buildTestZip([
@@ -232,6 +236,11 @@ describe('extensions framework', () => {
 
     expect(await mgr.invoke('hello-ext', 'kioskOnly', undefined, 'kiosk')).toEqual({ ok: true })
     await expect(mgr.invoke('hello-ext', 'kioskOnly', undefined, 'companion')).rejects.toThrow(/companion/i)
+
+    // ctx.broadcast emits push:dataChanged scoped to ext:<id>
+    broadcast.mockClear()
+    expect(await mgr.invoke('hello-ext', 'notify', undefined, 'kiosk')).toEqual({ notified: true })
+    expect(broadcast).toHaveBeenCalledWith('push:dataChanged', { domain: 'ext:hello-ext' })
 
     // Safe asset serving blocks traversal
     expect(mgr.readAsset('hello-ext', 'renderer.js')?.content.toString('utf8')).toBe('// renderer')

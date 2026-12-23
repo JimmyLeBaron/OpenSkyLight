@@ -1,6 +1,6 @@
 import React, { Component, type ComponentType, type ReactNode, useEffect } from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import type { InstalledExtensionDto } from '@shared/extensions'
 import { rpc } from '../api/client'
@@ -46,11 +46,56 @@ function useCompanionExtensionQuery<T = unknown>(
   })
 }
 
+function useCompanionExtensionMutation<TInput = unknown, TOutput = unknown>(
+  extensionId: string,
+  method: string,
+  opts?: { invalidate?: boolean; onSuccess?: (data: TOutput) => void }
+) {
+  const qc = useQueryClient()
+  return useMutation<TOutput, Error, TInput>({
+    mutationFn: (input) =>
+      rpc('extensions:invoke', { extensionId, method, payload: input }) as Promise<TOutput>,
+    onSuccess: (data) => {
+      if (opts?.invalidate !== false) {
+        void qc.invalidateQueries({ queryKey: ['companionExt', extensionId] })
+      }
+      opts?.onSuccess?.(data)
+    }
+  })
+}
+
+function useInvalidateCompanionExtension(extensionId: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: ['companionExt', extensionId] })
+  }
+}
+
+function useCompanionPeople() {
+  return useQuery({
+    queryKey: ['companionPeople'],
+    queryFn: () => rpc('people:list', undefined),
+    staleTime: 60_000
+  })
+}
+
+function useCompanionSettings() {
+  return useQuery({
+    queryKey: ['companionSettings'],
+    queryFn: () => rpc('settings:getAll', undefined),
+    staleTime: 60_000
+  })
+}
+
 export interface OslCompanionSdk {
   React: typeof React
   jsxRuntime: typeof jsxRuntime
   invoke: <T = unknown>(extensionId: string, method: string, payload?: unknown) => Promise<T>
   useExtensionQuery: typeof useCompanionExtensionQuery
+  useExtensionMutation: typeof useCompanionExtensionMutation
+  useInvalidateExtension: typeof useInvalidateCompanionExtension
+  usePeople: typeof useCompanionPeople
+  useSettings: typeof useCompanionSettings
   register: (extensionId: string, def: CompanionExtensionDefinition) => void
 }
 
@@ -71,6 +116,10 @@ export function initCompanionExtensionSdk(): void {
     invoke: <T = unknown,>(extensionId: string, method: string, payload?: unknown) =>
       rpc('extensions:invoke', { extensionId, method, payload }) as Promise<T>,
     useExtensionQuery: useCompanionExtensionQuery,
+    useExtensionMutation: useCompanionExtensionMutation,
+    useInvalidateExtension: useInvalidateCompanionExtension,
+    usePeople: useCompanionPeople,
+    useSettings: useCompanionSettings,
     register: (extensionId, def) => useCompanionExtensionRegistry.getState().register(extensionId, def)
   }
 }

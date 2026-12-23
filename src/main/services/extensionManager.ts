@@ -55,6 +55,7 @@ export interface ExtensionMainContext {
     getAll(): AppSettings
   }
   fetch: typeof fetch
+  broadcast: () => void
   log: (...args: unknown[]) => void
 }
 
@@ -135,7 +136,7 @@ export function createExtensionManager(deps: {
   dataRootDir: string
   settings: SettingsService
   people: PeopleService
-  broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' | 'settings' }) => void
+  broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' | 'settings' | `ext:${string}` }) => void
   fetchFn?: typeof fetch
   registerProtocol?: boolean
 }) {
@@ -343,6 +344,7 @@ export function createExtensionManager(deps: {
         getAll: () => settings.getAll()
       },
       fetch: fetchFn,
+      broadcast: () => broadcast('push:dataChanged', { domain: `ext:${manifest.id}` }),
       log: (...args: unknown[]) => console.log(`[ext:${manifest.id}]`, ...args)
     }
 
