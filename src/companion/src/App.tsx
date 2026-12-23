@@ -16,14 +16,11 @@ import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
 import { AgendaPage } from './pages/AgendaPage'
-import { GoalsPage } from './pages/GoalsPage'
-import { GratitudePage } from './pages/GratitudePage'
-import { BargainsPage } from './pages/BargainsPage'
 import { PhotosPage } from './pages/PhotosPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type BuiltinTabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'photos' | 'agenda' | 'settings'
+type BuiltinTabId = 'lists' | 'meals' | 'chores' | 'photos' | 'agenda' | 'settings'
 type TabId = BuiltinTabId | `ext:${string}:${string}`
 
 function TabIcon({ id }: { id: TabId }): ReactNode {
@@ -48,27 +45,6 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-        </svg>
-      )
-    case 'goals':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="12" cy="12" r="4" />
-        </svg>
-      )
-    case 'gratitude':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-        </svg>
-      )
-    case 'bargains':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
-          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-          <line x1="7" y1="7" x2="7.01" y2="7" />
         </svg>
       )
     case 'photos':
@@ -106,9 +82,6 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'lists', label: 'Lists' },
   { id: 'meals', label: 'Meals' },
   { id: 'chores', label: 'Chores' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'gratitude', label: 'Tree' },
-  { id: 'bargains', label: 'Deals' },
   { id: 'photos', label: 'Photos' },
   { id: 'agenda', label: 'Agenda' },
   { id: 'settings', label: 'Settings' }
@@ -154,12 +127,6 @@ export default function App() {
         return visibleTabs.recipes !== false
       case 'chores':
         return visibleTabs.chores !== false
-      case 'goals':
-        return visibleTabs.goals !== false
-      case 'gratitude':
-        return visibleTabs.gratitude !== false
-      case 'bargains':
-        return visibleTabs.bargains !== false
       case 'photos':
       case 'agenda':
       case 'settings':
@@ -192,11 +159,7 @@ export default function App() {
       <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2.5" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
         <div className="min-w-0 flex flex-col">
           <h1 className="truncate font-display text-2xl font-semibold leading-tight">
-            {tab === 'gratitude'
-              ? 'Gratitude Tree'
-              : tab === 'bargains'
-                ? 'Bargain Finds'
-                : extTabs.find((t) => t.id === tab)?.extName ?? TABS.find((t) => t.id === tab)?.label}
+            {extTabs.find((t) => t.id === tab)?.extName ?? TABS.find((t) => t.id === tab)?.label}
           </h1>
           <span className="whitespace-nowrap text-xs font-bold text-ink-faint">
             {DateTime.now().toFormat('ccc, LLL d')}
@@ -228,9 +191,6 @@ export default function App() {
           {tab === 'lists' && <ListsPage />}
           {tab === 'meals' && <MealsPage />}
           {tab === 'chores' && <ChoresPage />}
-          {tab === 'goals' && <GoalsPage />}
-          {tab === 'gratitude' && <GratitudePage />}
-          {tab === 'bargains' && <BargainsPage />}
           {tab === 'photos' && <PhotosPage />}
           {tab === 'agenda' && <AgendaPage />}
           {tab === 'settings' && <SettingsPage />}

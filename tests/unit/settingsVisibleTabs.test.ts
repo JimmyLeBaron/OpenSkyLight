@@ -31,9 +31,6 @@ describe('visibleTabs settings', () => {
     expect(DEFAULT_SETTINGS.visibleTabs).toEqual({
       chores: true,
       lists: true,
-      goals: true,
-      gratitude: true,
-      bargains: true,
       recipes: true
     })
     expect(settings.getAll().visibleTabs).toEqual(DEFAULT_SETTINGS.visibleTabs)
@@ -44,7 +41,7 @@ describe('visibleTabs settings', () => {
     const next = {
       ...DEFAULT_SETTINGS.visibleTabs,
       lists: false,
-      gratitude: false
+      chores: false
     }
     const updated = settings.set({ visibleTabs: next })
     expect(updated.visibleTabs).toEqual(next)
@@ -61,9 +58,6 @@ describe('visibleTabs settings', () => {
     expect(loaded).toEqual({
       chores: true,
       lists: false,
-      goals: true,
-      gratitude: true,
-      bargains: true,
       recipes: true
     })
 

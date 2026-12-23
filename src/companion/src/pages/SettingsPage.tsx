@@ -17,9 +17,6 @@ type CompanionSettingsTab =
   | 'family'
   | 'calendars'
   | 'recipes'
-  | 'familyHub'
-  | 'goals'
-  | 'gratitude'
   | 'extensions'
 
 const COMPANION_SETTINGS_TABS: { id: CompanionSettingsTab; label: string }[] = [
@@ -27,9 +24,6 @@ const COMPANION_SETTINGS_TABS: { id: CompanionSettingsTab; label: string }[] = [
   { id: 'family', label: 'Family' },
   { id: 'calendars', label: 'Calendars' },
   { id: 'recipes', label: 'Recipes' },
-  { id: 'familyHub', label: 'Family Hub' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'gratitude', label: 'Gratitude' },
   { id: 'extensions', label: 'Extensions' }
 ]
 
@@ -77,10 +71,6 @@ export function SettingsPage() {
   const { data: mealSyncStatus } = useQuery({
     queryKey: ['mealSyncStatus'],
     queryFn: () => rpc('meals:getSyncStatus', undefined)
-  })
-  const { data: familyHubStatus } = useQuery({
-    queryKey: ['familyHubStatus'],
-    queryFn: () => rpc('familyHub:getStatus', undefined)
   })
   const { data: extensions = [] } = useQuery({
     queryKey: ['companionExtensions'],
@@ -245,44 +235,6 @@ export function SettingsPage() {
               onNotify={setStatusMsg}
               onRefresh={() => invalidate(['mealSyncStatus'])}
             />
-          </>
-        )}
-
-        {tab === 'familyHub' && (
-          <FamilyHubPhoneSection
-            status={familyHubStatus ?? null}
-            onNotify={setStatusMsg}
-            onRefresh={() => invalidate(['familyHubStatus', 'templeMonth', 'gratitudeHouseholds', 'gratitudeTree'])}
-          />
-        )}
-
-        {tab === 'goals' && (
-          <GoalsPhoneSection
-            status={familyHubStatus ?? null}
-            onOpenFamilyHub={() => setTab('familyHub')}
-          />
-        )}
-
-        {tab === 'gratitude' && settings && (
-          <>
-            <GratitudePhoneSection
-              gratitude={settings.gratitude ?? { shareWithFamily: true, pinGateAdd: false }}
-              onSave={(gratitude) => patchSettings.mutate({ gratitude })}
-            />
-            {(settings.gratitude?.shareWithFamily ?? true) && familyHubStatus && !familyHubStatus.connected && (
-              <section className="rounded-2xl border-2 border-ember-soft bg-card p-4 shadow-card">
-                <p className="mb-3 text-sm font-bold text-ink">
-                  Connect to Family Hub to share your Gratitude Tree with extended family.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setTab('familyHub')}
-                  className="pressable min-h-11 rounded-xl bg-ember px-4 text-sm font-extrabold text-white"
-                >
-                  Connect Family Hub
-                </button>
-              </section>
-            )}
           </>
         )}
 
@@ -468,9 +420,6 @@ function DisplaySection({
 const COMPANION_NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string }[] = [
   { id: 'chores', label: 'Chores', description: 'Daily chores and star rewards' },
   { id: 'lists', label: 'Lists', description: 'Household shopping and to-do lists' },
-  { id: 'goals', label: 'Goals', description: 'Temple attendance and scripture study' },
-  { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves and recordings' },
-  { id: 'bargains', label: 'Deals', description: 'Shared grocery store bargain finds' },
   { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
 ]
 
@@ -720,52 +669,6 @@ function RecipesAppPhoneSection({
         )}
       </div>
     </section>
-  )
-}
-
-function GoalsPhoneSection({
-  status,
-  onOpenFamilyHub
-}: {
-  status: {
-    connected: boolean
-    groupName: string | null
-    displayName: string | null
-  } | null
-  onOpenFamilyHub: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-4">
-      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold">Shared Temple Attendance</h2>
-          <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs font-extrabold text-ink-soft">
-            {status?.connected ? status.groupName ?? 'Connected' : 'Not connected'}
-          </span>
-        </div>
-        <p className="mb-3 text-sm font-semibold text-ink-soft">
-          {status?.connected
-            ? `Household "${status.displayName}" is connected. Temple attendance stays strictly anonymous.`
-            : 'Connect to Family Hub to join your extended family’s anonymous monthly Temple attendance goal.'}
-        </p>
-        <button
-          type="button"
-          onClick={onOpenFamilyHub}
-          className={`pressable min-h-11 rounded-xl px-4 text-sm font-extrabold ${
-            status?.connected ? 'bg-paper-deep text-ink' : 'bg-ember text-white'
-          }`}
-        >
-          {status?.connected ? 'Manage Family Hub' : 'Connect Family Hub'}
-        </button>
-      </section>
-
-      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
-        <h2 className="mb-1 font-display text-lg font-semibold">Scripture Study</h2>
-        <p className="text-sm font-semibold text-ink-soft">
-          Monthly Temple goals and local Scripture Study rows are managed directly in the Goals tab.
-        </p>
-      </section>
-    </div>
   )
 }
 
@@ -1743,200 +1646,6 @@ function FamilyPhoneSection({
           Add Family Member
         </button>
       </form>
-    </section>
-  )
-}
-
-function GratitudePhoneSection({
-  gratitude,
-  onSave
-}: {
-  gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
-  onSave: (next: { shareWithFamily: boolean; pinGateAdd: boolean }) => void
-}) {
-  return (
-    <section className="rounded-card bg-card p-4 shadow-card">
-      <h2 className="mb-3 font-display text-lg font-semibold">Gratitude Tree</h2>
-      <div className="flex flex-col gap-3">
-        <label className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-extrabold text-ink">Share with extended family</div>
-            <div className="text-xs font-semibold text-ink-soft">
-              Siblings can view and listen to your tree (read-only).
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            checked={gratitude.shareWithFamily}
-            onChange={(e) => onSave({ ...gratitude, shareWithFamily: e.target.checked })}
-            className="h-6 w-6 accent-ember"
-          />
-        </label>
-        <label className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-extrabold text-ink">Require Parent PIN to add leaves</div>
-            <div className="text-xs font-semibold text-ink-soft">
-              Parents can unlock the kiosk quietly from this phone.
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            checked={gratitude.pinGateAdd}
-            onChange={(e) => onSave({ ...gratitude, pinGateAdd: e.target.checked })}
-            className="h-6 w-6 accent-ember"
-          />
-        </label>
-      </div>
-    </section>
-  )
-}
-
-function FamilyHubPhoneSection({
-  status,
-  onNotify,
-  onRefresh
-}: {
-  status: {
-    connected: boolean
-    serverUrl: string
-    groupName: string | null
-    displayName: string | null
-    lastError: string | null
-  } | null
-  onNotify: (msg: string) => void
-  onRefresh: () => void
-}) {
-  const [serverUrl, setServerUrl] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [editName, setEditName] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-
-  const join = useMutation({
-    mutationFn: (input: { serverUrl: string; inviteCode: string; displayName: string }) =>
-      rpc('familyHub:join', input),
-    onSuccess: () => {
-      setErr(null)
-      setInviteCode('')
-      setDisplayName('')
-      onRefresh()
-      onNotify('Joined Family Hub.')
-    },
-    onError: (e) => setErr(e instanceof Error ? e.message : 'Could not join Family Hub')
-  })
-
-  const rename = useMutation({
-    mutationFn: (name: string) => rpc('familyHub:updateDisplayName', { displayName: name }),
-    onSuccess: () => {
-      setErr(null)
-      setEditName('')
-      onRefresh()
-      onNotify('Household name updated.')
-    },
-    onError: (e) => setErr(e instanceof Error ? e.message : 'Rename failed')
-  })
-
-  const disconnect = useMutation({
-    mutationFn: () => rpc('familyHub:disconnect', undefined),
-    onSuccess: () => {
-      setErr(null)
-      onRefresh()
-      onNotify('Disconnected from Family Hub.')
-    }
-  })
-
-  return (
-    <section className="rounded-card bg-card p-4 shadow-card">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold">Family Hub</h2>
-        <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-sm font-extrabold text-ink-soft">
-          {status?.connected ? status.groupName ?? 'Connected' : 'Not connected'}
-        </span>
-      </div>
-      <p className="mb-3 text-sm font-semibold text-ink-soft">
-        Shared extended-family connection for Temple Attendance goals (strictly anonymous) and future shared features.
-      </p>
-      {(err || status?.lastError) && (
-        <p className="mb-2 text-sm font-bold text-ember-deep">{err ?? status?.lastError}</p>
-      )}
-
-      {status?.connected ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-bold text-ink">
-            Household: <span className="font-extrabold">{status.displayName}</span>
-          </p>
-          <p className="text-sm font-semibold text-ink-faint">{status.serverUrl}</p>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!editName.trim()) return
-              rename.mutate(editName.trim())
-            }}
-          >
-            <input
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              placeholder="New household name"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm font-semibold"
-            />
-            <button
-              type="submit"
-              disabled={!editName.trim() || rename.isPending}
-              className="pressable rounded-xl bg-paper-deep px-3 py-2 text-xs font-extrabold text-ink disabled:opacity-40"
-            >
-              Rename
-            </button>
-          </form>
-          <button
-            type="button"
-            onClick={() => disconnect.mutate()}
-            disabled={disconnect.isPending}
-            className="pressable mt-1 self-start rounded-xl border border-line px-3 py-1.5 text-xs font-extrabold text-ink-soft"
-          >
-            Disconnect
-          </button>
-        </div>
-      ) : (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!serverUrl.trim() || !inviteCode.trim() || !displayName.trim()) return
-            join.mutate({
-              serverUrl: serverUrl.trim(),
-              inviteCode: inviteCode.trim(),
-              displayName: displayName.trim()
-            })
-          }}
-        >
-          <input
-            value={serverUrl}
-            onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="https://hub.example.com"
-            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
-          />
-          <input
-            value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value)}
-            placeholder="Invite code (e.g. FAMILY-2026)"
-            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
-          />
-          <input
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="Household name (e.g. The Smiths)"
-            className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm font-semibold"
-          />
-          <button
-            type="submit"
-            disabled={!serverUrl.trim() || !inviteCode.trim() || !displayName.trim() || join.isPending}
-            className="pressable min-h-11 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-40"
-          >
-            {join.isPending ? 'Joining…' : 'Join Family Hub'}
-          </button>
-        </form>
-      )}
     </section>
   )
 }

@@ -19,14 +19,12 @@ import {
   HomeIcon,
   ImageIcon,
   SunIcon,
-  TargetIcon,
   XIcon
 } from '../../components/icons'
 import { buildExtensionTileSpecs, TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGroup } from './tileRegistry'
 
 const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
   calendar: CalendarIcon,
-  goals: TargetIcon,
   chores: CheckSquareIcon,
   kitchen: SunIcon,
   media: ImageIcon,

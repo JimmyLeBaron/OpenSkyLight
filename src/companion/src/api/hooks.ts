@@ -1,11 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type {
-  BargainCreateInput,
-  BargainUpdateInput,
-  ChoreCreateInput,
-  ChoreUpdateInput,
-  GratitudeCreateInput
-} from '@shared/types'
+import type { ChoreCreateInput, ChoreUpdateInput } from '@shared/types'
 import { rpc } from './client'
 
 /** Phone tabs get suspended constantly — focus/reconnect refetch is the real
@@ -97,92 +91,6 @@ export function useChoreMutations() {
   }
 }
 
-export function useFamilyHubStatus() {
-  return useQuery({
-    queryKey: ['familyHubStatus'],
-    queryFn: () => rpc('familyHub:getStatus', undefined),
-    ...LIVE
-  })
-}
-
-export function useFamilyHubMutations() {
-  const keys = [['familyHubStatus'], ['templeMonth']]
-  return {
-    join: useInvalidatingMutation(
-      (input: { serverUrl: string; inviteCode: string; displayName: string }) =>
-        rpc('familyHub:join', input),
-      keys
-    ),
-    updateDisplayName: useInvalidatingMutation(
-      (input: { displayName: string }) => rpc('familyHub:updateDisplayName', input),
-      [['familyHubStatus']]
-    ),
-    disconnect: useInvalidatingMutation(() => rpc('familyHub:disconnect', undefined), keys)
-  }
-}
-
-export function useTempleMonth(month: string) {
-  return useQuery({
-    queryKey: ['templeMonth', month],
-    queryFn: () => rpc('goals:getTempleMonth', { month }),
-    ...LIVE
-  })
-}
-
-export function useTempleMutations() {
-  const keys = [['templeMonth'], ['familyHubStatus']]
-  return {
-    setGoal: useInvalidatingMutation(
-      (input: { month: string; targetCount: number }) => rpc('goals:setTempleGoal', input),
-      keys
-    ),
-    adjustCount: useInvalidatingMutation(
-      (input: { month: string; delta: 1 | -1 }) => rpc('goals:adjustTempleCount', input),
-      keys
-    )
-  }
-}
-
-export function useScriptureTracks() {
-  return useQuery({
-    queryKey: ['scriptureTracks'],
-    queryFn: () => rpc('goals:listScriptureTracks', undefined),
-    ...LIVE
-  })
-}
-
-export function useScriptureMonth(month: string) {
-  return useQuery({
-    queryKey: ['scriptureMonth', month],
-    queryFn: () => rpc('goals:getScriptureMonth', { month }),
-    ...LIVE
-  })
-}
-
-export function useScriptureMutations() {
-  const keys = [['scriptureTracks'], ['scriptureMonth']]
-  return {
-    createTrack: useInvalidatingMutation(
-      (input: { label: string; personId?: string | null; color?: string }) =>
-        rpc('goals:createScriptureTrack', input),
-      keys
-    ),
-    updateTrack: useInvalidatingMutation(
-      (input: { id: string; label?: string; color?: string; active?: boolean; sortOrder?: number }) =>
-        rpc('goals:updateScriptureTrack', input),
-      keys
-    ),
-    deleteTrack: useInvalidatingMutation(
-      (input: { id: string }) => rpc('goals:deleteScriptureTrack', input),
-      keys
-    ),
-    toggleLog: useInvalidatingMutation(
-      (input: { trackId: string; date: string }) => rpc('goals:toggleScriptureLog', input),
-      [['scriptureMonth']]
-    )
-  }
-}
-
 export function useAuthStatus() {
   return useQuery({
     queryKey: ['authStatus'],
@@ -197,83 +105,5 @@ export function useAuthMutations() {
   return {
     verifyPin: useInvalidatingMutation((input: { pin: string }) => rpc('auth:verifyPin', input), keys),
     lock: useInvalidatingMutation(() => rpc('auth:lock', undefined), keys)
-  }
-}
-
-export function useGratitudeHouseholds(year: number) {
-  return useQuery({
-    queryKey: ['gratitudeHouseholds', year],
-    queryFn: () => rpc('gratitude:listHouseholds', { year }),
-    ...LIVE
-  })
-}
-
-export function useGratitudeTree(householdId: string | null, year: number) {
-  return useQuery({
-    queryKey: ['gratitudeTree', householdId ?? 'local', year],
-    queryFn: () => rpc('gratitude:getTree', { householdId: householdId ?? undefined, year }),
-    ...LIVE
-  })
-}
-
-export function useGratitudeMedia(leafId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ['gratitudeMedia', leafId],
-    queryFn: () => rpc('gratitude:getMedia', { leafId: leafId! }),
-    enabled: enabled && leafId !== null,
-    staleTime: 5 * 60_000
-  })
-}
-
-export function useGratitudeMutations() {
-  const keys = [['gratitudeTree'], ['gratitudeHouseholds']]
-  return {
-    createLeaf: useInvalidatingMutation(
-      (input: GratitudeCreateInput) => rpc('gratitude:createLeaf', input),
-      keys
-    ),
-    deleteLeaf: useInvalidatingMutation(
-      (input: { id: string }) => rpc('gratitude:deleteLeaf', input),
-      keys
-    )
-  }
-}
-
-export function useBargains() {
-  return useQuery({
-    queryKey: ['bargains'],
-    queryFn: () => rpc('bargains:list', undefined),
-    ...LIVE
-  })
-}
-
-export function useBargainPhoto(postId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ['bargainPhoto', postId],
-    queryFn: () => rpc('bargains:getPhoto', { postId: postId! }),
-    enabled: enabled && postId !== null,
-    staleTime: 5 * 60_000
-  })
-}
-
-export function useBargainMutations() {
-  const keys = [['bargains']]
-  return {
-    create: useInvalidatingMutation(
-      (input: BargainCreateInput) => rpc('bargains:create', input),
-      keys
-    ),
-    update: useInvalidatingMutation(
-      (input: BargainUpdateInput) => rpc('bargains:update', input),
-      keys
-    ),
-    markEnded: useInvalidatingMutation(
-      (input: { id: string }) => rpc('bargains:markEnded', input),
-      keys
-    ),
-    remove: useInvalidatingMutation(
-      (input: { id: string }) => rpc('bargains:delete', input),
-      keys
-    )
   }
 }

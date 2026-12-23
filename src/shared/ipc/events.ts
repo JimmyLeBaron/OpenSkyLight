@@ -9,10 +9,6 @@ export type MainPushEvents = {
       | 'lists'
       | 'meals'
       | 'chores'
-      | 'goals'
-      | 'familyHub'
-      | 'gratitude'
-      | 'bargains'
       | 'screensaver'
       | 'extensions'
   }

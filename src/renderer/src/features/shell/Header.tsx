@@ -25,9 +25,6 @@ function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 
   if (
     view === 'home' ||
     view === 'lists' ||
-    view === 'goals' ||
-    view === 'gratitude' ||
-    view === 'bargains' ||
     view === 'recipes' ||
     isExtensionView(view)
   )
@@ -44,7 +41,7 @@ function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 
     : `${start.toFormat('LLL d')} – ${end.toFormat('LLL d')}`
 }
 
-type TopNavTab = 'home' | 'calendar' | 'chores' | 'lists' | 'goals' | 'gratitude' | 'bargains'
+type TopNavTab = 'home' | 'calendar' | 'chores' | 'lists'
 
 function PeriodNav({
   view,
@@ -198,10 +195,7 @@ export function Header() {
               { value: 'home', label: 'Home' },
               { value: 'calendar', label: 'Calendar' },
               { value: 'chores', label: 'Chores' },
-              { value: 'lists', label: 'Lists' },
-              { value: 'goals', label: 'Goals' },
-              { value: 'gratitude', label: 'Tree' },
-              { value: 'bargains', label: 'Deals' }
+              { value: 'lists', label: 'Lists' }
             ] as { value: TopNavTab; label: string }[]
           )
             .filter((opt) =>

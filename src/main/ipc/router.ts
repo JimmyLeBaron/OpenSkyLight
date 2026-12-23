@@ -29,10 +29,6 @@ import type { Updater } from '../updater'
 import type { RssService } from '../services/rssService'
 import type { CameraService } from '../services/cameraService'
 import type { CompanionServer } from '../companion/companionServer'
-import type { FamilyHubService } from '../services/familyHubService'
-import type { GoalsService } from '../services/goalsService'
-import type { GratitudeService } from '../services/gratitudeService'
-import type { BargainsService } from '../services/bargainsService'
 import type { ExtensionManager } from '../services/extensionManager'
 import type { HomeBackgroundService } from '../services/homeBackgroundService'
 
@@ -58,10 +54,6 @@ export interface Services {
   rss: RssService
   camera: CameraService
   companion: CompanionServer
-  familyHub: FamilyHubService
-  goals: GoalsService
-  gratitude: GratitudeService
-  bargains: BargainsService
   extensions: ExtensionManager
   homeBackground: HomeBackgroundService
 }
@@ -105,10 +97,6 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'meals:setMealieToken',
   'meals:connectPaprika',
   'meals:disconnectPaprika',
-  'familyHub:join',
-  'familyHub:updateDisplayName',
-  'familyHub:disconnect',
-  'gratitude:deleteLeaf',
   'extensions:installGitHub',
   'extensions:installLocal',
   'extensions:setEnabled',
@@ -125,10 +113,6 @@ type MutationDomain =
   | 'lists'
   | 'meals'
   | 'chores'
-  | 'goals'
-  | 'familyHub'
-  | 'gratitude'
-  | 'bargains'
 const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'settings:set': 'settings',
   'people:create': 'people',
@@ -163,22 +147,7 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'chores:update': 'chores',
   'chores:delete': 'chores',
   'chores:complete': 'chores',
-  'chores:uncomplete': 'chores',
-  'familyHub:join': 'familyHub',
-  'familyHub:updateDisplayName': 'familyHub',
-  'familyHub:disconnect': 'familyHub',
-  'goals:setTempleGoal': 'goals',
-  'goals:adjustTempleCount': 'goals',
-  'goals:createScriptureTrack': 'goals',
-  'goals:updateScriptureTrack': 'goals',
-  'goals:deleteScriptureTrack': 'goals',
-  'goals:toggleScriptureLog': 'goals',
-  'gratitude:createLeaf': 'gratitude',
-  'gratitude:deleteLeaf': 'gratitude',
-  'bargains:create': 'bargains',
-  'bargains:update': 'bargains',
-  'bargains:markEnded': 'bargains',
-  'bargains:delete': 'bargains'
+  'chores:uncomplete': 'chores'
 }
 
 export function broadcast(channel: string, payload: unknown): void {
@@ -209,11 +178,7 @@ export async function dispatch<K extends IpcChannel>(
   const entry = table.get(channel)
   if (!entry) return { ok: false, error: { code: 'NOT_FOUND', message: 'Unknown channel' } }
   try {
-    if (
-      opts.gate === 'pin' &&
-      (PARENT_GATED.has(channel) ||
-        (channel === 'gratitude:createLeaf' && services.settings.getAll().gratitude.pinGateAdd))
-    ) {
+    if (opts.gate === 'pin' && PARENT_GATED.has(channel)) {
       services.auth.assertUnlocked()
     }
     const req = entry.schema ? entry.schema.parse(payload) : payload
@@ -273,10 +238,6 @@ export function buildChannelTable(services: Services): ChannelTable {
     const result = services.settings.set(req.patch)
     if (req.patch.launchOnStartup !== undefined) services.kiosk.setLaunchOnStartup(req.patch.launchOnStartup)
     if (req.patch.companion !== undefined) services.companion.applySettings()
-    if (req.patch.gratitude?.shareWithFamily !== undefined) {
-      void services.gratitude.syncPrivacy(req.patch.gratitude.shareWithFamily).catch(() => undefined)
-      if (req.patch.gratitude.shareWithFamily) services.syncManager.syncNow()
-    }
     return result
   })
 
@@ -470,52 +431,6 @@ export function buildChannelTable(services: Services): ChannelTable {
     services.auth.lock()
     broadcastAuth()
   })
-
-  handle('familyHub:getStatus', null, () => services.familyHub.getStatus())
-  handle('familyHub:join', s.familyHubJoinSchema, async (req) => {
-    const res = await services.familyHub.join(req)
-    services.syncManager.syncNow()
-    return res
-  })
-  handle('familyHub:updateDisplayName', s.familyHubDisplayNameSchema, (req) =>
-    services.familyHub.updateDisplayName(req.displayName)
-  )
-  handle('familyHub:disconnect', null, () => services.familyHub.disconnect())
-
-  handle('goals:getTempleMonth', s.templeMonthSchema, (req) => services.goals.getTempleMonth(req.month))
-  handle('goals:setTempleGoal', s.templeGoalSetSchema, (req) =>
-    services.goals.setTempleGoal(req.month, req.targetCount)
-  )
-  handle('goals:adjustTempleCount', s.templeAdjustSchema, (req) =>
-    services.goals.adjustTempleCount(req.month, req.delta)
-  )
-  handle('goals:listScriptureTracks', null, () => services.goals.listScriptureTracks())
-  handle('goals:getScriptureMonth', s.scriptureMonthSchema, (req) => services.goals.getScriptureMonth(req.month))
-  handle('goals:createScriptureTrack', s.scriptureTrackCreateSchema, (req) =>
-    services.goals.createScriptureTrack(req)
-  )
-  handle('goals:updateScriptureTrack', s.scriptureTrackUpdateSchema, (req) =>
-    services.goals.updateScriptureTrack(req)
-  )
-  handle('goals:deleteScriptureTrack', s.idSchema, (req) => services.goals.deleteScriptureTrack(req.id))
-  handle('goals:toggleScriptureLog', s.scriptureLogToggleSchema, (req) =>
-    services.goals.toggleScriptureLog(req.trackId, req.date)
-  )
-
-  handle('gratitude:listHouseholds', s.gratitudeHouseholdsSchema, (req) =>
-    services.gratitude.listHouseholds(req.year)
-  )
-  handle('gratitude:getTree', s.gratitudeTreeSchema, (req) => services.gratitude.getTree(req))
-  handle('gratitude:createLeaf', s.gratitudeCreateSchema, (req) => services.gratitude.createLeaf(req))
-  handle('gratitude:deleteLeaf', s.idSchema, (req) => services.gratitude.deleteLeaf(req.id))
-  handle('gratitude:getMedia', s.gratitudeMediaSchema, (req) => services.gratitude.getMedia(req.leafId))
-
-  handle('bargains:list', null, () => services.bargains.list())
-  handle('bargains:create', s.bargainCreateSchema, (req) => services.bargains.create(req))
-  handle('bargains:update', s.bargainUpdateSchema, (req) => services.bargains.update(req))
-  handle('bargains:markEnded', s.idSchema, (req) => services.bargains.markEnded(req.id))
-  handle('bargains:delete', s.idSchema, (req) => services.bargains.deletePost(req.id))
-  handle('bargains:getPhoto', s.bargainPhotoSchema, (req) => services.bargains.getPhoto(req.postId))
 
   handle('extensions:list', null, () => services.extensions.list())
   handle('extensions:installGitHub', s.extensionInstallGitHubSchema, (req) =>

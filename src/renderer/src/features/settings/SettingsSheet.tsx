@@ -30,8 +30,6 @@ import {
   useRewards,
   useGoogleMutations,
   useGoogleStatus,
-  useFamilyHubMutations,
-  useFamilyHubStatus,
   useCaldavMutations,
   useCaldavRemoteCalendars,
   useCaldavStatus,
@@ -64,9 +62,6 @@ type Tab =
   | 'calendars'
   | 'chores'
   | 'recipes'
-  | 'familyHub'
-  | 'goals'
-  | 'gratitude'
   | 'extensions'
 
 const SETTINGS_TABS: { id: Tab; label: string }[] = [
@@ -75,9 +70,6 @@ const SETTINGS_TABS: { id: Tab; label: string }[] = [
   { id: 'calendars', label: 'Calendars' },
   { id: 'chores', label: 'Chores' },
   { id: 'recipes', label: 'Recipes & Meals' },
-  { id: 'familyHub', label: 'Family Hub' },
-  { id: 'goals', label: 'Goals' },
-  { id: 'gratitude', label: 'Gratitude Tree' },
   { id: 'extensions', label: 'Extensions' }
 ]
 
@@ -188,9 +180,6 @@ export function SettingsSheet() {
           {tab === 'calendars' && <CalendarsTab />}
           {tab === 'chores' && <ChoresTab />}
           {tab === 'recipes' && <RecipesTab />}
-          {tab === 'familyHub' && <FamilyHubTab />}
-          {tab === 'goals' && <GoalsTab onOpenFamilyHub={() => setTab('familyHub')} />}
-          {tab === 'gratitude' && <GratitudeTab onOpenFamilyHub={() => setTab('familyHub')} />}
           {tab === 'extensions' && <ExtensionsTab />}
         </div>
       </div>
@@ -1554,9 +1543,6 @@ function DisplaySection() {
 const NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string }[] = [
   { id: 'chores', label: 'Chores', description: 'Daily chores and star rewards' },
   { id: 'lists', label: 'Lists', description: 'Shared household shopping and to-do lists' },
-  { id: 'goals', label: 'Goals', description: 'Temple attendance pool and scripture study' },
-  { id: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude leaves, drawings, and voice notes' },
-  { id: 'bargains', label: 'Deals', description: 'Shared grocery store bargain finds' },
   { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
 ]
 
@@ -1875,232 +1861,3 @@ function RecipesTab() {
   )
 }
 
-function FamilyHubTab() {
-  return (
-    <div className="flex flex-col gap-6">
-      <FamilyHubSection />
-    </div>
-  )
-}
-
-function GoalsTab({ onOpenFamilyHub }: { onOpenFamilyHub: () => void }) {
-  const { data: hub } = useFamilyHubStatus()
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel>Shared Temple Attendance</FieldLabel>
-          <span className="rounded-full bg-card px-3 py-1 text-sm font-extrabold text-ink-soft">
-            {hub?.connected ? `Connected: ${hub.groupName ?? 'Family'}` : 'Not connected'}
-          </span>
-        </div>
-        <p className="text-base font-semibold text-ink-soft">
-          {hub?.connected
-            ? `Household "${hub.displayName}" is connected to your extended family's shared Temple goal. Attendance counts stay strictly anonymous.`
-            : 'Connect to your Family Hub to join your extended family’s anonymous monthly Temple attendance goal.'}
-        </p>
-        <div>
-          <BigButton variant={hub?.connected ? 'ghost' : 'primary'} onClick={onOpenFamilyHub}>
-            {hub?.connected ? 'Manage Family Hub' : 'Connect Family Hub'}
-          </BigButton>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
-        <FieldLabel>Scripture Study</FieldLabel>
-        <p className="text-base font-semibold text-ink-soft">
-          Scripture study rows (Family Study, per-member, and custom tracks) are stored locally on this display and
-          can be added, edited, or archived directly on the Goals page.
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function GratitudeTab({ onOpenFamilyHub }: { onOpenFamilyHub: () => void }) {
-  const { data: settings } = useSettings()
-  const { data: hub } = useFamilyHubStatus()
-  const gratitude = settings?.gratitude ?? { shareWithFamily: true, pinGateAdd: false }
-
-  return (
-    <div className="flex flex-col gap-6">
-      <GratitudeSettingsSection />
-      {gratitude.shareWithFamily && hub && !hub.connected && (
-        <div className="flex flex-col gap-3 rounded-2xl border-2 border-ember-soft bg-paper-deep/50 p-4">
-          <p className="text-base font-bold text-ink">
-            Connect to Family Hub to share your Gratitude Tree with extended family.
-          </p>
-          <div>
-            <BigButton onClick={onOpenFamilyHub}>Connect Family Hub</BigButton>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function GratitudeSettingsSection() {
-  const { data: settings } = useSettings()
-  const mutation = useSettingsMutation()
-  const gratitude = settings?.gratitude ?? { shareWithFamily: true, pinGateAdd: false }
-
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
-      <FieldLabel>Gratitude Tree</FieldLabel>
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-extrabold text-ink">Share tree with extended family</p>
-          <p className="text-sm font-semibold text-ink-soft">
-            Allows siblings in your Family Hub group to browse and listen to your tree (read-only).
-          </p>
-        </div>
-        <Toggle
-          checked={gratitude.shareWithFamily}
-          onChange={(shareWithFamily) =>
-            mutation.mutate({ gratitude: { ...gratitude, shareWithFamily } })
-          }
-          label="Share tree with extended family"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-extrabold text-ink">Require Parent PIN to add leaves</p>
-          <p className="text-sm font-semibold text-ink-soft">
-            When Parent PIN is enabled, prompts for PIN (or remote Phone Companion unlock) before opening the composer.
-          </p>
-        </div>
-        <Toggle
-          checked={gratitude.pinGateAdd}
-          onChange={(pinGateAdd) => mutation.mutate({ gratitude: { ...gratitude, pinGateAdd } })}
-          label="Require Parent PIN to add leaves"
-        />
-      </div>
-    </div>
-  )
-}
-
-function FamilyHubSection() {
-  const { data: hub } = useFamilyHubStatus()
-  const mut = useFamilyHubMutations()
-  const [serverUrl, setServerUrl] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [editName, setEditName] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-
-  const effectiveServer = serverUrl || hub?.serverUrl || ''
-
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <FieldLabel>Family Hub (Shared Goals &amp; More)</FieldLabel>
-        <span className="rounded-full bg-card px-3 py-1 text-sm font-extrabold text-ink-soft">
-          {hub?.connected ? `Joined: ${hub.groupName ?? 'Family'}` : 'Not connected'}
-        </span>
-      </div>
-      <p className="text-base font-semibold text-ink-soft">
-        Connect once to unlock shared extended-family features (Temple Attendance goals, Gratitude Tree, and upcoming
-        shared apps like Bargain Finds). Temple attendance stays strictly anonymous.
-      </p>
-
-      {hub?.lastError && (
-        <p role="status" aria-live="polite" className="text-sm font-bold text-ember-deep">
-          Last sync error: {hub.lastError}
-        </p>
-      )}
-      {err && <p className="text-sm font-bold text-ember-deep">{err}</p>}
-
-      {hub?.connected ? (
-        <div className="flex flex-col gap-2.5 rounded-xl bg-card p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-base font-bold">
-            <span className="text-ink-soft">
-              Household: <span className="text-ink">{hub.displayName}</span>
-            </span>
-            <span className="text-sm text-ink-faint">{hub.serverUrl}</span>
-          </div>
-          {hub.lastSyncedAt && !hub.lastError && (
-            <p className="text-sm font-bold text-ink-faint">
-              Last synced: {new Date(hub.lastSyncedAt).toLocaleString()}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-44 flex-1">
-              <OskInput
-                value={editName}
-                onChange={setEditName}
-                placeholder="Rename household…"
-              />
-            </div>
-            <BigButton
-              variant="ghost"
-              disabled={!editName.trim() || mut.updateDisplayName.isPending}
-              onClick={() => {
-                setErr(null)
-                mut.updateDisplayName.mutate(
-                  { displayName: editName.trim() },
-                  {
-                    onSuccess: () => setEditName(''),
-                    onError: (e) => setErr(e instanceof Error ? e.message : 'Rename failed')
-                  }
-                )
-              }}
-            >
-              Update name
-            </BigButton>
-            <BigButton
-              variant="ghost"
-              disabled={mut.disconnect.isPending}
-              onClick={() => {
-                setErr(null)
-                mut.disconnect.mutate(undefined)
-              }}
-            >
-              Disconnect
-            </BigButton>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-xl bg-card p-3">
-          <OskInput
-            value={serverUrl}
-            onChange={setServerUrl}
-            placeholder="https://hub.example.com"
-          />
-          <OskInput
-            value={inviteCode}
-            onChange={setInviteCode}
-            placeholder="Family invite code (e.g. FAMILY-2026)"
-          />
-          <OskInput
-            value={displayName}
-            onChange={setDisplayName}
-            placeholder="Household display name (e.g. The Smiths)"
-          />
-          <BigButton
-            disabled={!effectiveServer.trim() || !inviteCode.trim() || !displayName.trim() || mut.join.isPending}
-            onClick={() => {
-              setErr(null)
-              mut.join.mutate(
-                {
-                  serverUrl: effectiveServer.trim(),
-                  inviteCode: inviteCode.trim(),
-                  displayName: displayName.trim()
-                },
-                {
-                  onSuccess: () => {
-                    setInviteCode('')
-                    setDisplayName('')
-                  },
-                  onError: (e) => setErr(e instanceof Error ? e.message : 'Could not join group')
-                }
-              )
-            }}
-          >
-            {mut.join.isPending ? 'Joining…' : 'Join Family Hub'}
-          </BigButton>
-        </div>
-      )}
-    </div>
-  )
-}

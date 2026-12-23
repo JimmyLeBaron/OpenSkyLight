@@ -8,9 +8,6 @@ import type { IcsSync } from './icsSync'
 import type { OutboxWorker } from './outboxWorker'
 import type { CaldavSync } from './caldavSync'
 import type { MealSync } from './mealSync'
-import type { GoalsService } from '../services/goalsService'
-import type { GratitudeService } from '../services/gratitudeService'
-import type { BargainsService } from '../services/bargainsService'
 
 const GOOGLE_INTERVAL_MS = 60_000
 const ICS_EVERY_N_TICKS = 30 // ≈ every 30 minutes
@@ -29,12 +26,9 @@ export function createSyncManager(deps: {
   outbox: OutboxWorker
   ics: IcsSync
   meals?: MealSync
-  goals?: GoalsService
-  gratitude?: GratitudeService
-  bargains?: BargainsService
   broadcast: (channel: string, payload: unknown) => void
 }) {
-  const { db, auth, google, caldav, outbox, ics, meals, goals, gratitude, bargains, broadcast } = deps
+  const { db, auth, google, caldav, outbox, ics, meals, broadcast } = deps
   let running = false
   let state: SyncStatus['state'] = 'idle'
   let lastError: string | null = null
@@ -53,9 +47,6 @@ export function createSyncManager(deps: {
     running = true
     let anyChange = false
     let mealsChanged = false
-    let goalsChanged = false
-    let gratitudeChanged = false
-    let bargainsChanged = false
     let anyError: string | null = null
     setState('syncing')
     try {
@@ -128,37 +119,10 @@ export function createSyncManager(deps: {
           anyError = err instanceof Error ? err.message : 'meal sync failed'
         }
       }
-      // 5. Family Hub goals sync (Temple Attendance)
-      if (goals) {
-        try {
-          goalsChanged = await goals.syncCurrentMonth()
-        } catch (err) {
-          anyError = err instanceof Error ? err.message : 'goals sync failed'
-        }
-      }
-      // 6. Family Hub gratitude tree sync
-      if (gratitude) {
-        try {
-          gratitudeChanged = await gratitude.sync()
-        } catch (err) {
-          anyError = err instanceof Error ? err.message : 'gratitude sync failed'
-        }
-      }
-      // 7. Family Hub bargain finds sync
-      if (bargains) {
-        try {
-          bargainsChanged = await bargains.sync()
-        } catch (err) {
-          anyError = err instanceof Error ? err.message : 'bargains sync failed'
-        }
-      }
     } finally {
       running = false
       if (anyChange) broadcast('push:dataChanged', { domain: 'events' })
       if (mealsChanged) broadcast('push:dataChanged', { domain: 'meals' })
-      if (goalsChanged) broadcast('push:dataChanged', { domain: 'goals' })
-      if (gratitudeChanged) broadcast('push:dataChanged', { domain: 'gratitude' })
-      if (bargainsChanged) broadcast('push:dataChanged', { domain: 'bargains' })
       setState(anyError ? 'error' : 'idle', anyError ?? undefined)
     }
   }

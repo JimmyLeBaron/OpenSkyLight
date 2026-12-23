@@ -22,10 +22,6 @@ const ALLOWED_INVOKE_PREFIXES = [
   'rss:',
   'camera:',
   'companion:',
-  'familyHub:',
-  'goals:',
-  'gratitude:',
-  'bargains:',
   'extensions:',
   'homeBg:'
 ]

@@ -8,20 +8,16 @@ import {
 } from '@shared/extensions'
 import type { TileSpec } from '@shared/home'
 import {
-  BargainFindsTile,
   CameraTile,
   TimerTile,
   ChoresProgressTile,
   ClockTile,
-  GratitudeTreeTile,
   ListTile,
   MealsTile,
   NavShortcutTile,
   NewsTile,
   PhotoTile,
-  ScriptureStudyTile,
   StarBalancesTile,
-  TempleGoalTile,
   TodayEventsTile,
   WeatherTile,
   WeekAgendaTile,
@@ -30,7 +26,6 @@ import {
 
 export type TileAppGroup =
   | 'calendar'
-  | 'goals'
   | 'chores'
   | 'kitchen'
   | 'media'
@@ -44,8 +39,7 @@ export interface TileAppGroupMeta {
 
 export const TILE_APP_GROUPS: readonly TileAppGroupMeta[] = [
   { id: 'calendar', label: 'Calendar', subtitle: 'Daily schedule and upcoming week' },
-  { id: 'goals', label: 'Family Goals & Gratitude', subtitle: 'Temple goal, scripture study, and gratitude tree' },
-  { id: 'chores', label: 'Chores, Lists & Deals', subtitle: 'Chores, star balances, lists, and bargain finds' },
+  { id: 'chores', label: 'Chores & Lists', subtitle: 'Chores, star balances, and lists' },
   { id: 'kitchen', label: 'Meals & Kitchen', subtitle: 'Meal plan and countdown timers' },
   { id: 'media', label: 'Media & Smart Home', subtitle: 'Photos, news, and cameras' },
   { id: 'navigation', label: 'Navigation & Utilities', subtitle: 'App shortcuts, weather, and clock' }
@@ -142,38 +136,6 @@ export const TILE_REGISTRY: Record<BuiltinHomeTileType, TileMeta> = {
     description: 'Countdown timers — set by tap or voice',
     group: 'kitchen',
     component: TimerTile,
-    interactive: true
-  },
-  templeGoal: {
-    label: 'Temple goal',
-    description: 'Shared monthly family temple attendance',
-    group: 'goals',
-    component: TempleGoalTile,
-    navTarget: 'goals',
-    interactive: true
-  },
-  scriptureStudy: {
-    label: 'Scripture study',
-    description: "Today's household scripture study check-offs",
-    group: 'goals',
-    component: ScriptureStudyTile,
-    navTarget: 'goals',
-    interactive: true
-  },
-  gratitudeTree: {
-    label: 'Gratitude tree',
-    description: 'Recent family gratitude leaves and quick add',
-    group: 'goals',
-    component: GratitudeTreeTile,
-    navTarget: 'gratitude',
-    interactive: true
-  },
-  bargainFinds: {
-    label: 'Bargain finds',
-    description: 'Shared grocery deals across the family group',
-    group: 'chores',
-    component: BargainFindsTile,
-    navTarget: 'bargains',
     interactive: true
   },
   navShortcut: {

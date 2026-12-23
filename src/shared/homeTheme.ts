@@ -93,9 +93,6 @@ export const NAV_SHORTCUT_TARGETS: readonly NavShortcutMeta[] = [
   { target: 'calendar', label: 'Calendar', description: 'Open the family calendar' },
   { target: 'chores', label: 'Chores', description: 'Daily chores and stars' },
   { target: 'lists', label: 'Lists', description: 'Grocery and to-do lists' },
-  { target: 'goals', label: 'Goals', description: 'Temple & scripture goals' },
-  { target: 'gratitude', label: 'Gratitude Tree', description: 'Family gratitude tree' },
-  { target: 'bargains', label: 'Bargain Finds', description: 'Shared grocery deals' },
   { target: 'recipes', label: 'Recipes', description: 'Mealie / Paprika recipes' },
   { target: 'settings', label: 'Settings', description: 'Kiosk settings & display' }
 ] as const

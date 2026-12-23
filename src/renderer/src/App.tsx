@@ -20,9 +20,6 @@ import { MonthView } from './features/calendar/MonthView'
 import { AgendaView } from './features/calendar/AgendaView'
 import { ChoresView } from './features/chores/ChoresView'
 import { ListsView } from './features/lists/ListsView'
-import { GoalsView } from './features/goals/GoalsView'
-import { GratitudeView } from './features/gratitude/GratitudeView'
-import { BargainsView } from './features/bargains/BargainsView'
 import { MealieView } from './features/recipes/MealieView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
@@ -99,9 +96,6 @@ export default function App() {
             {view === 'agenda' && <AgendaView />}
             {view === 'chores' && <ChoresView />}
             {view === 'lists' && <ListsView />}
-            {view === 'goals' && <GoalsView />}
-            {view === 'gratitude' && <GratitudeView />}
-            {view === 'bargains' && <BargainsView />}
             {view === 'recipes' && <MealieView />}
             {isExtensionView(view) && <ExtensionPageView view={view} />}
           </main>
@@ -109,9 +103,6 @@ export default function App() {
       </div>
       {view !== 'chores' &&
         view !== 'lists' &&
-        view !== 'goals' &&
-        view !== 'gratitude' &&
-        view !== 'bargains' &&
         view !== 'home' &&
         view !== 'recipes' &&
         !isExtensionView(view) && <Fab />}

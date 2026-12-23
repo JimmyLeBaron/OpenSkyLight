@@ -96,10 +96,6 @@ const builtinTileTypeSchema = z.enum([
   'news',
   'camera',
   'timer',
-  'templeGoal',
-  'scriptureStudy',
-  'gratitudeTree',
-  'bargainFinds',
   'navShortcut'
 ])
 
@@ -117,7 +113,7 @@ const homeTileSchema = z.object({
       listId: z.string().min(1).max(200).optional(),
       feedId: z.string().min(1).max(200).optional(),
       cameraId: z.string().min(1).max(200).optional(),
-      target: z.enum(['calendar', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes', 'settings']).optional(),
+      target: z.enum(['calendar', 'chores', 'lists', 'recipes', 'settings']).optional(),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
     })
     .optional()
@@ -142,7 +138,7 @@ export const settingsPatchSchema = z.object({
     .object({
       weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
       defaultView: z
-        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'goals', 'gratitude', 'bargains', 'recipes'])
+        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'recipes'])
         .optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
@@ -156,14 +152,10 @@ export const settingsPatchSchema = z.object({
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional(),
       recipesMode: z.enum(['paprika', 'mealie']).optional(),
       mealieUrl: z.string().trim().url().max(500).optional(),
-      gratitude: z.object({ shareWithFamily: z.boolean(), pinGateAdd: z.boolean() }).optional(),
       visibleTabs: z
         .object({
           chores: z.boolean(),
           lists: z.boolean(),
-          goals: z.boolean(),
-          gratitude: z.boolean(),
-          bargains: z.boolean(),
           recipes: z.boolean()
         })
         .optional(),
@@ -310,109 +302,6 @@ export const citySearchSchema = z.object({ query: z.string().trim().min(2).max(8
 export const pinVerifySchema = z.object({ pin: z.string().regex(/^\d{4,8}$/) })
 
 export const pinSetSchema = z.object({ pin: z.string().regex(/^\d{4,8}$/).nullable() })
-
-const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'invalid month (expected YYYY-MM)')
-
-export const familyHubJoinSchema = z.object({
-  serverUrl: z
-    .string()
-    .trim()
-    .url()
-    .max(500)
-    .regex(/^https?:\/\/.+/i, 'Must be an http:// or https:// URL'),
-  inviteCode: z.string().trim().min(1).max(100),
-  displayName: z.string().trim().min(1).max(80)
-})
-
-export const familyHubDisplayNameSchema = z.object({
-  displayName: z.string().trim().min(1).max(80)
-})
-
-export const templeMonthSchema = z.object({ month: yearMonth })
-
-export const templeGoalSetSchema = z.object({
-  month: yearMonth,
-  targetCount: z.number().int().min(1).max(200)
-})
-
-export const templeAdjustSchema = z.object({
-  month: yearMonth,
-  delta: z.union([z.literal(1), z.literal(-1)])
-})
-
-export const scriptureMonthSchema = z.object({ month: yearMonth })
-
-export const scriptureTrackCreateSchema = z.object({
-  label: z.string().trim().min(1).max(80),
-  personId: id.nullable().optional(),
-  color: hexColor.optional()
-})
-
-export const scriptureTrackUpdateSchema = z.object({
-  id,
-  label: z.string().trim().min(1).max(80).optional(),
-  color: hexColor.optional(),
-  active: z.boolean().optional(),
-  sortOrder: z.number().int().optional()
-})
-
-export const scriptureLogToggleSchema = z.object({
-  trackId: id,
-  date: isoDate
-})
-
-const gratitudeYear = z.number().int().min(2000).max(2100)
-
-export const gratitudeHouseholdsSchema = z.object({ year: gratitudeYear })
-
-export const gratitudeTreeSchema = z.object({
-  householdId: z.string().min(1).max(80).nullish(),
-  year: gratitudeYear
-})
-
-export const gratitudeCreateSchema = z.object({
-  year: gratitudeYear,
-  authorMemberId: id.nullish(),
-  authorName: z.string().trim().min(1).max(80),
-  authorColor: hexColor,
-  kind: z.enum(['text', 'drawing', 'voice']),
-  textBody: z.string().max(1000).nullish(),
-  caption: z.string().max(300).nullish(),
-  mediaDataUrl: z.string().max(2_200_000).nullish(),
-  durationMs: z.number().int().min(0).max(31_000).nullish()
-})
-
-export const gratitudeMediaSchema = z.object({ leafId: id })
-
-export const bargainCreateSchema = z.object({
-  mode: z.enum(['structured', 'note']),
-  itemName: z.string().max(160).nullish(),
-  store: z.string().max(100).nullish(),
-  price: z.string().max(60).nullish(),
-  couponCode: z.string().max(80).nullish(),
-  notes: z.string().max(1000).nullish(),
-  bodyText: z.string().max(1500).nullish(),
-  isOngoing: z.boolean().optional(),
-  expiresAt: z.string().max(64).nullish(),
-  photoDataUrl: z.string().max(2_200_000).nullish()
-})
-
-export const bargainUpdateSchema = z.object({
-  id,
-  mode: z.enum(['structured', 'note']).optional(),
-  itemName: z.string().max(160).nullish(),
-  store: z.string().max(100).nullish(),
-  price: z.string().max(60).nullish(),
-  couponCode: z.string().max(80).nullish(),
-  notes: z.string().max(1000).nullish(),
-  bodyText: z.string().max(1500).nullish(),
-  isOngoing: z.boolean().optional(),
-  expiresAt: z.string().max(64).nullish(),
-  photoDataUrl: z.string().max(2_200_000).nullish(),
-  removePhoto: z.boolean().optional()
-})
-
-export const bargainPhotoSchema = z.object({ postId: id })
 
 export const screensaverPhotoNameSchema = z.object({
   name: z

@@ -1,11 +1,6 @@
 import type { ExtensionUpdateInfoDto, InstalledExtensionDto } from '../extensions'
 import type {
   AppSettings,
-  BargainCreateInput,
-  BargainFeedDto,
-  BargainPhotoDto,
-  BargainPostDto,
-  BargainUpdateInput,
   HomeBackgroundPhotoDto,
   CalendarCreateInput,
   CalendarDto,
@@ -18,11 +13,6 @@ import type {
   EventDeleteInput,
   EventDto,
   EventUpdateInput,
-  FamilyHubStatusDto,
-  GratitudeCreateInput,
-  GratitudeHouseholdDto,
-  GratitudeLeafDto,
-  GratitudeTreeDto,
   ListDto,
   ListItemDto,
   ListKind,
@@ -36,10 +26,7 @@ import type {
   RewardDto,
   ScreensaverPhotoEntry,
   ScreensaverPhotoMeta,
-  ScriptureMonthDto,
-  ScriptureTrackDto,
-  StarBalanceDto,
-  TempleMonthDto
+  StarBalanceDto
 } from '../types'
 
 /**
@@ -235,43 +222,6 @@ export type IpcContract = {
   'auth:setPin': { req: { pin: string | null }; res: void }
   'auth:lock': { req: void; res: void }
 
-  'familyHub:getStatus': { req: void; res: FamilyHubStatusDto }
-  'familyHub:join': {
-    req: { serverUrl: string; inviteCode: string; displayName: string }
-    res: FamilyHubStatusDto
-  }
-  'familyHub:updateDisplayName': { req: { displayName: string }; res: FamilyHubStatusDto }
-  'familyHub:disconnect': { req: void; res: void }
-
-  'goals:getTempleMonth': { req: { month: string }; res: TempleMonthDto }
-  'goals:setTempleGoal': { req: { month: string; targetCount: number }; res: TempleMonthDto }
-  'goals:adjustTempleCount': { req: { month: string; delta: 1 | -1 }; res: TempleMonthDto }
-  'goals:listScriptureTracks': { req: void; res: ScriptureTrackDto[] }
-  'goals:getScriptureMonth': { req: { month: string }; res: ScriptureMonthDto }
-  'goals:createScriptureTrack': {
-    req: { label: string; personId?: string | null; color?: string }
-    res: ScriptureTrackDto
-  }
-  'goals:updateScriptureTrack': {
-    req: { id: string; label?: string; color?: string; active?: boolean; sortOrder?: number }
-    res: ScriptureTrackDto
-  }
-  'goals:deleteScriptureTrack': { req: { id: string }; res: void }
-  'goals:toggleScriptureLog': { req: { trackId: string; date: string }; res: { completed: boolean } }
-
-  'gratitude:listHouseholds': { req: { year: number }; res: GratitudeHouseholdDto[] }
-  'gratitude:getTree': { req: { householdId?: string | null; year: number }; res: GratitudeTreeDto }
-  'gratitude:createLeaf': { req: GratitudeCreateInput; res: GratitudeLeafDto }
-  'gratitude:deleteLeaf': { req: { id: string }; res: void }
-  'gratitude:getMedia': { req: { leafId: string }; res: { mimeType: string; dataUrl: string } }
-
-  'bargains:list': { req: void; res: BargainFeedDto }
-  'bargains:create': { req: BargainCreateInput; res: BargainPostDto }
-  'bargains:update': { req: BargainUpdateInput; res: BargainPostDto }
-  'bargains:markEnded': { req: { id: string }; res: BargainPostDto }
-  'bargains:delete': { req: { id: string }; res: void }
-  'bargains:getPhoto': { req: { postId: string }; res: BargainPhotoDto }
-
   'extensions:list': { req: void; res: InstalledExtensionDto[] }
   'extensions:installGitHub': { req: { repo: string }; res: InstalledExtensionDto }
   'extensions:installLocal': { req: { dirPath: string }; res: InstalledExtensionDto }
@@ -332,10 +282,6 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'rss:',
   'camera:',
   'companion:',
-  'familyHub:',
-  'goals:',
-  'gratitude:',
-  'bargains:',
   'extensions:',
   'homeBg:'
 ] as const

@@ -9,13 +9,10 @@ import {
   CalendarIcon,
   CheckSquareIcon,
   HomeIcon,
-  ListIcon,
-  TagIcon,
-  TargetIcon,
-  TreeIcon
+  ListIcon
 } from '../../components/icons'
 
-type SidebarItemId = 'home' | 'calendar' | 'chores' | 'lists' | 'goals' | 'gratitude' | 'bargains' | 'recipes'
+type SidebarItemId = 'home' | 'calendar' | 'chores' | 'lists' | 'recipes'
 
 const SIDEBAR_ITEMS: {
   id: SidebarItemId
@@ -26,9 +23,6 @@ const SIDEBAR_ITEMS: {
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'chores', label: 'Chores', Icon: CheckSquareIcon },
   { id: 'lists', label: 'Lists', Icon: ListIcon },
-  { id: 'goals', label: 'Goals', Icon: TargetIcon },
-  { id: 'gratitude', label: 'Tree', Icon: TreeIcon },
-  { id: 'bargains', label: 'Deals', Icon: TagIcon },
   { id: 'recipes', label: 'Recipes', Icon: BookOpenIcon }
 ]
 

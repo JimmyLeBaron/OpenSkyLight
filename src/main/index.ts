@@ -34,10 +34,6 @@ import { createIcsSync } from './sync/icsSync'
 import { createCaldavSync } from './sync/caldavSync'
 import { createMealSync } from './sync/mealSync'
 import { createSyncManager } from './sync/scheduler'
-import { createFamilyHubService } from './services/familyHubService'
-import { createGoalsService } from './services/goalsService'
-import { createGratitudeService } from './services/gratitudeService'
-import { createBargainsService } from './services/bargainsService'
 import { createExtensionManager } from './services/extensionManager'
 import { createHomeBackgroundService } from './services/homeBackgroundService'
 
@@ -79,21 +75,7 @@ if (!gotLock) {
     })
     const icsSync = createIcsSync({ db, deviceTz })
     const mealSync = createMealSync({ db, settings, deviceTz })
-    const familyHub = createFamilyHubService({ db, settings })
-    const goals = createGoalsService({ db, familyHub, deviceTz })
-    const gratitude = createGratitudeService({
-      db,
-      familyHub,
-      settings,
-      mediaDir: join(app.getPath('userData'), 'gratitude-media'),
-      deviceTz
-    })
     const people = createPeopleService(db)
-    const bargains = createBargainsService({
-      db,
-      familyHub,
-      mediaDir: join(app.getPath('userData'), 'bargain-media')
-    })
     const extensions = createExtensionManager({
       extensionsDir: join(app.getPath('userData'), 'extensions'),
       dataRootDir: join(app.getPath('userData'), 'extensions-data'),
@@ -117,9 +99,6 @@ if (!gotLock) {
       outbox,
       ics: icsSync,
       meals: mealSync,
-      goals,
-      gratitude,
-      bargains,
       broadcast
     })
 
@@ -158,10 +137,6 @@ if (!gotLock) {
       rss: createRssService(),
       camera: cameraService,
       companion,
-      familyHub,
-      goals,
-      gratitude,
-      bargains,
       extensions,
       homeBackground
     }
