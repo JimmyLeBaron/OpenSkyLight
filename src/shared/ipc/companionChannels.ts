@@ -90,6 +90,5 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'screensaver:listEntries',
   'screensaver:getThumb',
   'screensaver:uploadPhoto',
-  'screensaver:deletePhoto',
-  'kiosk:previewScreensaver'
+  'screensaver:deletePhoto'
 ])

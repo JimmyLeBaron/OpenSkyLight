@@ -105,11 +105,6 @@ export function PhotosPage() {
     queryFn: () => rpc('settings:getAll', undefined)
   })
 
-  const previewMut = useMutation({
-    mutationFn: () => rpc('kiosk:previewScreensaver', undefined),
-    onError: (err: Error) => setError(err.message)
-  })
-
   const idleMut = useMutation({
     mutationFn: (idleMinutes: number) =>
       rpc('settings:set', {
@@ -190,28 +185,16 @@ export function PhotosPage() {
           onChange={(e) => void handleFilesSelected(e.target.files)}
         />
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={uploadProgress !== null}
-            onClick={() => fileInputRef.current?.click()}
-            className="pressable min-h-12 flex-1 rounded-2xl bg-ember px-4 text-sm font-extrabold text-white shadow-sm disabled:opacity-60"
-          >
-            {uploadProgress
-              ? `Uploading ${uploadProgress.done} of ${uploadProgress.total}…`
-              : '+ Add Photos from Phone'}
-          </button>
-          {entries.length > 0 && (
-            <button
-              type="button"
-              disabled={previewMut.isPending}
-              onClick={() => previewMut.mutate()}
-              className="pressable min-h-12 shrink-0 rounded-2xl bg-paper-deep px-3.5 text-xs font-extrabold text-ink-soft disabled:opacity-50"
-            >
-              Preview
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          disabled={uploadProgress !== null}
+          onClick={() => fileInputRef.current?.click()}
+          className="pressable min-h-12 w-full rounded-2xl bg-ember px-4 text-sm font-extrabold text-white shadow-sm disabled:opacity-60"
+        >
+          {uploadProgress
+            ? `Uploading ${uploadProgress.done} of ${uploadProgress.total}…`
+            : '+ Add Photos from Phone'}
+        </button>
 
         {error && <p className="rounded-xl bg-ember-deep/10 px-3 py-2 text-xs font-bold text-ember-deep">{error}</p>}
 
