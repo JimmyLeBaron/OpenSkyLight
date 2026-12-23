@@ -312,7 +312,7 @@ function DisplaySection({
             ).map((opt) => (
               <label
                 key={opt.value}
-                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-2 text-sm font-bold ${
+                className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-2 text-sm font-bold ${
                   settings.theme === opt.value
                     ? 'border-ember bg-ember/12 text-ember-deep'
                     : 'border-line bg-paper text-ink-soft'
@@ -513,7 +513,7 @@ function ClockFormatSection({
           {(['12h', '24h'] as const).map((fmt) => (
             <label
               key={fmt}
-              className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
+              className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
                 timeFormat === fmt
                   ? 'border-ember bg-ember/12 text-ember-deep'
                   : 'border-line bg-paper text-ink-soft'
@@ -557,7 +557,7 @@ function CalendarPrefsSection({
           ).map((opt) => (
             <label
               key={opt.value}
-              className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
+              className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold ${
                 weekStartsOn === opt.value
                   ? 'border-ember bg-ember/12 text-ember-deep'
                   : 'border-line bg-paper text-ink-soft'
@@ -605,7 +605,7 @@ function RecipesAppPhoneSection({
             ).map((opt) => (
               <label
                 key={opt.value}
-                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 text-sm font-bold ${
+                className={`relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 text-sm font-bold ${
                   settings.recipesMode === opt.value
                     ? 'border-ember bg-ember/12 text-ember-deep'
                     : 'border-line bg-paper text-ink-soft'
@@ -932,7 +932,7 @@ function WeatherSection({
             e.preventDefault()
             if (query.trim().length >= 2) search.mutate(query.trim())
           }}
-          className="flex gap-2"
+          className="relative flex gap-2"
         >
           <label htmlFor={searchId} className="sr-only">
             City name
@@ -1531,7 +1531,7 @@ function CalendarsListSection({
           e.preventDefault()
           addIcs.mutate()
         }}
-        className="flex flex-col gap-2 border-t border-line pt-3"
+        className="relative flex flex-col gap-2 border-t border-line pt-3"
       >
         <h3 className="text-sm font-extrabold text-ink-soft">Add Read-Only ICS / webcal:// Feed</h3>
         <label htmlFor={icsNameId} className="sr-only">
@@ -1660,7 +1660,7 @@ function FamilyPhoneSection({
           {(['parent', 'child'] as const).map((r) => (
             <label
               key={r}
-              className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold capitalize ${
+              className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-xl border-2 text-sm font-bold capitalize ${
                 role === r ? 'border-ember bg-ember/12 text-ember-deep' : 'border-line bg-paper text-ink-soft'
               }`}
             >

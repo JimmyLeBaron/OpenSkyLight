@@ -184,8 +184,8 @@ export default function App() {
   if (!paired) return <PairScreen onRetry={() => setPaired(getToken() !== null)} />
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-2 px-5 pt-4 pb-2.5" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2.5" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
         <div className="min-w-0 flex flex-col">
           <h1 className="truncate font-display text-2xl font-semibold leading-tight">
             {tab === 'gratitude'
@@ -219,7 +219,7 @@ export default function App() {
         )}
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-4">
         <div key={tab} className="animate-rise">
           {tab === 'lists' && <ListsPage />}
           {tab === 'meals' && <MealsPage />}
@@ -252,7 +252,7 @@ export default function App() {
       </main>
 
       <nav
-        className="flex border-t border-line bg-card"
+        className="flex shrink-0 border-t border-line bg-card"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {visibleNavTabs.map((t) => (

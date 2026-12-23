@@ -437,6 +437,33 @@ try {
 
   await phone.screenshot({ path: join(outDir, '11-companion-settings-general-light.png') })
 
+  // 11a. Verify outer document cannot scroll past the bottom nav when scrolling Settings to the end
+  const scrollCheck = await phone.evaluate(async () => {
+    const main = document.querySelector('main')
+    const nav = document.querySelector('nav')
+    const docOverflow = document.documentElement.scrollHeight - window.innerHeight
+    if (main) main.scrollTop = main.scrollHeight
+    window.scrollTo(0, 2000)
+    await new Promise((r) => setTimeout(r, 200))
+    const navBottomDelta = nav ? Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) : 999
+    return {
+      docScrollH: document.documentElement.scrollHeight,
+      innerH: window.innerHeight,
+      docOverflow,
+      scrollY: window.scrollY,
+      navBottomDelta: Math.round(navBottomDelta)
+    }
+  })
+  const scrollOk = scrollCheck.docOverflow <= 1 && scrollCheck.scrollY === 0 && scrollCheck.navBottomDelta <= 1
+  console.log(`[${scrollOk ? 'OK' : 'FAIL'}] companion settings scroll containment: ${JSON.stringify(scrollCheck)}`)
+  if (!scrollOk) issues.push({ label: 'companion-scroll-containment', ...scrollCheck })
+  await phone.screenshot({ path: join(outDir, '11c-companion-settings-bottom.png') })
+  await phone.evaluate(() => {
+    const main = document.querySelector('main')
+    if (main) main.scrollTop = 0
+  })
+  await phone.waitForTimeout(200)
+
   // 11b. Toggle Lists & Gratitude Tree off in Companion Settings and assert bottom nav hides them
   await phone.getByLabel('Show Lists tab').click()
   await phone.waitForTimeout(350)
