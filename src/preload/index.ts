@@ -27,7 +27,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'goals:',
   'gratitude:',
   'bargains:',
-  'gospel:',
+  'extensions:',
   'homeBg:'
 ]
 const PUSH_PREFIX = 'push:'
