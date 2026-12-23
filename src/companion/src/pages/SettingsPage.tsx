@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ExtensionUpdateInfoDto } from '@shared/extensions'
 import { DEFAULT_SETTINGS, PERSON_COLORS, type HomeBackgroundSetting, type OptionalNavTab } from '@shared/types'
 import { HOME_GRADIENT_PRESETS, HOME_SOLID_SWATCHES } from '@shared/homeTheme'
 import { rpc } from '../api/client'
@@ -19,6 +20,7 @@ type CompanionSettingsTab =
   | 'familyHub'
   | 'goals'
   | 'gratitude'
+  | 'extensions'
 
 const COMPANION_SETTINGS_TABS: { id: CompanionSettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -27,7 +29,8 @@ const COMPANION_SETTINGS_TABS: { id: CompanionSettingsTab; label: string }[] = [
   { id: 'recipes', label: 'Recipes' },
   { id: 'familyHub', label: 'Family Hub' },
   { id: 'goals', label: 'Goals' },
-  { id: 'gratitude', label: 'Gratitude' }
+  { id: 'gratitude', label: 'Gratitude' },
+  { id: 'extensions', label: 'Extensions' }
 ]
 
 export function SettingsPage() {
@@ -275,6 +278,13 @@ export function SettingsPage() {
               </section>
             )}
           </>
+        )}
+
+        {tab === 'extensions' && (
+          <ExtensionsPhoneSection
+            onNotify={setStatusMsg}
+            onRefresh={() => invalidate(['companionExtensions', 'settings'])}
+          />
         )}
       </div>
     </div>
@@ -2032,6 +2042,244 @@ function CompanionHomeBackgroundControls({
         </div>
         {uploadError && <p className="text-xs font-bold text-red-600">{uploadError}</p>}
       </div>
+    </div>
+  )
+}
+
+function ExtensionsPhoneSection({
+  onNotify,
+  onRefresh
+}: {
+  onNotify: (msg: string | null) => void
+  onRefresh: () => void
+}) {
+  const [repoInput, setRepoInput] = useState('')
+  const [installError, setInstallError] = useState<string | null>(null)
+  const [updates, setUpdates] = useState<Record<string, ExtensionUpdateInfoDto>>({})
+
+  const { data: extensions = [], isPending } = useQuery({
+    queryKey: ['companionExtensions'],
+    queryFn: () => rpc('extensions:list', undefined)
+  })
+
+  const installGitHub = useMutation({
+    mutationFn: (repo: string) => rpc('extensions:installGitHub', { repo }),
+    onSuccess: (ext) => {
+      setRepoInput('')
+      setInstallError(null)
+      onRefresh()
+      onNotify(`Installed ${ext.manifest.name} v${ext.manifest.version}`)
+    },
+    onError: (err: Error) => {
+      setInstallError(err.message)
+    }
+  })
+
+  const setEnabled = useMutation({
+    mutationFn: (input: { id: string; enabled: boolean }) => rpc('extensions:setEnabled', input),
+    onSuccess: (ext) => {
+      onRefresh()
+      onNotify(`${ext.enabled ? 'Enabled' : 'Disabled'} ${ext.manifest.name}.`)
+    },
+    onError: (err: Error) => {
+      onNotify(err.message)
+    }
+  })
+
+  const uninstall = useMutation({
+    mutationFn: (input: { id: string; name: string }) =>
+      rpc('extensions:uninstall', { id: input.id, purgeData: false }),
+    onSuccess: (_res, vars) => {
+      setUpdates((prev) => {
+        const next = { ...prev }
+        delete next[vars.id]
+        return next
+      })
+      onRefresh()
+      onNotify(`Uninstalled ${vars.name}.`)
+    },
+    onError: (err: Error) => {
+      onNotify(err.message)
+    }
+  })
+
+  const checkUpdates = useMutation({
+    mutationFn: () => rpc('extensions:checkUpdates', undefined),
+    onSuccess: (list) => {
+      const map: Record<string, ExtensionUpdateInfoDto> = {}
+      let available = 0
+      for (const item of list) {
+        map[item.id] = item
+        if (item.hasUpdate) available++
+      }
+      setUpdates(map)
+      onNotify(available > 0 ? `${available} extension update(s) available.` : 'All extensions are up to date.')
+    },
+    onError: (err: Error) => {
+      onNotify(err.message)
+    }
+  })
+
+  const handleInstall = (e: React.FormEvent): void => {
+    e.preventDefault()
+    const trimmed = repoInput.trim()
+    if (!trimmed) return
+    setInstallError(null)
+    installGitHub.mutate(trimmed)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-2xl bg-card p-4 shadow-card">
+        <h2 className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">Install from GitHub</h2>
+        <p className="mt-1.5 text-sm font-semibold text-ink-soft">
+          Paste a GitHub repository (e.g. <span className="font-mono text-xs">owner/openskylight-ext</span>) with a
+          published Release zip. Only install extensions from authors you trust.
+        </p>
+        <form onSubmit={handleInstall} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={repoInput}
+            onChange={(e) => {
+              setRepoInput(e.target.value)
+              if (installError) setInstallError(null)
+            }}
+            placeholder="owner/repo or https://github.com/owner/repo"
+            className="min-h-11 flex-1 rounded-xl border border-line bg-paper px-3 text-sm font-semibold text-ink outline-none focus:border-ember"
+          />
+          <button
+            type="submit"
+            disabled={!repoInput.trim() || installGitHub.isPending}
+            className="pressable min-h-11 shrink-0 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            {installGitHub.isPending ? 'Installing…' : 'Install'}
+          </button>
+        </form>
+        {installError && <p className="mt-2 text-xs font-bold text-red-600">{installError}</p>}
+      </section>
+
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+          Installed extensions ({extensions.length})
+        </h2>
+        {extensions.length > 0 && (
+          <button
+            type="button"
+            disabled={checkUpdates.isPending}
+            onClick={() => checkUpdates.mutate()}
+            className="pressable min-h-11 rounded-xl border border-line bg-card px-3 text-xs font-extrabold text-ink-soft disabled:opacity-40"
+          >
+            {checkUpdates.isPending ? 'Checking…' : 'Check Updates'}
+          </button>
+        )}
+      </div>
+
+      {isPending ? (
+        <div className="rounded-2xl bg-card p-5 text-center text-sm font-bold text-ink-faint shadow-card">
+          Loading extensions…
+        </div>
+      ) : extensions.length === 0 ? (
+        <section className="rounded-2xl border border-dashed border-line bg-card p-5 text-center shadow-card">
+          <p className="text-base font-bold text-ink-soft">No extensions installed yet</p>
+          <p className="mt-1 text-sm font-semibold text-ink-faint">
+            Install an extension from GitHub above to add tiles and pages to your kiosk and phone.
+          </p>
+        </section>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {extensions.map((ext) => {
+            const upd = updates[ext.id]
+            const busy = setEnabled.isPending || uninstall.isPending || installGitHub.isPending
+            const metaParts = [
+              ext.manifest.author ? `By ${ext.manifest.author}` : null,
+              `${ext.manifest.tiles.length} ${ext.manifest.tiles.length === 1 ? 'tile' : 'tiles'}`,
+              ext.manifest.pages.length > 0
+                ? `${ext.manifest.pages.length} ${ext.manifest.pages.length === 1 ? 'page' : 'pages'}`
+                : null,
+              ext.manifest.companionPages.length > 0 ? 'Phone Companion' : null
+            ].filter(Boolean)
+
+            return (
+              <section
+                key={ext.id}
+                data-extension-id={ext.id}
+                className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-lg font-bold text-ink">{ext.manifest.name}</span>
+                    <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs font-extrabold text-ink-soft">
+                      v{ext.manifest.version}
+                    </span>
+                    {upd?.hasUpdate && upd.latestVersion && (
+                      <span className="rounded-full bg-ember px-2.5 py-0.5 text-xs font-extrabold text-white">
+                        v{upd.latestVersion} available
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm font-semibold text-ink-soft">{ext.manifest.description}</p>
+                  {metaParts.length > 0 && (
+                    <p className="mt-1 text-xs font-semibold text-ink-faint">{metaParts.join(' · ')}</p>
+                  )}
+                  {ext.loadError && (
+                    <p className="mt-2 rounded-xl bg-ember/15 px-3 py-1.5 text-xs font-bold text-ember-deep">
+                      Load error: {ext.loadError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setEnabled.mutate({ id: ext.id, enabled: !ext.enabled })}
+                    className={`pressable min-h-11 rounded-xl px-4 text-sm font-extrabold disabled:opacity-40 ${
+                      ext.enabled
+                        ? 'bg-paper-deep text-ink'
+                        : 'bg-ember text-white'
+                    }`}
+                  >
+                    {ext.enabled ? 'Disable' : 'Enable'}
+                  </button>
+
+                  {upd?.hasUpdate && upd.repo && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        installGitHub.mutate(upd.repo!, {
+                          onSuccess: (updated) => {
+                            setUpdates((prev) => {
+                              const next = { ...prev }
+                              delete next[ext.id]
+                              return next
+                            })
+                            onNotify(`Updated ${updated.manifest.name} to v${updated.manifest.version}.`)
+                          }
+                        })
+                      }}
+                      className="pressable min-h-11 rounded-xl bg-ember px-4 text-sm font-extrabold text-white disabled:opacity-40"
+                    >
+                      Update to v{upd.latestVersion}
+                    </button>
+                  )}
+
+                  <div className="flex-1" />
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => uninstall.mutate({ id: ext.id, name: ext.manifest.name })}
+                    className="pressable min-h-11 rounded-xl border border-line bg-paper px-4 text-sm font-extrabold text-ink-soft disabled:opacity-40"
+                  >
+                    Uninstall
+                  </button>
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

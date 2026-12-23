@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extensionTileType, extensionViewId, isExtensionTileType, isExtensionView } from '../../src/shared/extensions'
+import { COMPANION_CHANNELS } from '../../src/shared/ipc/companionChannels'
 import { sanitizeLayout } from '../../src/shared/home'
 import { extractZipSafely } from '../../src/main/services/zipExtract'
 import { createExtensionManager, parseGitHubRepo } from '../../src/main/services/extensionManager'
@@ -245,5 +246,22 @@ describe('extensions framework', () => {
     expect(existsSync(dataFile)).toBe(true)
     expect(settings.getAll().homeLayout.map((t) => t.id)).toEqual(['t-builtin', 't-other'])
     expect(broadcast).toHaveBeenCalledWith('push:dataChanged', { domain: 'settings' })
+  })
+
+  it('exposes safe extension management channels to the Phone Companion and blocks installLocal', () => {
+    const allowed = [
+      'extensions:list',
+      'extensions:invoke',
+      'extensions:installGitHub',
+      'extensions:setEnabled',
+      'extensions:uninstall',
+      'extensions:checkUpdates',
+      'extensions:getSettings',
+      'extensions:setSettings'
+    ] as const
+    for (const ch of allowed) {
+      expect(COMPANION_CHANNELS.has(ch)).toBe(true)
+    }
+    expect(COMPANION_CHANNELS.has('extensions:installLocal')).toBe(false)
   })
 })
