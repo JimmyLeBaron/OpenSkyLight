@@ -1,3 +1,4 @@
+import type { ExtensionUpdateInfoDto, InstalledExtensionDto } from '../extensions'
 import type {
   AppSettings,
   BargainCreateInput,
@@ -5,7 +6,6 @@ import type {
   BargainPhotoDto,
   BargainPostDto,
   BargainUpdateInput,
-  GospelDailyDto,
   HomeBackgroundPhotoDto,
   CalendarCreateInput,
   CalendarDto,
@@ -289,7 +289,15 @@ export type IpcContract = {
   'bargains:delete': { req: { id: string }; res: void }
   'bargains:getPhoto': { req: { postId: string }; res: BargainPhotoDto }
 
-  'gospel:getDaily': { req: void; res: GospelDailyDto }
+  'extensions:list': { req: void; res: InstalledExtensionDto[] }
+  'extensions:installGitHub': { req: { repo: string }; res: InstalledExtensionDto }
+  'extensions:installLocal': { req: { dirPath: string }; res: InstalledExtensionDto }
+  'extensions:setEnabled': { req: { id: string; enabled: boolean }; res: InstalledExtensionDto }
+  'extensions:uninstall': { req: { id: string; purgeData?: boolean }; res: void }
+  'extensions:checkUpdates': { req: void; res: ExtensionUpdateInfoDto[] }
+  'extensions:getSettings': { req: { id: string }; res: Record<string, unknown> }
+  'extensions:setSettings': { req: { id: string; patch: Record<string, unknown> }; res: Record<string, unknown> }
+  'extensions:invoke': { req: { extensionId: string; method: string; payload?: unknown }; res: unknown }
 
   'homeBg:get': { req: void; res: HomeBackgroundPhotoDto | null }
   'homeBg:pickFile': { req: void; res: HomeBackgroundPhotoDto | null }
@@ -346,7 +354,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'goals:',
   'gratitude:',
   'bargains:',
-  'gospel:',
+  'extensions:',
   'homeBg:'
 ] as const
 

@@ -1,0 +1,635 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { extname, join, resolve, sep } from 'node:path'
+import { protocol, safeStorage } from 'electron'
+import {
+  EXTENSION_ID_RE,
+  extensionManifestSchema,
+  type ExtensionManifest,
+  type ExtensionUpdateInfoDto,
+  type InstalledExtensionDto
+} from '@shared/extensions'
+import type { AppSettings, PersonDto } from '@shared/types'
+import type { SettingsService } from './settingsService'
+import type { PeopleService } from './peopleService'
+import { AppError } from './errors'
+import { extractZipSafely } from './zipExtract'
+
+export interface ExtensionIpcOptions {
+  companion?: boolean
+}
+
+export type ExtensionIpcHandler = (payload: unknown) => Promise<unknown> | unknown
+
+export interface ExtensionMainContext {
+  id: string
+  manifest: ExtensionManifest
+  dataDir: string
+  settings: {
+    get<T = unknown>(key: string, fallback?: T): T | undefined
+    set(key: string, value: unknown): void
+    getAll(): Record<string, unknown>
+  }
+  secrets: {
+    get(key: string): string | null
+    set(key: string, value: string): void
+    delete(key: string): void
+  }
+  ipc: {
+    handle(method: string, handler: ExtensionIpcHandler, opts?: ExtensionIpcOptions): void
+  }
+  people: {
+    list(): PersonDto[]
+  }
+  hostSettings: {
+    getAll(): AppSettings
+  }
+  fetch: typeof fetch
+  log: (...args: unknown[]) => void
+}
+
+interface LoadedExtensionRuntime {
+  dispose?: () => void | Promise<void>
+  handlers: Map<string, { handler: ExtensionIpcHandler; companion: boolean }>
+}
+
+interface StoredExtMeta {
+  enabled: boolean
+  installedAt: string | null
+  sourceRepo: string | null
+}
+
+const MIME_MAP: Record<string, string> = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2'
+}
+
+const GITHUB_REPO_RE = /^(?:https?:\/\/github\.com\/)?([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+?)(?:\.git|\/)?$/
+
+export function parseGitHubRepo(input: string): { owner: string; repo: string; slug: string } {
+  const m = GITHUB_REPO_RE.exec(input.trim())
+  if (!m) {
+    throw new AppError('INVALID_INPUT', 'Enter a GitHub repository like owner/repo or https://github.com/owner/repo')
+  }
+  return { owner: m[1], repo: m[2], slug: `${m[1]}/${m[2]}` }
+}
+
+function normalizeVersion(v: string): string {
+  return v.trim().replace(/^v/i, '')
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = normalizeVersion(a).split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = normalizeVersion(b).split('.').map((n) => parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length, 3)
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] ?? 0
+    const db = pb[i] ?? 0
+    if (da !== db) return da - db
+  }
+  return 0
+}
+
+function encryptSecret(plain: string): string {
+  try {
+    if (safeStorage?.isEncryptionAvailable()) {
+      return safeStorage.encryptString(plain).toString('base64')
+    }
+  } catch {
+    // plaintext fallback on headless Linux without keyring
+  }
+  return Buffer.from(`plain:${plain}`, 'utf8').toString('base64')
+}
+
+function decryptSecret(b64: string): string | null {
+  try {
+    const buf = Buffer.from(b64, 'base64')
+    const asStr = buf.toString('utf8')
+    if (asStr.startsWith('plain:')) return asStr.slice(6)
+    return safeStorage.decryptString(buf)
+  } catch {
+    return null
+  }
+}
+
+export function createExtensionManager(deps: {
+  extensionsDir: string
+  dataRootDir: string
+  settings: SettingsService
+  people: PeopleService
+  broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' }) => void
+  fetchFn?: typeof fetch
+  registerProtocol?: boolean
+}) {
+  const { extensionsDir, dataRootDir, settings, people, broadcast } = deps
+  const fetchFn = deps.fetchFn ?? fetch
+
+  const runtimes = new Map<string, LoadedExtensionRuntime>()
+  const loadErrors = new Map<string, string>()
+
+  function metaKey(id: string): string {
+    return `ext.meta.${id}`
+  }
+
+  function settingsKey(id: string): string {
+    return `ext.settings.${id}`
+  }
+
+  function secretKey(id: string, key: string): string {
+    return `ext.secret.${id}.${key}`
+  }
+
+  function readMeta(id: string): StoredExtMeta {
+    const raw = settings.getRaw(metaKey(id))
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<StoredExtMeta>
+        return {
+          enabled: parsed.enabled !== false,
+          installedAt: typeof parsed.installedAt === 'string' ? parsed.installedAt : null,
+          sourceRepo: typeof parsed.sourceRepo === 'string' ? parsed.sourceRepo : null
+        }
+      } catch {
+        // ignore corrupt meta
+      }
+    }
+    return { enabled: true, installedAt: null, sourceRepo: null }
+  }
+
+  function writeMeta(id: string, meta: StoredExtMeta): void {
+    settings.setRaw(metaKey(id), JSON.stringify(meta))
+  }
+
+  function getSettings(id: string): Record<string, unknown> {
+    const raw = settings.getRaw(settingsKey(id))
+    if (!raw) return {}
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {}
+    } catch {
+      return {}
+    }
+  }
+
+  function setSettings(id: string, patch: Record<string, unknown>): Record<string, unknown> {
+    const next = { ...getSettings(id), ...patch }
+    settings.setRaw(settingsKey(id), JSON.stringify(next))
+    broadcast('push:dataChanged', { domain: 'extensions' })
+    return next
+  }
+
+  function extDir(id: string): string {
+    if (!EXTENSION_ID_RE.test(id)) {
+      throw new AppError('INVALID_INPUT', `Invalid extension id: ${id}`)
+    }
+    return join(extensionsDir, id)
+  }
+
+  function extDataDir(id: string): string {
+    const dir = join(dataRootDir, id)
+    mkdirSync(dir, { recursive: true })
+    return dir
+  }
+
+  function readManifestFromDir(dir: string): ExtensionManifest {
+    const manifestPath = join(dir, 'manifest.json')
+    if (!existsSync(manifestPath)) {
+      throw new AppError('INVALID_INPUT', 'Extension package is missing manifest.json')
+    }
+    let raw: unknown
+    try {
+      raw = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    } catch (err) {
+      throw new AppError('INVALID_INPUT', `Invalid manifest.json: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    const parsed = extensionManifestSchema.safeParse(raw)
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      throw new AppError('INVALID_INPUT', `Invalid manifest.json (${issue?.path.join('.') || 'root'}): ${issue?.message}`)
+    }
+    return parsed.data
+  }
+
+  function safeResolveInExt(id: string, relPath: string): string | null {
+    const root = resolve(extDir(id))
+    const cleanRel = relPath.replace(/^\/+/, '')
+    if (!cleanRel || cleanRel.includes('..')) return null
+    const full = resolve(root, cleanRel)
+    if (full !== root && !full.startsWith(root + sep)) return null
+    return full
+  }
+
+  function hasFile(id: string, relPath: string | undefined): boolean {
+    if (!relPath) return false
+    const full = safeResolveInExt(id, relPath)
+    return full !== null && existsSync(full) && statSync(full).isFile()
+  }
+
+  function buildDto(manifest: ExtensionManifest): InstalledExtensionDto {
+    const meta = readMeta(manifest.id)
+    return {
+      id: manifest.id,
+      manifest,
+      enabled: meta.enabled,
+      installedAt: meta.installedAt,
+      sourceRepo: meta.sourceRepo ?? manifest.repo ?? null,
+      loadError: loadErrors.get(manifest.id) ?? null,
+      hasRendererBundle: hasFile(manifest.id, manifest.entry.renderer),
+      hasCompanionBundle: hasFile(manifest.id, manifest.entry.companion),
+      hasStyleBundle: hasFile(manifest.id, manifest.entry.style)
+    }
+  }
+
+  function list(): InstalledExtensionDto[] {
+    if (!existsSync(extensionsDir)) return []
+    const out: InstalledExtensionDto[] = []
+    for (const entry of readdirSync(extensionsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !EXTENSION_ID_RE.test(entry.name)) continue
+      try {
+        const manifest = readManifestFromDir(join(extensionsDir, entry.name))
+        if (manifest.id !== entry.name) continue
+        out.push(buildDto(manifest))
+      } catch {
+        // skip broken directories
+      }
+    }
+    return out.sort((a, b) => a.manifest.name.localeCompare(b.manifest.name))
+  }
+
+  async function unloadRuntime(id: string): Promise<void> {
+    const rt = runtimes.get(id)
+    runtimes.delete(id)
+    if (rt?.dispose) {
+      try {
+        await rt.dispose()
+      } catch (err) {
+        console.error(`[extensions:${id}] dispose error:`, err)
+      }
+    }
+  }
+
+  async function loadRuntime(manifest: ExtensionManifest): Promise<void> {
+    await unloadRuntime(manifest.id)
+    loadErrors.delete(manifest.id)
+
+    const meta = readMeta(manifest.id)
+    if (!meta.enabled) return
+    if (!manifest.entry.main) return
+
+    const entryPath = safeResolveInExt(manifest.id, manifest.entry.main)
+    if (!entryPath || !existsSync(entryPath)) {
+      loadErrors.set(manifest.id, `Main entry not found: ${manifest.entry.main}`)
+      return
+    }
+
+    const handlers = new Map<string, { handler: ExtensionIpcHandler; companion: boolean }>()
+    const ctx: ExtensionMainContext = {
+      id: manifest.id,
+      manifest,
+      dataDir: extDataDir(manifest.id),
+      settings: {
+        get<T = unknown>(key: string, fallback?: T): T | undefined {
+          const all = getSettings(manifest.id)
+          return key in all ? (all[key] as T) : fallback
+        },
+        set(key: string, value: unknown): void {
+          setSettings(manifest.id, { [key]: value })
+        },
+        getAll(): Record<string, unknown> {
+          return getSettings(manifest.id)
+        }
+      },
+      secrets: {
+        get(key: string): string | null {
+          const raw = settings.getRaw(secretKey(manifest.id, key))
+          return raw ? decryptSecret(raw) : null
+        },
+        set(key: string, value: string): void {
+          settings.setRaw(secretKey(manifest.id, key), encryptSecret(value))
+        },
+        delete(key: string): void {
+          settings.deleteRaw(secretKey(manifest.id, key))
+        }
+      },
+      ipc: {
+        handle(method: string, handler: ExtensionIpcHandler, opts?: ExtensionIpcOptions): void {
+          handlers.set(method, { handler, companion: opts?.companion === true })
+        }
+      },
+      people: {
+        list: () => people.list()
+      },
+      hostSettings: {
+        getAll: () => settings.getAll()
+      },
+      fetch: fetchFn,
+      log: (...args: unknown[]) => console.log(`[ext:${manifest.id}]`, ...args)
+    }
+
+    try {
+      const code = readFileSync(entryPath, 'utf8')
+      const extRequire = createRequire(entryPath)
+      const mod: { exports: Record<string, unknown> } = { exports: {} }
+      const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', code)
+      fn(extRequire, mod, mod.exports, entryPath, extDir(manifest.id))
+
+      const exp = (mod.exports as { default?: unknown; activate?: unknown }) ?? {}
+      const activate =
+        typeof exp.activate === 'function'
+          ? exp.activate
+          : typeof exp.default === 'function'
+            ? exp.default
+            : typeof (exp.default as { activate?: unknown } | undefined)?.activate === 'function'
+              ? (exp.default as { activate: unknown }).activate
+              : null
+
+      let dispose: (() => void | Promise<void>) | undefined
+      if (typeof activate === 'function') {
+        const res = await (activate as (c: ExtensionMainContext) => unknown)(ctx)
+        if (typeof res === 'function') {
+          dispose = res as () => void | Promise<void>
+        } else if (res && typeof (res as { dispose?: unknown }).dispose === 'function') {
+          dispose = (res as { dispose: () => void | Promise<void> }).dispose
+        }
+      }
+      runtimes.set(manifest.id, { dispose, handlers })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      loadErrors.set(manifest.id, msg)
+      console.error(`[extensions:${manifest.id}] failed to load main entry:`, err)
+    }
+  }
+
+  async function installFromStaging(stagingDir: string, sourceRepo: string | null): Promise<InstalledExtensionDto> {
+    const manifest = readManifestFromDir(stagingDir)
+    const targetDir = extDir(manifest.id)
+    mkdirSync(extensionsDir, { recursive: true })
+
+    await unloadRuntime(manifest.id)
+    if (existsSync(targetDir)) {
+      rmSync(targetDir, { recursive: true, force: true })
+    }
+    cpSync(stagingDir, targetDir, { recursive: true })
+
+    const prevMeta = readMeta(manifest.id)
+    writeMeta(manifest.id, {
+      enabled: prevMeta.installedAt ? prevMeta.enabled : true,
+      installedAt: new Date().toISOString(),
+      sourceRepo: sourceRepo ?? manifest.repo ?? prevMeta.sourceRepo
+    })
+
+    await loadRuntime(manifest)
+    broadcast('push:dataChanged', { domain: 'extensions' })
+    return buildDto(manifest)
+  }
+
+  async function installFromDir(dirPath: string): Promise<InstalledExtensionDto> {
+    const resolved = resolve(dirPath)
+    if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
+      throw new AppError('NOT_FOUND', `Extension directory not found: ${dirPath}`)
+    }
+    return installFromStaging(resolved, null)
+  }
+
+  async function installFromGitHub(repoInput: string): Promise<InstalledExtensionDto> {
+    const { owner, repo, slug } = parseGitHubRepo(repoInput)
+    const releaseUrl = `https://api.github.com/repos/${owner}/${repo}/releases/latest`
+
+    let relRes: Response
+    try {
+      relRes = await fetchFn(releaseUrl, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'OpenSkyLight-ExtensionManager'
+        }
+      })
+    } catch (err) {
+      throw new AppError('NETWORK', `Could not reach GitHub: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    if (!relRes.ok) {
+      throw new AppError(
+        relRes.status === 404 ? 'NOT_FOUND' : 'REMOTE_ERROR',
+        `GitHub release lookup failed (${relRes.status}) for ${slug}. Make sure the repo has a published Release with a .zip asset.`
+      )
+    }
+
+    const release = (await relRes.json()) as {
+      tag_name?: string
+      assets?: { name: string; browser_download_url: string }[]
+    }
+    const zipAsset = (release.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.zip'))
+    if (!zipAsset) {
+      throw new AppError('NOT_FOUND', `Latest release for ${slug} has no .zip extension bundle attached`)
+    }
+
+    let dlRes: Response
+    try {
+      dlRes = await fetchFn(zipAsset.browser_download_url, {
+        headers: { 'User-Agent': 'OpenSkyLight-ExtensionManager' }
+      })
+    } catch (err) {
+      throw new AppError('NETWORK', `Failed to download release archive: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    if (!dlRes.ok) {
+      throw new AppError('REMOTE_ERROR', `Release download failed (${dlRes.status})`)
+    }
+
+    const buf = Buffer.from(await dlRes.arrayBuffer())
+    const stagingDir = join(extensionsDir, `.staging-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+    mkdirSync(stagingDir, { recursive: true })
+    try {
+      extractZipSafely(buf, stagingDir)
+      return await installFromStaging(stagingDir, slug)
+    } finally {
+      rmSync(stagingDir, { recursive: true, force: true })
+    }
+  }
+
+  async function setEnabled(id: string, enabled: boolean): Promise<InstalledExtensionDto> {
+    const dir = extDir(id)
+    if (!existsSync(dir)) {
+      throw new AppError('NOT_FOUND', `Extension "${id}" is not installed`)
+    }
+    const manifest = readManifestFromDir(dir)
+    const meta = readMeta(id)
+    writeMeta(id, { ...meta, enabled })
+    if (enabled) {
+      await loadRuntime(manifest)
+    } else {
+      await unloadRuntime(id)
+      loadErrors.delete(id)
+    }
+    broadcast('push:dataChanged', { domain: 'extensions' })
+    return buildDto(manifest)
+  }
+
+  async function uninstall(id: string, purgeData = false): Promise<void> {
+    const dir = extDir(id)
+    await unloadRuntime(id)
+    loadErrors.delete(id)
+    if (existsSync(dir)) {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    settings.deleteRaw(metaKey(id))
+    if (purgeData) {
+      settings.deleteRaw(settingsKey(id))
+      const dataDir = join(dataRootDir, id)
+      if (existsSync(dataDir)) {
+        rmSync(dataDir, { recursive: true, force: true })
+      }
+    }
+    broadcast('push:dataChanged', { domain: 'extensions' })
+  }
+
+  async function checkUpdates(): Promise<ExtensionUpdateInfoDto[]> {
+    const installed = list()
+    const results: ExtensionUpdateInfoDto[] = []
+    for (const ext of installed) {
+      const repoStr = ext.sourceRepo
+      if (!repoStr) {
+        results.push({
+          id: ext.id,
+          currentVersion: ext.manifest.version,
+          latestVersion: null,
+          hasUpdate: false,
+          repo: null
+        })
+        continue
+      }
+      try {
+        const { owner, repo, slug } = parseGitHubRepo(repoStr)
+        const res = await fetchFn(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'OpenSkyLight-ExtensionManager'
+          }
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const rel = (await res.json()) as { tag_name?: string }
+        const latest = rel.tag_name ? normalizeVersion(rel.tag_name) : null
+        const hasUpdate = latest !== null && compareSemver(latest, ext.manifest.version) > 0
+        results.push({
+          id: ext.id,
+          currentVersion: ext.manifest.version,
+          latestVersion: latest,
+          hasUpdate,
+          repo: slug
+        })
+      } catch {
+        results.push({
+          id: ext.id,
+          currentVersion: ext.manifest.version,
+          latestVersion: null,
+          hasUpdate: false,
+          repo: repoStr
+        })
+      }
+    }
+    return results
+  }
+
+  async function invoke(
+    extensionId: string,
+    method: string,
+    payload: unknown,
+    caller: 'kiosk' | 'companion'
+  ): Promise<unknown> {
+    const rt = runtimes.get(extensionId)
+    if (!rt) {
+      throw new AppError('NOT_FOUND', `Extension "${extensionId}" is not loaded`)
+    }
+    const entry = rt.handlers.get(method)
+    if (!entry) {
+      throw new AppError('NOT_FOUND', `Extension "${extensionId}" has no handler "${method}"`)
+    }
+    if (caller === 'companion' && !entry.companion) {
+      throw new AppError('UNAUTHORIZED', `Handler "${method}" is not exposed to the Phone Companion`)
+    }
+    return await entry.handler(payload)
+  }
+
+  function readAsset(extensionId: string, relPath: string): { content: Buffer; contentType: string } | null {
+    if (!EXTENSION_ID_RE.test(extensionId)) return null
+    const full = safeResolveInExt(extensionId, relPath)
+    if (!full || !existsSync(full) || !statSync(full).isFile()) return null
+    const ext = extname(full).toLowerCase()
+    return {
+      content: readFileSync(full),
+      contentType: MIME_MAP[ext] ?? 'application/octet-stream'
+    }
+  }
+
+  async function start(): Promise<void> {
+    mkdirSync(extensionsDir, { recursive: true })
+    mkdirSync(dataRootDir, { recursive: true })
+
+    if (deps.registerProtocol !== false) {
+      protocol.handle('osl-ext', (request) => {
+        try {
+          const parsed = new URL(request.url)
+          const extId = parsed.hostname
+          const relPath = decodeURIComponent(parsed.pathname).replace(/^\/+/, '')
+          const asset = readAsset(extId, relPath)
+          if (!asset) return new Response('Not found', { status: 404 })
+          return new Response(new Uint8Array(asset.content), {
+            status: 200,
+            headers: {
+              'Content-Type': asset.contentType,
+              'Cache-Control': 'no-store'
+            }
+          })
+        } catch {
+          return new Response('Bad request', { status: 400 })
+        }
+      })
+    }
+
+    for (const ext of list()) {
+      if (ext.enabled) {
+        await loadRuntime(ext.manifest)
+      }
+    }
+  }
+
+  async function shutdown(): Promise<void> {
+    for (const id of [...runtimes.keys()]) {
+      await unloadRuntime(id)
+    }
+  }
+
+  return {
+    list,
+    installFromGitHub,
+    installFromDir,
+    setEnabled,
+    uninstall,
+    checkUpdates,
+    getSettings,
+    setSettings,
+    invoke,
+    readAsset,
+    start,
+    shutdown
+  }
+}
+
+export type ExtensionManager = ReturnType<typeof createExtensionManager>

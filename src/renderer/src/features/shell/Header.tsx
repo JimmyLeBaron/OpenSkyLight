@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { usePeople, useSettings } from '../../api/hooks'
+import { extensionViewId, isExtensionView } from '@shared/extensions'
+import { useExtensions, usePeople, useSettings } from '../../api/hooks'
 import { isCalendarView, useUi, ZONE, type CalendarSubView } from '../../stores/uiStore'
 import { SegmentedControl, IconButton } from '../../components/ui'
 import { ChevronLeftIcon, ChevronRightIcon, GearIcon, PlusIcon } from '../../components/icons'
@@ -21,7 +22,16 @@ function useNow(): DateTime {
 
 function periodLabel(view: CalendarViewKind, focusedDate: string, weekStartsOn: 0 | 1): string {
   const d = DateTime.fromISO(focusedDate, { zone: ZONE })
-  if (view === 'home' || view === 'lists' || view === 'goals' || view === 'gratitude' || view === 'bargains' || view === 'recipes') return ''
+  if (
+    view === 'home' ||
+    view === 'lists' ||
+    view === 'goals' ||
+    view === 'gratitude' ||
+    view === 'bargains' ||
+    view === 'recipes' ||
+    isExtensionView(view)
+  )
+    return ''
   if (view === 'day' || view === 'chores') return d.toFormat('LLL d')
   if (view === 'month') return d.toFormat('LLLL yyyy')
   if (view === 'agenda') return `From ${d.toFormat('LLL d')}`
@@ -71,6 +81,7 @@ function PeriodNav({
 export function Header() {
   const now = useNow()
   const { data: settings } = useSettings()
+  const { data: extensions = [] } = useExtensions()
   const { data: people = [] } = usePeople()
   const view = useUi((s) => s.view)
   const lastCalendarView = useUi((s) => s.lastCalendarView)
@@ -86,11 +97,22 @@ export function Header() {
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
   const navLayout = settings?.navLayout ?? DEFAULT_SETTINGS.navLayout
   const backdrop = useHomeBackdropInfo()
-  const activeTopTab: TopNavTab | '' = isCalendarView(view)
+  const navExtensionPages = extensions
+    .filter((ext) => ext.enabled)
+    .flatMap((ext) =>
+      ext.manifest.pages
+        .filter((p) => p.showInNav)
+        .map((p) => ({ value: extensionViewId(ext.id, p.id), label: p.label }))
+    )
+  const activeTopTab: string = isCalendarView(view)
     ? 'calendar'
-    : view === 'recipes' || view === 'comeFollowMe'
+    : view === 'recipes'
       ? ''
-      : view
+      : isExtensionView(view)
+        ? navExtensionPages.some((p) => p.value === view)
+          ? view
+          : ''
+        : view
   return (
     <header className="kiosk-header relative z-10 flex items-center gap-2 px-4 pt-5 pb-4 min-[1500px]:gap-3 min-[1500px]:px-5">
       {backdrop.active && (
@@ -198,6 +220,18 @@ export function Header() {
                 {opt.label}
               </button>
             ))}
+          {navExtensionPages.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setView(opt.value)}
+              className={`pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors min-[1500px]:px-3 ${
+                activeTopTab === opt.value ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
           {visibleTabs.recipes !== false && <RecipesButton />}
         </div>
       )}

@@ -10,6 +10,7 @@ import type {
 } from '@shared/types'
 import { DEFAULT_SETTINGS, PERSON_COLORS } from '@shared/types'
 import { HomeBackgroundSheet } from '../home/HomeBackgroundSheet'
+import { ExtensionsTab } from './ExtensionsTab'
 import { describeRecurrence } from '@shared/recurrence/build'
 import {
   useAppInfo,
@@ -64,6 +65,7 @@ type Tab =
   | 'familyHub'
   | 'goals'
   | 'gratitude'
+  | 'extensions'
 
 const SETTINGS_TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -73,7 +75,8 @@ const SETTINGS_TABS: { id: Tab; label: string }[] = [
   { id: 'recipes', label: 'Recipes & Meals' },
   { id: 'familyHub', label: 'Family Hub' },
   { id: 'goals', label: 'Goals' },
-  { id: 'gratitude', label: 'Gratitude Tree' }
+  { id: 'gratitude', label: 'Gratitude Tree' },
+  { id: 'extensions', label: 'Extensions' }
 ]
 
 export function SettingsSheet() {
@@ -186,6 +189,7 @@ export function SettingsSheet() {
           {tab === 'familyHub' && <FamilyHubTab />}
           {tab === 'goals' && <GoalsTab onOpenFamilyHub={() => setTab('familyHub')} />}
           {tab === 'gratitude' && <GratitudeTab onOpenFamilyHub={() => setTab('familyHub')} />}
+          {tab === 'extensions' && <ExtensionsTab />}
         </div>
       </div>
     </Sheet>

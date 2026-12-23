@@ -14,6 +14,7 @@ export type MainPushEvents = {
       | 'gratitude'
       | 'bargains'
       | 'screensaver'
+      | 'extensions'
   }
   'push:authChanged': { pinSet: boolean; unlocked: boolean }
   'push:syncStatus': { state: 'idle' | 'syncing' | 'error'; message?: string }

@@ -1,5 +1,12 @@
 import type { ComponentType } from 'react'
-import type { CalendarViewKind, HomeTileType } from '@shared/types'
+import type { BuiltinHomeTileType, CalendarViewKind, HomeTileType } from '@shared/types'
+import {
+  extensionTileType,
+  extensionViewId,
+  parseExtensionTileType,
+  type InstalledExtensionDto
+} from '@shared/extensions'
+import type { TileSpec } from '@shared/home'
 import {
   BargainFindsTile,
   BirdNetTile,
@@ -7,20 +14,16 @@ import {
   TimerTile,
   ChoresProgressTile,
   ClockTile,
-  ComeFollowMeTile,
   GratitudeTreeTile,
-  ImageOfTheWeekTile,
   ListTile,
   MealsTile,
   NavShortcutTile,
   NewsTile,
   PhotoTile,
-  QuoteOfTheDayTile,
   ScriptureStudyTile,
   StarBalancesTile,
   TempleGoalTile,
   TodayEventsTile,
-  VerseOfTheDayTile,
   WeatherTile,
   WeekAgendaTile,
   type TileProps
@@ -28,7 +31,6 @@ import {
 
 export type TileAppGroup =
   | 'calendar'
-  | 'gospel'
   | 'goals'
   | 'chores'
   | 'kitchen'
@@ -43,7 +45,6 @@ export interface TileAppGroupMeta {
 
 export const TILE_APP_GROUPS: readonly TileAppGroupMeta[] = [
   { id: 'calendar', label: 'Calendar', subtitle: 'Daily schedule and upcoming week' },
-  { id: 'gospel', label: 'Gospel Library', subtitle: 'Come, Follow Me, daily verse, quote, and artwork' },
   { id: 'goals', label: 'Family Goals & Gratitude', subtitle: 'Temple goal, scripture study, and gratitude tree' },
   { id: 'chores', label: 'Chores, Lists & Deals', subtitle: 'Chores, star balances, lists, and bargain finds' },
   { id: 'kitchen', label: 'Meals & Kitchen', subtitle: 'Meal plan and countdown timers' },
@@ -64,7 +65,7 @@ export interface TileMeta {
   fullBleed?: boolean
 }
 
-export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
+export const TILE_REGISTRY: Record<BuiltinHomeTileType, TileMeta> = {
   todayEvents: {
     label: "Today's events",
     description: 'Everything on the calendar today',
@@ -182,32 +183,6 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     navTarget: 'bargains',
     interactive: true
   },
-  comeFollowMe: {
-    label: 'Come, Follow Me',
-    description: "This week's scripture reading — tap to open lesson",
-    group: 'gospel',
-    component: ComeFollowMeTile,
-    navTarget: 'comeFollowMe'
-  },
-  verseOfTheDay: {
-    label: 'Verse of the Day',
-    description: 'Daily scripture verse from this week’s reading',
-    group: 'gospel',
-    component: VerseOfTheDayTile
-  },
-  quoteOfTheDay: {
-    label: 'Quote of the Day',
-    description: 'Daily quote from General Conference',
-    group: 'gospel',
-    component: QuoteOfTheDayTile
-  },
-  imageOfTheWeek: {
-    label: 'Image of the Week',
-    description: 'Weekly curated artwork of Jesus Christ',
-    group: 'gospel',
-    component: ImageOfTheWeekTile,
-    fullBleed: true
-  },
   navShortcut: {
     label: 'App shortcut',
     description: 'Big navigation button to jump to any screen',
@@ -215,4 +190,54 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
     component: NavShortcutTile,
     interactive: true
   }
+}
+
+export interface ResolvedTileMeta {
+  label: string
+  description: string
+  navTarget?: CalendarViewKind
+  interactive?: boolean
+  fullBleed?: boolean
+}
+
+export function buildExtensionTileSpecs(extensions: InstalledExtensionDto[]): Record<string, TileSpec> {
+  const specs: Record<string, TileSpec> = {}
+  for (const ext of extensions) {
+    for (const tile of ext.manifest.tiles) {
+      specs[extensionTileType(ext.id, tile.id)] = {
+        minW: tile.minW,
+        minH: tile.minH,
+        defaultW: tile.defaultW,
+        defaultH: tile.defaultH,
+        allowMultiple: tile.allowMultiple,
+        configKeys: ['color']
+      }
+    }
+  }
+  return specs
+}
+
+export function resolveTileMeta(type: HomeTileType, extensions: InstalledExtensionDto[]): ResolvedTileMeta {
+  if (type in TILE_REGISTRY) {
+    return TILE_REGISTRY[type as BuiltinHomeTileType]
+  }
+  const parsed = parseExtensionTileType(type)
+  if (parsed) {
+    const ext = extensions.find((e) => e.id === parsed.extensionId)
+    const tileDef = ext?.manifest.tiles.find((t) => t.id === parsed.tileId)
+    if (ext && tileDef) {
+      return {
+        label: tileDef.label,
+        description: tileDef.description,
+        navTarget: ext.enabled && tileDef.navPageId ? extensionViewId(ext.id, tileDef.navPageId) : undefined,
+        interactive: tileDef.interactive,
+        fullBleed: tileDef.fullBleed
+      }
+    }
+    return {
+      label: parsed.tileId,
+      description: `Extension "${parsed.extensionId}"`
+    }
+  }
+  return { label: String(type), description: '' }
 }

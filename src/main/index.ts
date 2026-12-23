@@ -39,7 +39,7 @@ import { createFamilyHubService } from './services/familyHubService'
 import { createGoalsService } from './services/goalsService'
 import { createGratitudeService } from './services/gratitudeService'
 import { createBargainsService } from './services/bargainsService'
-import { createGospelDailyService } from './services/gospelDailyService'
+import { createExtensionManager } from './services/extensionManager'
 import { createHomeBackgroundService } from './services/homeBackgroundService'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
@@ -89,12 +89,22 @@ if (!gotLock) {
       mediaDir: join(app.getPath('userData'), 'gratitude-media'),
       deviceTz
     })
+    const people = createPeopleService(db)
     const bargains = createBargainsService({
       db,
       familyHub,
       mediaDir: join(app.getPath('userData'), 'bargain-media')
     })
-    const gospelDaily = createGospelDailyService({ familyHub, deviceTz })
+    const extensions = createExtensionManager({
+      extensionsDir: join(app.getPath('userData'), 'extensions'),
+      dataRootDir: join(app.getPath('userData'), 'extensions-data'),
+      settings,
+      people,
+      broadcast
+    })
+    app.on('will-quit', () => {
+      void extensions.shutdown()
+    })
     const homeBackground = createHomeBackgroundService({
       dir: join(app.getPath('userData'), 'home-background'),
       settings,
@@ -122,13 +132,14 @@ if (!gotLock) {
       tokens: createCompanionTokens(settings),
       dispatch: (channel, payload) => dispatch(services, channelTable, channel, payload, { gate: 'none' }),
       version: app.getVersion(),
-      staticRoot: join(__dirname, '../companion')
+      staticRoot: join(__dirname, '../companion'),
+      readExtensionAsset: (extId, relPath) => extensions.readAsset(extId, relPath)
     })
     app.on('will-quit', () => companion.shutdown())
 
     const services: Services = {
       settings,
-      people: createPeopleService(db),
+      people,
       calendars: createCalendarService(db),
       events: createEventService(db),
       googleAuth,
@@ -153,16 +164,18 @@ if (!gotLock) {
       goals,
       gratitude,
       bargains,
-      gospelDaily,
+      extensions,
       homeBackground
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
-    createMainWindow()
-    syncManager.start()
-    kiosk.start()
-    updater.start()
-    companion.applySettings()
+    void extensions.start().then(() => {
+      createMainWindow()
+      syncManager.start()
+      kiosk.start()
+      updater.start()
+      companion.applySettings()
+    })
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

@@ -1,4 +1,5 @@
-import type { HomeTile, HomeTileConfig, HomeTileType } from './types'
+import type { BuiltinHomeTileType, HomeTile, HomeTileConfig, HomeTileType } from './types'
+import { isExtensionTileType } from './extensions'
 
 /**
  * Pure grid math for the customizable home screen. Shared by the renderer
@@ -20,7 +21,7 @@ export interface TileSpec {
   configKeys: (keyof HomeTileConfig)[]
 }
 
-export const TILE_SPECS: Record<HomeTileType, TileSpec> = {
+export const TILE_SPECS: Record<BuiltinHomeTileType, TileSpec> = {
   todayEvents: { minW: 3, minH: 3, defaultW: 4, defaultH: 6, allowMultiple: false, configKeys: ['color'] },
   weekAgenda: { minW: 4, minH: 3, defaultW: 5, defaultH: 4, allowMultiple: false, configKeys: ['color'] },
   weather: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
@@ -38,11 +39,22 @@ export const TILE_SPECS: Record<HomeTileType, TileSpec> = {
   scriptureStudy: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
   gratitudeTree: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   bargainFinds: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
-  comeFollowMe: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
-  verseOfTheDay: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
-  quoteOfTheDay: { minW: 2, minH: 2, defaultW: 4, defaultH: 2, allowMultiple: false, configKeys: ['color'] },
-  imageOfTheWeek: { minW: 2, minH: 2, defaultW: 3, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] }
+}
+
+const DEFAULT_EXTENSION_TILE_SPEC: TileSpec = {
+  minW: 2,
+  minH: 2,
+  defaultW: 3,
+  defaultH: 2,
+  allowMultiple: false,
+  configKeys: ['color']
+}
+
+export function getTileSpec(type: HomeTileType, extraSpecs?: Record<string, TileSpec>): TileSpec {
+  if (type in TILE_SPECS) return TILE_SPECS[type as BuiltinHomeTileType]
+  if (extraSpecs && type in extraSpecs) return extraSpecs[type]
+  return DEFAULT_EXTENSION_TILE_SPEC
 }
 
 /** Tiles the full 12x6 grid with no gaps. Clock/weather tiles are NOT placed by
@@ -95,7 +107,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * per-type minimum sizes, dedupe ids, and resolve overlaps deterministically.
  * Returns DEFAULT_HOME_LAYOUT when the value isn't an array at all.
  */
-export function sanitizeLayout(raw: unknown): HomeTile[] {
+export function sanitizeLayout(raw: unknown, extraSpecs?: Record<string, TileSpec>): HomeTile[] {
   if (!Array.isArray(raw)) return DEFAULT_HOME_LAYOUT
   const out: HomeTile[] = []
   const seenIds = new Set<string>()
@@ -103,11 +115,11 @@ export function sanitizeLayout(raw: unknown): HomeTile[] {
   for (const entry of raw) {
     if (typeof entry !== 'object' || entry === null) continue
     const t = entry as Partial<HomeTile>
-    if (typeof t.type !== 'string' || !TILE_TYPES.has(t.type)) continue
+    if (typeof t.type !== 'string' || (!TILE_TYPES.has(t.type) && !isExtensionTileType(t.type))) continue
     // id constraints mirror homeTileSchema — anything sanitize keeps must
     // also be SAVEABLE, or the user gets stuck unable to persist any edit
     if (typeof t.id !== 'string' || t.id.length === 0 || t.id.length > 80 || seenIds.has(t.id)) continue
-    const spec = TILE_SPECS[t.type as HomeTileType]
+    const spec = getTileSpec(t.type as HomeTileType, extraSpecs)
 
     let w = clamp(Math.round(Number(t.w) || spec.defaultW), spec.minW, HOME_COLS)
     let h = clamp(Math.round(Number(t.h) || spec.defaultH), spec.minH, HOME_ROWS)

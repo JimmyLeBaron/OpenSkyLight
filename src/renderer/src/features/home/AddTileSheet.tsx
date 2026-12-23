@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { HomeTile, HomeTileType } from '@shared/types'
-import { findFreeSpot, TILE_SPECS } from '@shared/home'
+import type { BuiltinHomeTileType, HomeTile, HomeTileType } from '@shared/types'
+import { extensionTileType } from '@shared/extensions'
+import { findFreeSpot, getTileSpec, TILE_SPECS } from '@shared/home'
 import { NAV_SHORTCUT_TARGETS } from '@shared/homeTheme'
 import { PRESET_FEEDS } from '@shared/rss'
 import { uuidv7 } from '@shared/uuid'
 import { ipcInvoke } from '../../api/client'
-import { useLists } from '../../api/hooks'
+import { useExtensions, useLists } from '../../api/hooks'
 import { useToasts } from '../../stores/toastStore'
 import { BigButton, FieldLabel, Sheet } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
@@ -21,11 +22,10 @@ import {
   TargetIcon,
   XIcon
 } from '../../components/icons'
-import { TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGroup } from './tileRegistry'
+import { buildExtensionTileSpecs, TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGroup } from './tileRegistry'
 
 const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
   calendar: CalendarIcon,
-  gospel: BookOpenIcon,
   goals: TargetIcon,
   chores: CheckSquareIcon,
   kitchen: SunIcon,
@@ -33,7 +33,7 @@ const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
   navigation: HomeIcon
 }
 
-const TILE_TYPES = Object.keys(TILE_REGISTRY) as HomeTileType[]
+const TILE_TYPES = Object.keys(TILE_REGISTRY) as BuiltinHomeTileType[]
 type PickerStep = null | 'list' | 'news' | 'camera' | 'birdnet' | 'navShortcut'
 
 export function AddTileSheet({
@@ -48,12 +48,14 @@ export function AddTileSheet({
   onAdd: (tile: HomeTile) => void
 }) {
   const { data: lists = [] } = useLists()
+  const { data: extensions = [] } = useExtensions()
+  const extraSpecs = buildExtensionTileSpecs(extensions)
   const pushToast = useToasts((s) => s.push)
   const [picker, setPicker] = useState<PickerStep>(null)
-  const [expandedGroup, setExpandedGroup] = useState<TileAppGroup | null>('gospel')
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null)
 
   const place = (type: HomeTileType, config?: HomeTile['config']): void => {
-    const spec = TILE_SPECS[type]
+    const spec = getTileSpec(type, extraSpecs)
     const spot =
       findFreeSpot(layout, spec.defaultW, spec.defaultH) ?? findFreeSpot(layout, spec.minW, spec.minH)
     if (!spot) {
@@ -217,6 +219,68 @@ export function AddTileSheet({
               </div>
             )
           })}
+          {extensions
+            .filter((ext) => ext.enabled && ext.manifest.tiles.length > 0)
+            .map((ext) => {
+              const groupKey = `ext:${ext.id}`
+              const isOpen = expandedGroup === groupKey
+              return (
+                <div
+                  key={groupKey}
+                  data-tile-group={groupKey}
+                  className="overflow-hidden rounded-2xl border border-line/70 bg-paper-deep/40"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setExpandedGroup(isOpen ? null : groupKey)}
+                    className="pressable flex w-full items-center gap-3.5 px-4 py-3.5 text-left"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-card text-ember-deep shadow-xs">
+                      <BookOpenIcon size={22} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+                        <span className="truncate">{ext.manifest.name}</span>
+                        <span className="rounded-full bg-ember/15 px-2 py-0.5 font-sans text-[11px] font-extrabold text-ember-deep">
+                          Extension
+                        </span>
+                      </span>
+                      <span className="block truncate text-xs font-semibold text-ink-faint">
+                        {ext.manifest.tiles.length}{' '}
+                        {ext.manifest.tiles.length === 1 ? 'widget' : 'widgets'} · {ext.manifest.description}
+                      </span>
+                    </span>
+                    <ChevronRightIcon
+                      size={20}
+                      className={`shrink-0 text-ink-faint transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="grid grid-cols-1 gap-2 border-t border-line/60 bg-paper/45 p-3 sm:grid-cols-2">
+                      {ext.manifest.tiles.map((t) => {
+                        const type = extensionTileType(ext.id, t.id)
+                        const alreadyPlaced = !t.allowMultiple && layout.some((placed) => placed.type === type)
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            disabled={alreadyPlaced}
+                            onClick={() => place(type)}
+                            className="pressable rounded-2xl bg-card p-3.5 text-left shadow-xs disabled:opacity-40"
+                          >
+                            <span className="block font-display text-base font-bold text-ink">{t.label}</span>
+                            <span className="block text-xs font-semibold text-ink-faint">
+                              {alreadyPlaced ? 'Already added' : t.description}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
         </div>
       )}
     </Sheet>

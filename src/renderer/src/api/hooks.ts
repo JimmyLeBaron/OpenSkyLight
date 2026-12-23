@@ -567,13 +567,35 @@ export function useBargainMutations() {
   }
 }
 
-export function useGospelDaily() {
+export function useExtensions() {
   return useQuery({
-    queryKey: ['gospelDaily'],
-    queryFn: () => ipcInvoke('gospel:getDaily', undefined),
-    staleTime: 30 * 60_000,
-    refetchInterval: 60 * 60_000
+    queryKey: ['extensions'],
+    queryFn: () => ipcInvoke('extensions:list', undefined),
+    staleTime: 60_000
   })
+}
+
+export function useExtensionMutations() {
+  const keys = [['extensions']]
+  return {
+    installGitHub: useInvalidatingMutation(
+      (input: { repo: string }) => ipcInvoke('extensions:installGitHub', input),
+      keys
+    ),
+    installLocal: useInvalidatingMutation(
+      (input: { dirPath: string }) => ipcInvoke('extensions:installLocal', input),
+      keys
+    ),
+    setEnabled: useInvalidatingMutation(
+      (input: { id: string; enabled: boolean }) => ipcInvoke('extensions:setEnabled', input),
+      keys
+    ),
+    uninstall: useInvalidatingMutation(
+      (input: { id: string; purgeData?: boolean }) => ipcInvoke('extensions:uninstall', input),
+      keys
+    ),
+    checkUpdates: useInvalidatingMutation(() => ipcInvoke('extensions:checkUpdates', undefined), [])
+  }
 }
 
 export function useHomeBackgroundPhoto() {
@@ -624,7 +646,9 @@ export function usePushInvalidation(): void {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })
         void queryClient.invalidateQueries({ queryKey: ['gratitudeTree'] })
         void queryClient.invalidateQueries({ queryKey: ['bargains'] })
-        void queryClient.invalidateQueries({ queryKey: ['gospelDaily'] })
+      }
+      if (domain === 'extensions') {
+        void queryClient.invalidateQueries({ queryKey: ['extensions'] })
       }
       if (domain === 'gratitude') {
         void queryClient.invalidateQueries({ queryKey: ['gratitudeHouseholds'] })

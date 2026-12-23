@@ -1,3 +1,4 @@
+import { isExtensionView } from '@shared/extensions'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { useSettings } from '../../api/hooks'
 import { ipcInvoke } from '../../api/client'
@@ -45,7 +46,7 @@ export function Sidebar() {
   const recipesMode = settings?.recipesMode ?? 'paprika'
   const activeId: SidebarItemId | '' = isCalendarView(view)
     ? 'calendar'
-    : view === 'comeFollowMe'
+    : isExtensionView(view)
       ? ''
       : view
 

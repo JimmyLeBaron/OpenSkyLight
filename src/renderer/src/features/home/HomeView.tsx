@@ -1,13 +1,15 @@
 import { memo, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { HomeTile } from '@shared/types'
+import type { BuiltinHomeTileType, HomeTile } from '@shared/types'
+import { parseExtensionTileType, type InstalledExtensionDto } from '@shared/extensions'
 import { sanitizeLayout } from '@shared/home'
 import { isValidHexColor, TILE_COLOR_SWATCHES } from '@shared/homeTheme'
-import { useAuthMutations, useAuthStatus, useSettings, useSettingsMutation } from '../../api/hooks'
+import { useAuthMutations, useAuthStatus, useExtensions, useSettings, useSettingsMutation } from '../../api/hooks'
+import { ExtensionErrorBoundary, useExtensionRegistry } from '../../extensions/extensionRuntime'
 import { useUi } from '../../stores/uiStore'
 import { BigButton, Sheet } from '../../components/ui'
 import { PinDialog } from '../../components/PinDialog'
 import { CheckIcon, GripIcon, ImageIcon, PaletteIcon, PencilIcon, PlusIcon, XIcon } from '../../components/icons'
-import { TILE_REGISTRY } from './tileRegistry'
+import { buildExtensionTileSpecs, resolveTileMeta, TILE_REGISTRY } from './tileRegistry'
 import { useHomeGrid } from './useHomeGrid'
 import { AddTileSheet } from './AddTileSheet'
 import { useHomeBackdropInfo } from './HomeBackdrop'
@@ -15,9 +17,48 @@ import { HomeBackgroundSheet } from './HomeBackgroundSheet'
 
 // memo matters: during a drag, HomeView re-renders at pointer-event rate and
 // tile bodies (with their data hooks) must not re-execute for every move
-const TileBody = memo(function TileBody({ tile, compact }: { tile: HomeTile; compact: boolean }) {
-  const Component = TILE_REGISTRY[tile.type].component
-  return <Component tile={tile} compact={compact} />
+const TileBody = memo(function TileBody({
+  tile,
+  compact,
+  extensions
+}: {
+  tile: HomeTile
+  compact: boolean
+  extensions: InstalledExtensionDto[]
+}) {
+  const defs = useExtensionRegistry((s) => s.defs)
+  if (tile.type in TILE_REGISTRY) {
+    const Component = TILE_REGISTRY[tile.type as BuiltinHomeTileType].component
+    return <Component tile={tile} compact={compact} />
+  }
+  const parsed = parseExtensionTileType(tile.type)
+  if (!parsed) return null
+  const ext = extensions.find((e) => e.id === parsed.extensionId)
+  if (!ext || !ext.enabled) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center p-2 text-center">
+        <div className="text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+          {ext ? ext.manifest.name : parsed.extensionId}
+        </div>
+        <div className="mt-1 text-sm font-bold text-ink-faint">
+          {ext ? 'Extension disabled' : 'Extension not installed'}
+        </div>
+      </div>
+    )
+  }
+  const Comp = defs[parsed.extensionId]?.tiles?.[parsed.tileId]
+  if (!Comp) {
+    return (
+      <div className="flex h-full items-center justify-center p-2 text-center text-sm font-bold text-ink-faint">
+        Loading {ext.manifest.name}…
+      </div>
+    )
+  }
+  return (
+    <ExtensionErrorBoundary name={ext.manifest.name}>
+      <Comp tile={tile} compact={compact} />
+    </ExtensionErrorBoundary>
+  )
 })
 
 function tileSurfaceStyle(color: string | undefined, overPhoto: boolean): CSSProperties {
@@ -42,7 +83,12 @@ function tileSurfaceStyle(color: string | undefined, overPhoto: boolean): CSSPro
 
 export function HomeView() {
   const { data: settings } = useSettings()
-  const layout = useMemo(() => sanitizeLayout(settings?.homeLayout), [settings?.homeLayout])
+  const { data: extensions = [] } = useExtensions()
+  const extraSpecs = useMemo(() => buildExtensionTileSpecs(extensions), [extensions])
+  const layout = useMemo(
+    () => sanitizeLayout(settings?.homeLayout, extraSpecs),
+    [settings?.homeLayout, extraSpecs]
+  )
   const [draft, setDraft] = useState<HomeTile[] | null>(null)
   const [pinPrompt, setPinPrompt] = useState(false)
   const [pinError, setPinError] = useState<string | null>(null)
@@ -63,6 +109,7 @@ export function HomeView() {
     containerRef,
     layout: effective,
     enabled: editing,
+    extraSpecs,
     onChange: (next) => setDraft(next)
   })
 
@@ -110,7 +157,7 @@ export function HomeView() {
           effective.map((tile) => {
           const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
           const isActive = grid.activeTileId === tile.id
-          const meta = TILE_REGISTRY[tile.type]
+          const meta = resolveTileMeta(tile.type, extensions)
           const fullBleed = !!meta.fullBleed
           const hasColor = !fullBleed && isValidHexColor(tile.config?.color)
           const surface = fullBleed ? {} : tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
@@ -131,7 +178,7 @@ export function HomeView() {
                   style={{ ...grid.tileStyle(tile), ...surface }}
                   className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} overflow-hidden`}
                 >
-                  <TileBody tile={tile} compact={compact} />
+                  <TileBody tile={tile} compact={compact} extensions={extensions} />
                 </div>
               )
             }
@@ -145,7 +192,7 @@ export function HomeView() {
                 onClick={() => navTarget && setView(navTarget)}
                 className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
               >
-                <TileBody tile={tile} compact={compact} />
+                <TileBody tile={tile} compact={compact} extensions={extensions} />
               </button>
             )
           }
@@ -160,7 +207,7 @@ export function HomeView() {
                 isActive ? 'ring-4 ring-ember' : 'ring-2 ring-ember/50'
               } overflow-hidden`}
             >
-              <TileBody tile={tile} compact={compact} />
+              <TileBody tile={tile} compact={compact} extensions={extensions} />
               {/* color picker */}
               {!fullBleed && (
                 <button
@@ -312,9 +359,11 @@ function TileColorSheet({
   onClose: () => void
   onPick: (color: string | null) => void
 }) {
+  const { data: extensions = [] } = useExtensions()
   const current = tile?.config?.color
+  const title = tile ? `${resolveTileMeta(tile.type, extensions).label} color` : 'Tile color'
   return (
-    <Sheet open={tile !== null} onClose={onClose} title={tile ? `${TILE_REGISTRY[tile.type].label} color` : 'Tile color'}>
+    <Sheet open={tile !== null} onClose={onClose} title={title}>
       <div className="flex flex-col gap-4 pb-3">
         <button
           type="button"

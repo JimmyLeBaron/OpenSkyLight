@@ -34,7 +34,7 @@ import type { FamilyHubService } from '../services/familyHubService'
 import type { GoalsService } from '../services/goalsService'
 import type { GratitudeService } from '../services/gratitudeService'
 import type { BargainsService } from '../services/bargainsService'
-import type { GospelDailyService } from '../services/gospelDailyService'
+import type { ExtensionManager } from '../services/extensionManager'
 import type { HomeBackgroundService } from '../services/homeBackgroundService'
 
 export interface Services {
@@ -64,7 +64,7 @@ export interface Services {
   goals: GoalsService
   gratitude: GratitudeService
   bargains: BargainsService
-  gospelDaily: GospelDailyService
+  extensions: ExtensionManager
   homeBackground: HomeBackgroundService
 }
 
@@ -110,7 +110,12 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'familyHub:join',
   'familyHub:updateDisplayName',
   'familyHub:disconnect',
-  'gratitude:deleteLeaf'
+  'gratitude:deleteLeaf',
+  'extensions:installGitHub',
+  'extensions:installLocal',
+  'extensions:setEnabled',
+  'extensions:uninstall',
+  'extensions:setSettings'
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
@@ -186,7 +191,7 @@ export function broadcast(channel: string, payload: unknown): void {
 
 interface ChannelEntry {
   schema: ZodType | null
-  fn: (req: unknown) => unknown
+  fn: (req: unknown, caller: 'kiosk' | 'companion') => unknown
 }
 export type ChannelTable = Map<IpcChannel, ChannelEntry>
 
@@ -214,7 +219,8 @@ export async function dispatch<K extends IpcChannel>(
       services.auth.assertUnlocked()
     }
     const req = entry.schema ? entry.schema.parse(payload) : payload
-    const data = (await entry.fn(req)) as IpcContract[K]['res']
+    const caller: 'kiosk' | 'companion' = opts.gate === 'none' ? 'companion' : 'kiosk'
+    const data = (await entry.fn(req, caller)) as IpcContract[K]['res']
     const domain = MUTATION_DOMAINS[channel]
     if (domain) broadcast('push:dataChanged', { domain })
     return { ok: true, data }
@@ -242,9 +248,15 @@ export function buildChannelTable(services: Services): ChannelTable {
   function handle<K extends IpcChannel>(
     channel: K,
     schema: ZodType | null,
-    fn: (req: IpcContract[K]['req']) => IpcContract[K]['res'] | Promise<IpcContract[K]['res']>
+    fn: (
+      req: IpcContract[K]['req'],
+      caller: 'kiosk' | 'companion'
+    ) => IpcContract[K]['res'] | Promise<IpcContract[K]['res']>
   ): void {
-    table.set(channel, { schema, fn: fn as (req: unknown) => unknown })
+    table.set(channel, {
+      schema,
+      fn: fn as (req: unknown, caller: 'kiosk' | 'companion') => unknown
+    })
   }
 
   handle('app:getInfo', null, () => ({
@@ -508,7 +520,27 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('bargains:delete', s.idSchema, (req) => services.bargains.deletePost(req.id))
   handle('bargains:getPhoto', s.bargainPhotoSchema, (req) => services.bargains.getPhoto(req.postId))
 
-  handle('gospel:getDaily', null, () => services.gospelDaily.getDaily())
+  handle('extensions:list', null, () => services.extensions.list())
+  handle('extensions:installGitHub', s.extensionInstallGitHubSchema, (req) =>
+    services.extensions.installFromGitHub(req.repo)
+  )
+  handle('extensions:installLocal', s.extensionInstallLocalSchema, (req) =>
+    services.extensions.installFromDir(req.dirPath)
+  )
+  handle('extensions:setEnabled', s.extensionSetEnabledSchema, (req) =>
+    services.extensions.setEnabled(req.id, req.enabled)
+  )
+  handle('extensions:uninstall', s.extensionUninstallSchema, (req) =>
+    services.extensions.uninstall(req.id, req.purgeData ?? false)
+  )
+  handle('extensions:checkUpdates', null, () => services.extensions.checkUpdates())
+  handle('extensions:getSettings', s.extensionIdSchema, (req) => services.extensions.getSettings(req.id))
+  handle('extensions:setSettings', s.extensionSetSettingsSchema, (req) =>
+    services.extensions.setSettings(req.id, req.patch)
+  )
+  handle('extensions:invoke', s.extensionInvokeSchema, (req, caller) =>
+    services.extensions.invoke(req.extensionId, req.method, req.payload, caller)
+  )
 
   handle('homeBg:get', null, () => services.homeBackground.get())
   handle('homeBg:pickFile', null, () => services.homeBackground.pickFile())

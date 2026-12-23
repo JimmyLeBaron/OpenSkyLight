@@ -3,6 +3,7 @@ import {
   canPlace,
   DEFAULT_HOME_LAYOUT,
   findFreeSpot,
+  getTileSpec,
   HOME_COLS,
   HOME_ROWS,
   inBounds,
@@ -144,7 +145,7 @@ describe('DEFAULT_HOME_LAYOUT invariants', () => {
     for (let i = 0; i < DEFAULT_HOME_LAYOUT.length; i++) {
       const tile = DEFAULT_HOME_LAYOUT[i]
       expect(inBounds(tile)).toBe(true)
-      const spec = TILE_SPECS[tile.type]
+      const spec = getTileSpec(tile.type)
       expect(tile.w).toBeGreaterThanOrEqual(spec.minW)
       expect(tile.h).toBeGreaterThanOrEqual(spec.minH)
       for (let j = i + 1; j < DEFAULT_HOME_LAYOUT.length; j++) {

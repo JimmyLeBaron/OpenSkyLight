@@ -38,6 +38,8 @@ export interface CompanionServerDeps {
   version: string
   /** Directory holding the built companion web app (out/companion). */
   staticRoot: string
+  /** Optional hook to serve installed extension assets at /ext/<id>/<path>. */
+  readExtensionAsset?: (extId: string, relPath: string) => { content: Buffer; contentType: string } | null
 }
 
 /**
@@ -193,6 +195,20 @@ export function createCompanionServer(deps: CompanionServerDeps) {
     }
     if (url.startsWith('/api/')) {
       sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Unknown endpoint' } })
+      return
+    }
+    const extMatch = url.split('?')[0].match(/^\/ext\/([a-z0-9][a-z0-9-]{1,47})\/(.+)$/)
+    if (extMatch && req.method === 'GET' && deps.readExtensionAsset) {
+      const asset = deps.readExtensionAsset(extMatch[1], decodeURIComponent(extMatch[2]))
+      if (!asset) {
+        res.writeHead(404).end('Not found')
+        return
+      }
+      res.writeHead(200, {
+        'Content-Type': asset.contentType,
+        'Cache-Control': 'no-store'
+      })
+      res.end(asset.content)
       return
     }
     if (req.method !== 'GET') {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EXTENSION_ID_RE, EXTENSION_TILE_RE } from '../extensions'
 
 const isoInstant = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'invalid ISO datetime')
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid ISO date')
@@ -82,32 +83,30 @@ export const occurrenceQuerySchema = z.object({
   end: isoInstant
 })
 
+const builtinTileTypeSchema = z.enum([
+  'todayEvents',
+  'weekAgenda',
+  'weather',
+  'choresProgress',
+  'starBalances',
+  'list',
+  'meals',
+  'clock',
+  'photo',
+  'news',
+  'camera',
+  'birdnet',
+  'timer',
+  'templeGoal',
+  'scriptureStudy',
+  'gratitudeTree',
+  'bargainFinds',
+  'navShortcut'
+])
+
 const homeTileSchema = z.object({
   id: z.string().min(1).max(80),
-  type: z.enum([
-    'todayEvents',
-    'weekAgenda',
-    'weather',
-    'choresProgress',
-    'starBalances',
-    'list',
-    'meals',
-    'clock',
-    'photo',
-    'news',
-    'camera',
-    'birdnet',
-    'timer',
-    'templeGoal',
-    'scriptureStudy',
-    'gratitudeTree',
-    'bargainFinds',
-    'comeFollowMe',
-    'verseOfTheDay',
-    'quoteOfTheDay',
-    'imageOfTheWeek',
-    'navShortcut'
-  ]),
+  type: z.union([builtinTileTypeSchema, z.string().regex(EXTENSION_TILE_RE)]),
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0).max(5),
   w: z.number().int().min(1).max(12),
@@ -435,4 +434,37 @@ export const screensaverPhotoNameSchema = z.object({
 export const screensaverUploadSchema = z.object({
   dataUrl: z.string().min(20).max(16_500_000),
   filename: z.string().max(160).optional()
+})
+
+const extensionId = z.string().regex(EXTENSION_ID_RE, 'Invalid extension id')
+
+export const extensionIdSchema = z.object({ id: extensionId })
+
+export const extensionInstallGitHubSchema = z.object({
+  repo: z.string().trim().min(3).max(200)
+})
+
+export const extensionInstallLocalSchema = z.object({
+  dirPath: z.string().trim().min(1).max(500)
+})
+
+export const extensionSetEnabledSchema = z.object({
+  id: extensionId,
+  enabled: z.boolean()
+})
+
+export const extensionUninstallSchema = z.object({
+  id: extensionId,
+  purgeData: z.boolean().optional()
+})
+
+export const extensionSetSettingsSchema = z.object({
+  id: extensionId,
+  patch: z.record(z.unknown())
+})
+
+export const extensionInvokeSchema = z.object({
+  extensionId,
+  method: z.string().trim().min(1).max(80),
+  payload: z.unknown().optional()
 })

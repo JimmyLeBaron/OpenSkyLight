@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { usePushInvalidation, useSettings } from './api/hooks'
+import { isExtensionView, parseExtensionView } from '@shared/extensions'
+import { useExtensions, usePushInvalidation, useSettings } from './api/hooks'
+import {
+  ExtensionErrorBoundary,
+  useExtensionRegistry,
+  useExtensionRuntimeSync
+} from './extensions/extensionRuntime'
 import { useTheme } from './lib/useTheme'
 import { useUi } from './stores/uiStore'
 import { HomeView } from './features/home/HomeView'
@@ -18,14 +24,45 @@ import { GoalsView } from './features/goals/GoalsView'
 import { GratitudeView } from './features/gratitude/GratitudeView'
 import { BargainsView } from './features/bargains/BargainsView'
 import { MealieView } from './features/recipes/MealieView'
-import { ComeFollowMeView } from './features/gospel/ComeFollowMeView'
 import { EventEditor } from './features/calendar/EventEditor'
 import { SettingsSheet } from './features/settings/SettingsSheet'
 import { KioskOverlays } from './features/kiosk/KioskOverlays'
 import { OskTray } from './components/Osk'
 
+function ExtensionPageView({ view }: { view: string }) {
+  const parsed = parseExtensionView(view)
+  const { data: extensions = [] } = useExtensions()
+  const defs = useExtensionRegistry((s) => s.defs)
+  if (!parsed) return null
+
+  const ext = extensions.find((e) => e.id === parsed.extensionId)
+  if (!ext || !ext.enabled) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center">
+        <p className="font-display text-2xl font-semibold text-ink-soft">
+          This extension is currently disabled or not installed.
+        </p>
+      </div>
+    )
+  }
+  const Comp = defs[parsed.extensionId]?.pages?.[parsed.pageId]
+  if (!Comp) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center">
+        <p className="font-display text-2xl font-semibold text-ink-soft">Loading {ext.manifest.name}…</p>
+      </div>
+    )
+  }
+  return (
+    <ExtensionErrorBoundary name={ext.manifest.name}>
+      <Comp />
+    </ExtensionErrorBoundary>
+  )
+}
+
 export default function App() {
   usePushInvalidation()
+  useExtensionRuntimeSync()
   useTheme()
   const view = useUi((s) => s.view)
   const { data: settings } = useSettings()
@@ -66,7 +103,7 @@ export default function App() {
             {view === 'gratitude' && <GratitudeView />}
             {view === 'bargains' && <BargainsView />}
             {view === 'recipes' && <MealieView />}
-            {view === 'comeFollowMe' && <ComeFollowMeView />}
+            {isExtensionView(view) && <ExtensionPageView view={view} />}
           </main>
         </div>
       </div>
@@ -77,7 +114,7 @@ export default function App() {
         view !== 'bargains' &&
         view !== 'home' &&
         view !== 'recipes' &&
-        view !== 'comeFollowMe' && <Fab />}
+        !isExtensionView(view) && <Fab />}
       <EventEditor />
       <SettingsSheet />
       <OskTray />

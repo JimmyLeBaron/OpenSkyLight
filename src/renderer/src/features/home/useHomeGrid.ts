@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { HomeTile } from '@shared/types'
-import { canPlace, HOME_COLS, HOME_ROWS, TILE_SPECS, type Rect } from '@shared/home'
+import { canPlace, getTileSpec, HOME_COLS, HOME_ROWS, type Rect, type TileSpec } from '@shared/home'
 
 const GAP = 12
 const DRAG_SLOP_PX = 8
@@ -34,9 +34,10 @@ export function useHomeGrid(opts: {
   containerRef: RefObject<HTMLDivElement | null>
   layout: HomeTile[]
   enabled: boolean
+  extraSpecs?: Record<string, TileSpec>
   onChange: (next: HomeTile[]) => void
 }) {
-  const { containerRef, layout, enabled, onChange } = opts
+  const { containerRef, layout, enabled, extraSpecs, onChange } = opts
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [gesture, setGesture] = useState<Gesture | null>(null)
   const layoutRef = useRef(layout)
@@ -70,7 +71,7 @@ export function useHomeGrid(opts: {
         h: tile.h
       }
     }
-    const spec = TILE_SPECS[tile.type]
+    const spec = getTileSpec(tile.type, extraSpecs)
     const w = Math.round((spanW(tile.w) + g.dx + GAP) / stride(cellW))
     const h = Math.round((spanH(tile.h) + g.dy + GAP) / stride(cellH))
     return {

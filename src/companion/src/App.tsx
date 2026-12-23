@@ -2,7 +2,14 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
+import { extensionViewId, isExtensionView, parseExtensionView } from '@shared/extensions'
 import { DEFAULT_SETTINGS } from '@shared/types'
+import {
+  CompanionExtensionErrorBoundary,
+  useCompanionExtensionRegistry,
+  useCompanionExtensions,
+  useCompanionExtensionSync
+} from './extensions/companionRuntime'
 import { getToken, rpc, setUnauthorizedHandler } from './api/client'
 import { useAuthMutations, useAuthStatus } from './api/hooks'
 import { ListsPage } from './pages/ListsPage'
@@ -16,7 +23,8 @@ import { PhotosPage } from './pages/PhotosPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type TabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'photos' | 'agenda' | 'settings'
+type BuiltinTabId = 'lists' | 'meals' | 'chores' | 'goals' | 'gratitude' | 'bargains' | 'photos' | 'agenda' | 'settings'
+type TabId = BuiltinTabId | `ext:${string}:${string}`
 
 function TabIcon({ id }: { id: TabId }): ReactNode {
   const cls = 'h-5 w-5'
@@ -85,6 +93,12 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       )
+    default:
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <path d="M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4l3-3z" />
+        </svg>
+      )
   }
 }
 
@@ -113,9 +127,22 @@ export default function App() {
     queryFn: () => rpc('settings:getAll', undefined),
     enabled: paired
   })
+  const { data: extensions = [] } = useCompanionExtensions(paired)
+  useCompanionExtensionSync(extensions)
+  const extDefs = useCompanionExtensionRegistry((s) => s.defs)
+
+  const extTabs: { id: TabId; label: string; extName: string }[] = extensions
+    .filter((ext) => ext.enabled && ext.hasCompanionBundle)
+    .flatMap((ext) =>
+      ext.manifest.companionPages.map((p) => ({
+        id: extensionViewId(ext.id, p.id),
+        label: p.label,
+        extName: ext.manifest.name
+      }))
+    )
 
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
-  const visibleNavTabs = TABS.filter((t) => {
+  const visibleBuiltinTabs = TABS.filter((t) => {
     switch (t.id) {
       case 'lists':
         return visibleTabs.lists !== false
@@ -133,8 +160,15 @@ export default function App() {
       case 'agenda':
       case 'settings':
         return true
+      default:
+        return true
     }
   })
+  const visibleNavTabs: { id: TabId; label: string }[] = [
+    ...visibleBuiltinTabs.filter((t) => t.id !== 'settings'),
+    ...extTabs.map((t) => ({ id: t.id, label: t.label })),
+    ...visibleBuiltinTabs.filter((t) => t.id === 'settings')
+  ]
 
   useEffect(() => {
     if (!visibleNavTabs.some((t) => t.id === tab)) {
@@ -158,7 +192,7 @@ export default function App() {
               ? 'Gratitude Tree'
               : tab === 'bargains'
                 ? 'Bargain Finds'
-                : TABS.find((t) => t.id === tab)?.label}
+                : extTabs.find((t) => t.id === tab)?.extName ?? TABS.find((t) => t.id === tab)?.label}
           </h1>
           <span className="whitespace-nowrap text-xs font-bold text-ink-faint">
             {DateTime.now().toFormat('ccc, LLL d')}
@@ -196,6 +230,24 @@ export default function App() {
           {tab === 'photos' && <PhotosPage />}
           {tab === 'agenda' && <AgendaPage />}
           {tab === 'settings' && <SettingsPage />}
+          {isExtensionView(tab) && (() => {
+            const parsed = parseExtensionView(tab)
+            if (!parsed) return null
+            const Comp = extDefs[parsed.extensionId]?.pages?.[parsed.pageId]
+            const extTab = extTabs.find((t) => t.id === tab)
+            if (!Comp) {
+              return (
+                <div className="rounded-2xl bg-card p-6 text-center text-sm font-bold text-ink-faint shadow-card">
+                  Loading {extTab?.extName ?? 'extension'}…
+                </div>
+              )
+            }
+            return (
+              <CompanionExtensionErrorBoundary name={extTab?.extName ?? parsed.extensionId}>
+                <Comp />
+              </CompanionExtensionErrorBoundary>
+            )
+          })()}
         </div>
       </main>
 
