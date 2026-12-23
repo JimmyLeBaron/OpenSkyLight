@@ -13,6 +13,7 @@ import { protocol, safeStorage } from 'electron'
 import {
   EXTENSION_ID_RE,
   extensionManifestSchema,
+  parseExtensionTileType,
   type ExtensionManifest,
   type ExtensionUpdateInfoDto,
   type InstalledExtensionDto
@@ -133,7 +134,7 @@ export function createExtensionManager(deps: {
   dataRootDir: string
   settings: SettingsService
   people: PeopleService
-  broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' }) => void
+  broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' | 'settings' }) => void
   fetchFn?: typeof fetch
   registerProtocol?: boolean
 }) {
@@ -495,6 +496,14 @@ export function createExtensionManager(deps: {
       const dataDir = join(dataRootDir, id)
       if (existsSync(dataDir)) {
         rmSync(dataDir, { recursive: true, force: true })
+      }
+    }
+    const currentLayout = settings.getAll().homeLayout
+    if (Array.isArray(currentLayout)) {
+      const nextLayout = currentLayout.filter((tile) => parseExtensionTileType(tile.type)?.extensionId !== id)
+      if (nextLayout.length !== currentLayout.length) {
+        settings.set({ homeLayout: nextLayout })
+        broadcast('push:dataChanged', { domain: 'settings' })
       }
     }
     broadcast('push:dataChanged', { domain: 'extensions' })

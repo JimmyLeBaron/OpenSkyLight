@@ -592,7 +592,7 @@ export function useExtensionMutations() {
     ),
     uninstall: useInvalidatingMutation(
       (input: { id: string; purgeData?: boolean }) => ipcInvoke('extensions:uninstall', input),
-      keys
+      [['extensions'], ['settings']]
     ),
     checkUpdates: useInvalidatingMutation(() => ipcInvoke('extensions:checkUpdates', undefined), [])
   }

@@ -56,11 +56,15 @@ function buildTestZip(entries: { name: string; content: string | Buffer; deflate
   return Buffer.concat([...localParts, cdBuf, eocd])
 }
 
-function makeMemorySettings(): SettingsService {
+function makeMemorySettings(initialLayout: ReturnType<SettingsService['getAll']>['homeLayout'] = []): SettingsService {
   const store = new Map<string, string>()
+  let homeLayout = initialLayout
   return {
-    getAll: () => ({ weekStartsOn: 0, timeFormat: '12h' } as ReturnType<SettingsService['getAll']>),
-    set: () => ({} as ReturnType<SettingsService['set']>),
+    getAll: () => ({ weekStartsOn: 0, timeFormat: '12h', homeLayout } as ReturnType<SettingsService['getAll']>),
+    set: (patch) => {
+      if (patch.homeLayout) homeLayout = patch.homeLayout
+      return { weekStartsOn: 0, timeFormat: '12h', homeLayout } as ReturnType<SettingsService['getAll']>
+    },
     getRaw: (k: string) => store.get(k) ?? null,
     setRaw: (k: string, v: string) => void store.set(k, v),
     deleteRaw: (k: string) => void store.delete(k)
@@ -226,11 +230,20 @@ describe('extensions framework', () => {
     await mgr.setEnabled('hello-ext', false)
     await expect(mgr.invoke('hello-ext', 'ping', undefined, 'kiosk')).rejects.toThrow(/not loaded/i)
 
-    // Uninstall preserves dataDir when purgeData=false
+    // Uninstall preserves dataDir when purgeData=false and removes only this extension's home tiles
+    settings.set({
+      homeLayout: [
+        { id: 't-builtin', type: 'todayEvents', x: 0, y: 0, w: 4, h: 6 },
+        { id: 't-hello', type: 'ext:hello-ext:card', x: 4, y: 0, w: 3, h: 2 },
+        { id: 't-other', type: 'ext:other-ext:widget', x: 7, y: 0, w: 3, h: 2 }
+      ]
+    })
     const dataFile = join(String(pingRes.dataDir), 'keep.txt')
     writeFileSync(dataFile, 'kept')
     await mgr.uninstall('hello-ext', false)
     expect(mgr.list()).toHaveLength(0)
     expect(existsSync(dataFile)).toBe(true)
+    expect(settings.getAll().homeLayout.map((t) => t.id)).toEqual(['t-builtin', 't-other'])
+    expect(broadcast).toHaveBeenCalledWith('push:dataChanged', { domain: 'settings' })
   })
 })
