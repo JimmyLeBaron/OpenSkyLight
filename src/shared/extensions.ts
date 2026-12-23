@@ -62,7 +62,9 @@ export const extensionPageManifestSchema = z.object({
 
 export const extensionCompanionPageManifestSchema = z.object({
   id: z.string().regex(EXTENSION_ITEM_ID_RE, 'Companion page id must be lowercase alphanumeric/hyphen'),
-  label: z.string().trim().min(1).max(24)
+  label: z.string().trim().min(1).max(24),
+  /** If true, adds a tab in the Phone Companion navigation bar (matches kiosk pages.showInNav) */
+  showInNav: z.boolean().default(false)
 })
 
 export const extensionEntrySchema = z.object({
@@ -145,6 +147,7 @@ export function collectExtensionNavTabs(extensions: InstalledExtensionDto[]): Ex
     }
     if (ext.hasCompanionBundle) {
       for (const page of ext.manifest.companionPages) {
+        if (!page.showInNav) continue
         const id = extensionViewId(ext.id, page.id)
         const existing = byId.get(id)
         if (existing) {

@@ -135,11 +135,13 @@ export default function App() {
   const extTabs: { id: TabId; label: string; extName: string }[] = extensions
     .filter((ext) => ext.enabled && ext.hasCompanionBundle)
     .flatMap((ext) =>
-      ext.manifest.companionPages.map((p) => ({
-        id: extensionViewId(ext.id, p.id),
-        label: p.label,
-        extName: ext.manifest.name
-      }))
+      ext.manifest.companionPages
+        .filter((p) => p.showInNav)
+        .map((p) => ({
+          id: extensionViewId(ext.id, p.id),
+          label: p.label,
+          extName: ext.manifest.name
+        }))
     )
     .filter((t) => extensionNavTabs[t.id] !== false)
 

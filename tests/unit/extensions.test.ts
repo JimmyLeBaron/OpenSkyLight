@@ -312,8 +312,9 @@ describe('extensions framework', () => {
             { id: 'kiosk-only', label: 'Kiosk Tab', showInNav: true }
           ],
           companionPages: [
-            { id: 'shared', label: 'Shared' },
-            { id: 'phone-only', label: 'Phone Tab' }
+            { id: 'shared', label: 'Shared', showInNav: true },
+            { id: 'hidden-phone', label: 'Hidden Phone', showInNav: false },
+            { id: 'phone-only', label: 'Phone Tab', showInNav: true }
           ]
         }
       },
@@ -335,7 +336,7 @@ describe('extensions framework', () => {
           entry: {},
           tiles: [],
           pages: [{ id: 'tab', label: 'Hidden', showInNav: true }],
-          companionPages: [{ id: 'tab', label: 'Hidden' }]
+          companionPages: [{ id: 'tab', label: 'Hidden', showInNav: true }]
         }
       },
       {
@@ -356,7 +357,7 @@ describe('extensions framework', () => {
           entry: {},
           tiles: [],
           pages: [],
-          companionPages: [{ id: 'ghost', label: 'Ghost' }]
+          companionPages: [{ id: 'ghost', label: 'Ghost', showInNav: true }]
         }
       }
     ])
