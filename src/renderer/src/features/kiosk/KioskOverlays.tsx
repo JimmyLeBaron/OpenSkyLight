@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
 import { useQuery } from '@tanstack/react-query'
+import { buildScreensaverDeck, type ScreensaverSlide } from '@shared/screensaverSlides'
 import { ipcInvoke } from '../../api/client'
 import { useSettings } from '../../api/hooks'
 import { ZONE } from '../../stores/uiStore'
@@ -20,44 +21,141 @@ function useClock(): DateTime {
   return now
 }
 
+function SlideContent({ slide }: { slide: ScreensaverSlide }) {
+  if (slide.kind === 'full') {
+    const p = slide.photos[0]
+    return <img src={p.url} alt="" className="h-full w-full object-cover" />
+  }
+
+  if (slide.kind === 'ambientBlur') {
+    const p = slide.photos[0]
+    return (
+      <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black">
+        <img
+          src={p.url}
+          alt=""
+          className="screensaver-blur-bg pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+        <img
+          src={p.url}
+          alt=""
+          className="relative z-10 h-full w-auto max-w-full object-contain shadow-[0_0_50px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
+        />
+      </div>
+    )
+  }
+
+  if (slide.kind === 'galleryDiptych') {
+    const [p1, p2] = slide.photos
+    return (
+      <div className="relative h-full w-full overflow-hidden bg-neutral-950">
+        <div className="pointer-events-none absolute inset-0 grid grid-cols-2">
+          <img src={p1.url} alt="" className="screensaver-blur-soft h-full w-full object-cover" />
+          <img src={p2.url} alt="" className="screensaver-blur-soft h-full w-full object-cover" />
+        </div>
+        <div className="relative z-10 grid h-full w-full grid-cols-2 items-center gap-6 p-8">
+          <div className="h-full w-full overflow-hidden rounded-2xl bg-black/20 shadow-2xl ring-1 ring-white/20">
+            <img src={p1.url} alt="" className="h-full w-full object-cover object-[center_22%]" />
+          </div>
+          <div className="h-full w-full overflow-hidden rounded-2xl bg-black/20 shadow-2xl ring-1 ring-white/20">
+            <img src={p2.url} alt="" className="h-full w-full object-cover object-[center_22%]" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Option D: 3-photo geometric mosaic (only enabled when >= 50 photos)
+  if (slide.variant === 'portrait-triptych') {
+    return (
+      <div className="grid h-full w-full grid-cols-3 gap-3 bg-neutral-950 p-3">
+        {slide.photos.map((p) => (
+          <div key={p.url} className="h-full w-full overflow-hidden rounded-xl bg-black/20">
+            <img src={p.url} alt="" className="h-full w-full object-cover object-[center_22%]" />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  const [portrait, wide1, wide2] = slide.photos
+  const portraitTile = (
+    <div className="h-full w-full overflow-hidden rounded-xl bg-black/20">
+      <img src={portrait.url} alt="" className="h-full w-full object-cover object-[center_22%]" />
+    </div>
+  )
+  const stackedWides = (
+    <div className="grid h-full min-h-0 grid-rows-2 gap-3">
+      <div className="h-full w-full overflow-hidden rounded-xl bg-black/20">
+        <img src={wide1.url} alt="" className="h-full w-full object-cover" />
+      </div>
+      <div className="h-full w-full overflow-hidden rounded-xl bg-black/20">
+        <img src={wide2.url} alt="" className="h-full w-full object-cover" />
+      </div>
+    </div>
+  )
+
+  return (
+    <div
+      className="grid h-full w-full gap-3 bg-neutral-950 p-3"
+      style={{ gridTemplateColumns: slide.variant === 'portrait-left' ? '44% 1fr' : '1fr 44%' }}
+    >
+      {slide.variant === 'portrait-left' ? (
+        <>
+          {portraitTile}
+          {stackedWides}
+        </>
+      ) : (
+        <>
+          {stackedWides}
+          {portraitTile}
+        </>
+      )}
+    </div>
+  )
+}
+
 function ScreensaverOverlay({ onDismiss }: { onDismiss: () => void }) {
   const { data: photos = [] } = useQuery({
     queryKey: ['screensaverPhotos'],
-    queryFn: () => ipcInvoke('screensaver:listPhotos', undefined),
+    queryFn: () => ipcInvoke('screensaver:listPhotoMeta', undefined),
     staleTime: 60_000
   })
   const { data: settings } = useSettings()
+  const [seed] = useState(() => Math.floor(Math.random() * 1_000_000_000))
   const [index, setIndex] = useState(0)
   const now = useClock()
   const timeFormat = settings?.timeFormat ?? '12h'
 
-  useEffect(() => {
-    if (photos.length < 2) return
-    const t = setInterval(() => setIndex((i) => (i + 1) % photos.length), SLIDE_MS)
-    return () => clearInterval(t)
-  }, [photos.length])
+  const slides = useMemo(() => buildScreensaverDeck(photos, { seed }), [photos, seed])
 
-  const current = photos.length > 0 ? photos[index % photos.length] : null
-  const next = photos.length > 1 ? photos[(index + 1) % photos.length] : null
+  useEffect(() => {
+    if (slides.length < 2) return
+    const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), SLIDE_MS)
+    return () => clearInterval(t)
+  }, [slides.length])
+
+  const current = slides.length > 0 ? slides[index % slides.length] : null
+  const next = slides.length > 1 ? slides[(index + 1) % slides.length] : null
 
   return (
     <div className="fixed inset-0 z-[80] cursor-none bg-black" onPointerDown={onDismiss}>
       {current && (
-        <img
-          key={current}
-          src={current}
-          alt=""
-          className="absolute inset-0 h-full w-full object-contain"
-          style={{ animation: 'fade-in 1.2s ease both' }}
-        />
+        <div key={current.key} className="absolute inset-0" style={{ animation: 'fade-in 1.1s ease both' }}>
+          <SlideContent slide={current} />
+        </div>
       )}
-      {/* preload the next slide so the crossfade never flashes */}
-      {next && <img src={next} alt="" className="hidden" />}
-      <div className="absolute bottom-10 left-12 select-none">
-        <div className="font-display text-7xl font-semibold text-white/90 drop-shadow-lg">
+      {/* preload all photos for the next slide so transitions never flash */}
+      {next &&
+        next.photos.map((p) => (
+          <img key={p.url} src={p.url} alt="" className="hidden" />
+        ))}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-2/5 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+      <div className="pointer-events-none absolute bottom-10 left-12 z-30 select-none">
+        <div className="font-display text-7xl font-semibold text-white/95 drop-shadow-lg">
           {timeFormat === '24h' ? now.toFormat('HH:mm') : now.toFormat('h:mm')}
         </div>
-        <div className="mt-1 text-2xl font-bold text-white/70 drop-shadow-lg">{now.toFormat('cccc, LLLL d')}</div>
+        <div className="mt-1 text-2xl font-bold text-white/80 drop-shadow-lg">{now.toFormat('cccc, LLLL d')}</div>
       </div>
     </div>
   )

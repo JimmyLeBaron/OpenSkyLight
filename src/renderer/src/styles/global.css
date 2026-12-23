@@ -136,6 +136,16 @@ body::before {
   }
 }
 
+.screensaver-blur-bg {
+  filter: blur(36px) brightness(0.6) saturate(1.26);
+  transform: scale(1.18);
+}
+
+.screensaver-blur-soft {
+  filter: blur(44px) brightness(0.52) saturate(1.18);
+  transform: scale(1.22);
+}
+
 /* Recipes long-press popover: native Top Layer + CSS Anchor Positioning */
 .recipes-trigger {
   anchor-name: --recipes-trigger;

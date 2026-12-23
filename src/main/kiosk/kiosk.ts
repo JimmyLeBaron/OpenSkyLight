@@ -4,12 +4,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join, resolve, extname, sep, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DateTime } from 'luxon'
-import type { ScreensaverPhotoEntry } from '@shared/types'
+import type { ScreensaverPhotoEntry, ScreensaverPhotoMeta } from '@shared/types'
 import type { SettingsService } from '../services/settingsService'
 import { AppError } from '../services/errors'
 import { isInSleepWindow } from '@shared/sleepWindow'
 import { isLinuxAutostartEnabled, setLinuxAutostart } from './linuxAutostart'
 import { panelOff, panelOn } from './linuxDisplay'
+import { readImageDimensions } from './photoDimensions'
 
 const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
 const MIME_TO_EXT: Record<string, string> = {
@@ -40,6 +41,7 @@ export function createKiosk(deps: {
 }) {
   const { settings, broadcast } = deps
   const getManagedPhotosDir = (): string => deps.photosDir ?? join(app.getPath('userData'), 'screensaver-photos')
+  const dimCache = new Map<string, { mtimeMs: number; size: number; width: number; height: number }>()
   let idleTimer: NodeJS.Timeout | null = null
   let sleepTimer: NodeJS.Timeout | null = null
   let screensaverOn = false
@@ -109,6 +111,64 @@ export function createKiosk(deps: {
         .filter((f) => PHOTO_EXTENSIONS.has(extname(f).toLowerCase()))
         .sort()
         .map((f) => `osl-photo://photos/${encodeURIComponent(f)}`)
+    } catch {
+      return []
+    }
+  }
+
+  function listPhotoMeta(): ScreensaverPhotoMeta[] {
+    const folder = settings.getAll().screensaver.folder
+    if (!folder) return []
+    try {
+      const files = readdirSync(folder)
+        .filter((f) => PHOTO_EXTENSIONS.has(extname(f).toLowerCase()))
+        .sort()
+      const activePaths = new Set<string>()
+      const out: ScreensaverPhotoMeta[] = []
+
+      for (const f of files) {
+        const full = join(folder, f)
+        activePaths.add(full)
+        let width = 0
+        let height = 0
+        try {
+          const st = statSync(full)
+          if (!st.isFile()) continue
+          const cached = dimCache.get(full)
+          if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+            width = cached.width
+            height = cached.height
+          } else {
+            const dims = readImageDimensions(full)
+            if (dims) {
+              width = dims.width
+              height = dims.height
+            } else {
+              try {
+                if (nativeImage && typeof nativeImage.createFromPath === 'function') {
+                  const img = nativeImage.createFromPath(full)
+                  if (!img.isEmpty()) {
+                    const size = img.getSize()
+                    width = size.width
+                    height = size.height
+                  }
+                }
+              } catch {
+                // leave width/height as 0 (classified as wide fallback)
+              }
+            }
+            dimCache.set(full, { mtimeMs: st.mtimeMs, size: st.size, width, height })
+          }
+        } catch {
+          continue
+        }
+        out.push({ url: `osl-photo://photos/${encodeURIComponent(f)}`, width, height })
+      }
+
+      for (const key of dimCache.keys()) {
+        if (!activePaths.has(key)) dimCache.delete(key)
+      }
+      return out
     } catch {
       return []
     }
@@ -293,6 +353,7 @@ export function createKiosk(deps: {
     start,
     stop,
     listPhotos,
+    listPhotoMeta,
     listPhotoEntries,
     getPhotoThumb,
     uploadPhoto,

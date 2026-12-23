@@ -516,6 +516,12 @@ export interface ScreensaverPhotoEntry {
   mtimeMs: number
 }
 
+export interface ScreensaverPhotoMeta {
+  url: string
+  width: number
+  height: number
+}
+
 export interface AppSettings {
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1

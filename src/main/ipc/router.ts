@@ -415,6 +415,7 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('screensaver:pickFolder', null, () => services.kiosk.pickFolder())
   handle('screensaver:listPhotos', null, () => services.kiosk.listPhotos())
+  handle('screensaver:listPhotoMeta', null, () => services.kiosk.listPhotoMeta())
   handle('screensaver:listEntries', null, () => services.kiosk.listPhotoEntries())
   handle('screensaver:getThumb', s.screensaverPhotoNameSchema, (req) => services.kiosk.getPhotoThumb(req.name))
   handle('screensaver:uploadPhoto', s.screensaverUploadSchema, (req) => services.kiosk.uploadPhoto(req))

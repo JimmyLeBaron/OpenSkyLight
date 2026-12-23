@@ -35,6 +35,7 @@ import type {
   RedemptionDto,
   RewardDto,
   ScreensaverPhotoEntry,
+  ScreensaverPhotoMeta,
   ScriptureMonthDto,
   ScriptureTrackDto,
   StarBalanceDto,
@@ -226,6 +227,7 @@ export type IpcContract = {
 
   'screensaver:pickFolder': { req: void; res: { folder: string | null } }
   'screensaver:listPhotos': { req: void; res: string[] }
+  'screensaver:listPhotoMeta': { req: void; res: ScreensaverPhotoMeta[] }
   'screensaver:listEntries': { req: void; res: ScreensaverPhotoEntry[] }
   'screensaver:getThumb': { req: { name: string }; res: { name: string; dataUrl: string } }
   'screensaver:uploadPhoto': { req: { dataUrl: string; filename?: string }; res: ScreensaverPhotoEntry }
