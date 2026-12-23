@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ExtensionUpdateInfoDto } from '@shared/extensions'
+import { collectExtensionNavTabs, type ExtensionUpdateInfoDto, type InstalledExtensionDto } from '@shared/extensions'
 import { DEFAULT_SETTINGS, PERSON_COLORS, type HomeBackgroundSetting, type OptionalNavTab } from '@shared/types'
 import { HOME_GRADIENT_PRESETS, HOME_SOLID_SWATCHES } from '@shared/homeTheme'
 import { rpc } from '../api/client'
@@ -81,6 +81,10 @@ export function SettingsPage() {
   const { data: familyHubStatus } = useQuery({
     queryKey: ['familyHubStatus'],
     queryFn: () => rpc('familyHub:getStatus', undefined)
+  })
+  const { data: extensions = [] } = useQuery({
+    queryKey: ['companionExtensions'],
+    queryFn: () => rpc('extensions:list', undefined)
   })
   const { data: brightness } = useQuery({
     queryKey: ['kioskBrightness'],
@@ -172,6 +176,8 @@ export function SettingsPage() {
             {settings && (
               <NavigationTabsPhoneSection
                 visibleTabs={settings.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs}
+                extensionNavTabs={settings.extensionNavTabs ?? DEFAULT_SETTINGS.extensionNavTabs}
+                extensions={extensions}
                 onSave={(patch) => patchSettings.mutate(patch)}
               />
             )}
@@ -470,11 +476,19 @@ const COMPANION_NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; descriptio
 
 function NavigationTabsPhoneSection({
   visibleTabs,
+  extensionNavTabs,
+  extensions,
   onSave
 }: {
   visibleTabs: Record<OptionalNavTab, boolean>
+  extensionNavTabs: Record<string, boolean>
+  extensions: InstalledExtensionDto[]
   onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
 }) {
+  const extNavTabs = collectExtensionNavTabs(extensions)
+  const surfaceLabel = (kiosk: boolean, companion: boolean): string =>
+    kiosk && companion ? 'Kiosk & Phone Companion' : kiosk ? 'Kiosk top bar' : 'Phone Companion'
+
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="mb-1 font-display text-lg font-semibold">Navigation Tabs</h2>
@@ -502,6 +516,41 @@ function NavigationTabsPhoneSection({
             />
           </label>
         ))}
+        {extNavTabs.length > 0 && (
+          <>
+            <div className="pt-2 text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+              Extension Tabs
+            </div>
+            {extNavTabs.map((tab) => (
+              <label
+                key={tab.id}
+                className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-extrabold text-ink">{tab.label}</span>
+                    <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[10px] font-extrabold text-ember-deep">
+                      Extension
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-ink-soft">
+                    {tab.extensionName} · {surfaceLabel(tab.kiosk, tab.companion)}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  {...({ switch: '' } as Record<string, string>)}
+                  checked={extensionNavTabs[tab.id] !== false}
+                  onChange={(e) =>
+                    onSave({ extensionNavTabs: { ...extensionNavTabs, [tab.id]: e.target.checked } })
+                  }
+                  aria-label={`Show ${tab.label} tab`}
+                  className="h-5 w-9 shrink-0 accent-ember"
+                />
+              </label>
+            ))}
+          </>
+        )}
       </div>
     </section>
   )

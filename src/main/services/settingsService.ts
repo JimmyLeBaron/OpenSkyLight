@@ -24,6 +24,13 @@ export function createSettingsService(db: AppDb) {
         ? (stored.visibleTabs as Partial<AppSettings['visibleTabs']>)
         : {})
     }
+    const cleanExtNavTabs: Record<string, boolean> = {}
+    if (typeof stored.extensionNavTabs === 'object' && stored.extensionNavTabs !== null && !Array.isArray(stored.extensionNavTabs)) {
+      for (const [k, v] of Object.entries(stored.extensionNavTabs as Record<string, unknown>)) {
+        if (typeof v === 'boolean') cleanExtNavTabs[k] = v
+      }
+    }
+    merged.extensionNavTabs = cleanExtNavTabs
     return merged
   }
 

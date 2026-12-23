@@ -131,6 +131,7 @@ export default function App() {
   useCompanionExtensionSync(extensions)
   const extDefs = useCompanionExtensionRegistry((s) => s.defs)
 
+  const extensionNavTabs = settings?.extensionNavTabs ?? DEFAULT_SETTINGS.extensionNavTabs
   const extTabs: { id: TabId; label: string; extName: string }[] = extensions
     .filter((ext) => ext.enabled && ext.hasCompanionBundle)
     .flatMap((ext) =>
@@ -140,6 +141,7 @@ export default function App() {
         extName: ext.manifest.name
       }))
     )
+    .filter((t) => extensionNavTabs[t.id] !== false)
 
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
   const visibleBuiltinTabs = TABS.filter((t) => {

@@ -111,3 +111,56 @@ export interface ExtensionUpdateInfoDto {
   hasUpdate: boolean
   repo: string | null
 }
+
+export interface ExtensionNavTabItem {
+  id: ExtensionViewKind
+  extensionId: string
+  extensionName: string
+  label: string
+  kiosk: boolean
+  companion: boolean
+}
+
+/** Collects toggleable navigation tabs contributed by enabled extensions across kiosk & Phone Companion. */
+export function collectExtensionNavTabs(extensions: InstalledExtensionDto[]): ExtensionNavTabItem[] {
+  const byId = new Map<string, ExtensionNavTabItem>()
+  for (const ext of extensions) {
+    if (!ext.enabled) continue
+    for (const page of ext.manifest.pages) {
+      if (!page.showInNav) continue
+      const id = extensionViewId(ext.id, page.id)
+      const existing = byId.get(id)
+      if (existing) {
+        existing.kiosk = true
+      } else {
+        byId.set(id, {
+          id,
+          extensionId: ext.id,
+          extensionName: ext.manifest.name,
+          label: page.label,
+          kiosk: true,
+          companion: false
+        })
+      }
+    }
+    if (ext.hasCompanionBundle) {
+      for (const page of ext.manifest.companionPages) {
+        const id = extensionViewId(ext.id, page.id)
+        const existing = byId.get(id)
+        if (existing) {
+          existing.companion = true
+        } else {
+          byId.set(id, {
+            id,
+            extensionId: ext.id,
+            extensionName: ext.manifest.name,
+            label: page.label,
+            kiosk: false,
+            companion: true
+          })
+        }
+      }
+    }
+  }
+  return [...byId.values()]
+}

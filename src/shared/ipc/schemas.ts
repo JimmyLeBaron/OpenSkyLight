@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { EXTENSION_ID_RE, EXTENSION_TILE_RE } from '../extensions'
+import { EXTENSION_ID_RE, EXTENSION_TILE_RE, EXTENSION_VIEW_RE } from '../extensions'
 
 const isoInstant = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'invalid ISO datetime')
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid ISO date')
@@ -177,6 +177,7 @@ export const settingsPatchSchema = z.object({
           recipes: z.boolean()
         })
         .optional(),
+      extensionNavTabs: z.record(z.string().regex(EXTENSION_VIEW_RE), z.boolean()).optional(),
       navLayout: z.enum(['horizontal', 'vertical']).optional(),
       homeBackground: z
         .discriminatedUnion('kind', [

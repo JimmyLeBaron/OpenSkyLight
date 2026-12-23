@@ -546,6 +546,8 @@ export interface AppSettings {
   gratitude: { shareWithFamily: boolean; pinGateAdd: boolean }
   /** Which optional app tabs appear in the kiosk top bar */
   visibleTabs: VisibleTabsSettings
+  /** Per-extension navigation tab visibility keyed by `ext:<extId>:<pageId>` (omitted = visible) */
+  extensionNavTabs: Record<string, boolean>
   /** Top horizontal bar vs. left vertical sidebar (hidden on Home) */
   navLayout: NavLayoutMode
   /** Custom background shown on the Home screen */
@@ -578,6 +580,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     bargains: true,
     recipes: true
   },
+  extensionNavTabs: {},
   navLayout: 'horizontal',
   homeBackground: { kind: 'default' }
 }

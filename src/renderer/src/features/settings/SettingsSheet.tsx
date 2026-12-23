@@ -8,6 +8,7 @@ import type {
   RecurrenceInput,
   RewardDto
 } from '@shared/types'
+import { collectExtensionNavTabs } from '@shared/extensions'
 import { DEFAULT_SETTINGS, PERSON_COLORS } from '@shared/types'
 import { HomeBackgroundSheet } from '../home/HomeBackgroundSheet'
 import { ExtensionsTab } from './ExtensionsTab'
@@ -20,6 +21,7 @@ import {
   useCalendars,
   useCompanionMutations,
   useCompanionStatus,
+  useExtensions,
   useChoreMutations,
   useChores,
   useCitySearch,
@@ -1560,8 +1562,11 @@ const NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string 
 
 function NavigationTabsSection() {
   const { data: settings } = useSettings()
+  const { data: extensions = [] } = useExtensions()
   const mutation = useSettingsMutation()
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+  const extensionNavTabs = settings?.extensionNavTabs ?? DEFAULT_SETTINGS.extensionNavTabs
+  const extNavTabs = collectExtensionNavTabs(extensions)
 
   const toggleTab = (id: OptionalNavTab, visible: boolean): void => {
     mutation.mutate({ visibleTabs: { ...visibleTabs, [id]: visible } })
@@ -1569,6 +1574,16 @@ function NavigationTabsSection() {
       useUi.getState().setView('home')
     }
   }
+
+  const toggleExtensionTab = (id: string, visible: boolean): void => {
+    mutation.mutate({ extensionNavTabs: { ...extensionNavTabs, [id]: visible } })
+    if (!visible && useUi.getState().view === id) {
+      useUi.getState().setView('home')
+    }
+  }
+
+  const surfaceLabel = (kiosk: boolean, companion: boolean): string =>
+    kiosk && companion ? 'Kiosk & Phone Companion' : kiosk ? 'Kiosk top bar' : 'Phone Companion'
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line/60 bg-paper-deep/50 p-4">
@@ -1595,6 +1610,36 @@ function NavigationTabsSection() {
             />
           </div>
         ))}
+        {extNavTabs.length > 0 && (
+          <>
+            <div className="pt-2 text-xs font-extrabold tracking-wide text-ink-faint uppercase">
+              Installed extension tabs
+            </div>
+            {extNavTabs.map((tab) => (
+              <div
+                key={tab.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-card px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-base font-extrabold text-ink">{tab.label}</p>
+                    <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[11px] font-extrabold text-ember-deep">
+                      Extension
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-ink-soft">
+                    {tab.extensionName} · {surfaceLabel(tab.kiosk, tab.companion)}
+                  </p>
+                </div>
+                <Toggle
+                  checked={extensionNavTabs[tab.id] !== false}
+                  onChange={(checked) => toggleExtensionTab(tab.id, checked)}
+                  label={`Show ${tab.label} tab`}
+                />
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </div>
   )

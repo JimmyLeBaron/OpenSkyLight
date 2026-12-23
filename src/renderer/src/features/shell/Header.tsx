@@ -95,6 +95,7 @@ export function Header() {
   const weekStartsOn = settings?.weekStartsOn ?? 0
   const timeFormat = settings?.timeFormat ?? '12h'
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+  const extensionNavTabs = settings?.extensionNavTabs ?? DEFAULT_SETTINGS.extensionNavTabs
   const navLayout = settings?.navLayout ?? DEFAULT_SETTINGS.navLayout
   const backdrop = useHomeBackdropInfo()
   const navExtensionPages = extensions
@@ -104,6 +105,7 @@ export function Header() {
         .filter((p) => p.showInNav)
         .map((p) => ({ value: extensionViewId(ext.id, p.id), label: p.label }))
     )
+    .filter((p) => extensionNavTabs[p.value] !== false)
   const activeTopTab: string = isCalendarView(view)
     ? 'calendar'
     : view === 'recipes'

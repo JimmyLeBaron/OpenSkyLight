@@ -14,6 +14,7 @@ import {
   EXTENSION_ID_RE,
   extensionManifestSchema,
   parseExtensionTileType,
+  parseExtensionView,
   type ExtensionManifest,
   type ExtensionUpdateInfoDto,
   type InstalledExtensionDto
@@ -498,13 +499,31 @@ export function createExtensionManager(deps: {
         rmSync(dataDir, { recursive: true, force: true })
       }
     }
-    const currentLayout = settings.getAll().homeLayout
-    if (Array.isArray(currentLayout)) {
-      const nextLayout = currentLayout.filter((tile) => parseExtensionTileType(tile.type)?.extensionId !== id)
-      if (nextLayout.length !== currentLayout.length) {
-        settings.set({ homeLayout: nextLayout })
-        broadcast('push:dataChanged', { domain: 'settings' })
+    const current = settings.getAll()
+    const settingsPatch: Partial<AppSettings> = {}
+    if (Array.isArray(current.homeLayout)) {
+      const nextLayout = current.homeLayout.filter((tile) => parseExtensionTileType(tile.type)?.extensionId !== id)
+      if (nextLayout.length !== current.homeLayout.length) {
+        settingsPatch.homeLayout = nextLayout
       }
+    }
+    if (current.extensionNavTabs && typeof current.extensionNavTabs === 'object') {
+      const nextNavTabs: Record<string, boolean> = {}
+      let changedNavTabs = false
+      for (const [key, val] of Object.entries(current.extensionNavTabs)) {
+        if (parseExtensionView(key)?.extensionId === id) {
+          changedNavTabs = true
+        } else {
+          nextNavTabs[key] = val
+        }
+      }
+      if (changedNavTabs) {
+        settingsPatch.extensionNavTabs = nextNavTabs
+      }
+    }
+    if (Object.keys(settingsPatch).length > 0) {
+      settings.set(settingsPatch)
+      broadcast('push:dataChanged', { domain: 'settings' })
     }
     broadcast('push:dataChanged', { domain: 'extensions' })
   }

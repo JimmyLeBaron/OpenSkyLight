@@ -1,6 +1,6 @@
-import { isExtensionView } from '@shared/extensions'
+import { extensionViewId, isExtensionView } from '@shared/extensions'
 import { DEFAULT_SETTINGS } from '@shared/types'
-import { useSettings } from '../../api/hooks'
+import { useExtensions, useSettings } from '../../api/hooks'
 import { ipcInvoke } from '../../api/client'
 import { isCalendarView, useUi } from '../../stores/uiStore'
 import { useToasts } from '../../stores/toastStore'
@@ -34,6 +34,7 @@ const SIDEBAR_ITEMS: {
 
 export function Sidebar() {
   const { data: settings } = useSettings()
+  const { data: extensions = [] } = useExtensions()
   const view = useUi((s) => s.view)
   const lastCalendarView = useUi((s) => s.lastCalendarView)
   const setView = useUi((s) => s.setView)
@@ -43,11 +44,22 @@ export function Sidebar() {
   if (navLayout !== 'vertical') return null
 
   const visibleTabs = settings?.visibleTabs ?? DEFAULT_SETTINGS.visibleTabs
+  const extensionNavTabs = settings?.extensionNavTabs ?? DEFAULT_SETTINGS.extensionNavTabs
   const recipesMode = settings?.recipesMode ?? 'paprika'
-  const activeId: SidebarItemId | '' = isCalendarView(view)
+  const navExtensionPages = extensions
+    .filter((ext) => ext.enabled)
+    .flatMap((ext) =>
+      ext.manifest.pages
+        .filter((p) => p.showInNav)
+        .map((p) => ({ value: extensionViewId(ext.id, p.id), label: p.label }))
+    )
+    .filter((p) => extensionNavTabs[p.value] !== false)
+  const activeId: string = isCalendarView(view)
     ? 'calendar'
     : isExtensionView(view)
-      ? ''
+      ? navExtensionPages.some((p) => p.value === view)
+        ? view
+        : ''
       : view
 
   const items = SIDEBAR_ITEMS.filter((item) =>
@@ -85,6 +97,24 @@ export function Sidebar() {
             >
               <Icon size={24} />
               <span className="text-xs font-extrabold leading-tight">{label}</span>
+            </button>
+          )
+        })}
+        {navExtensionPages.map((opt) => {
+          const active = activeId === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setView(opt.value)}
+              className={`pressable flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-center transition-colors ${
+                active
+                  ? 'bg-card text-ember-deep shadow-card'
+                  : 'text-ink-soft hover:bg-card/50 hover:text-ink'
+              }`}
+            >
+              <BookOpenIcon size={24} />
+              <span className="text-xs font-extrabold leading-tight">{opt.label}</span>
             </button>
           )
         })}

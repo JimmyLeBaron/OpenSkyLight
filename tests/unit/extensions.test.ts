@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extensionTileType, extensionViewId, isExtensionTileType, isExtensionView } from '../../src/shared/extensions'
+import {
+  collectExtensionNavTabs,
+  extensionTileType,
+  extensionViewId,
+  isExtensionTileType,
+  isExtensionView
+} from '../../src/shared/extensions'
 import { COMPANION_CHANNELS } from '../../src/shared/ipc/companionChannels'
 import { sanitizeLayout } from '../../src/shared/home'
 import { extractZipSafely } from '../../src/main/services/zipExtract'
@@ -57,14 +63,25 @@ function buildTestZip(entries: { name: string; content: string | Buffer; deflate
   return Buffer.concat([...localParts, cdBuf, eocd])
 }
 
-function makeMemorySettings(initialLayout: ReturnType<SettingsService['getAll']>['homeLayout'] = []): SettingsService {
+function makeMemorySettings(
+  initialLayout: ReturnType<SettingsService['getAll']>['homeLayout'] = [],
+  initialExtNavTabs: Record<string, boolean> = {}
+): SettingsService {
   const store = new Map<string, string>()
   let homeLayout = initialLayout
+  let extensionNavTabs = initialExtNavTabs
   return {
-    getAll: () => ({ weekStartsOn: 0, timeFormat: '12h', homeLayout } as ReturnType<SettingsService['getAll']>),
+    getAll: () =>
+      ({ weekStartsOn: 0, timeFormat: '12h', homeLayout, extensionNavTabs } as ReturnType<SettingsService['getAll']>),
     set: (patch) => {
       if (patch.homeLayout) homeLayout = patch.homeLayout
-      return { weekStartsOn: 0, timeFormat: '12h', homeLayout } as ReturnType<SettingsService['getAll']>
+      if (patch.extensionNavTabs) extensionNavTabs = patch.extensionNavTabs
+      return {
+        weekStartsOn: 0,
+        timeFormat: '12h',
+        homeLayout,
+        extensionNavTabs
+      } as ReturnType<SettingsService['getAll']>
     },
     getRaw: (k: string) => store.get(k) ?? null,
     setRaw: (k: string, v: string) => void store.set(k, v),
@@ -231,13 +248,17 @@ describe('extensions framework', () => {
     await mgr.setEnabled('hello-ext', false)
     await expect(mgr.invoke('hello-ext', 'ping', undefined, 'kiosk')).rejects.toThrow(/not loaded/i)
 
-    // Uninstall preserves dataDir when purgeData=false and removes only this extension's home tiles
+    // Uninstall preserves dataDir when purgeData=false and removes only this extension's home tiles and nav tab settings
     settings.set({
       homeLayout: [
         { id: 't-builtin', type: 'todayEvents', x: 0, y: 0, w: 4, h: 6 },
         { id: 't-hello', type: 'ext:hello-ext:card', x: 4, y: 0, w: 3, h: 2 },
         { id: 't-other', type: 'ext:other-ext:widget', x: 7, y: 0, w: 3, h: 2 }
-      ]
+      ],
+      extensionNavTabs: {
+        'ext:hello-ext:home': false,
+        'ext:other-ext:main': false
+      }
     })
     const dataFile = join(String(pingRes.dataDir), 'keep.txt')
     writeFileSync(dataFile, 'kept')
@@ -245,6 +266,7 @@ describe('extensions framework', () => {
     expect(mgr.list()).toHaveLength(0)
     expect(existsSync(dataFile)).toBe(true)
     expect(settings.getAll().homeLayout.map((t) => t.id)).toEqual(['t-builtin', 't-other'])
+    expect(settings.getAll().extensionNavTabs).toEqual({ 'ext:other-ext:main': false })
     expect(broadcast).toHaveBeenCalledWith('push:dataChanged', { domain: 'settings' })
   })
 
@@ -263,5 +285,107 @@ describe('extensions framework', () => {
       expect(COMPANION_CHANNELS.has(ch)).toBe(true)
     }
     expect(COMPANION_CHANNELS.has('extensions:installLocal')).toBe(false)
+  })
+
+  it('collectExtensionNavTabs includes enabled kiosk showInNav and companion pages and deduplicates shared IDs', () => {
+    const items = collectExtensionNavTabs([
+      {
+        id: 'demo-ext',
+        enabled: true,
+        installedAt: null,
+        sourceRepo: null,
+        loadError: null,
+        hasRendererBundle: true,
+        hasCompanionBundle: true,
+        hasStyleBundle: false,
+        manifest: {
+          id: 'demo-ext',
+          name: 'Demo Ext',
+          version: '1.0.0',
+          description: 'Demo',
+          hasSettings: false,
+          entry: {},
+          tiles: [],
+          pages: [
+            { id: 'shared', label: 'Shared', showInNav: true },
+            { id: 'hidden-reader', label: 'Reader', showInNav: false },
+            { id: 'kiosk-only', label: 'Kiosk Tab', showInNav: true }
+          ],
+          companionPages: [
+            { id: 'shared', label: 'Shared' },
+            { id: 'phone-only', label: 'Phone Tab' }
+          ]
+        }
+      },
+      {
+        id: 'disabled-ext',
+        enabled: false,
+        installedAt: null,
+        sourceRepo: null,
+        loadError: null,
+        hasRendererBundle: true,
+        hasCompanionBundle: true,
+        hasStyleBundle: false,
+        manifest: {
+          id: 'disabled-ext',
+          name: 'Disabled Ext',
+          version: '1.0.0',
+          description: 'Disabled',
+          hasSettings: false,
+          entry: {},
+          tiles: [],
+          pages: [{ id: 'tab', label: 'Hidden', showInNav: true }],
+          companionPages: [{ id: 'tab', label: 'Hidden' }]
+        }
+      },
+      {
+        id: 'no-companion-bundle',
+        enabled: true,
+        installedAt: null,
+        sourceRepo: null,
+        loadError: null,
+        hasRendererBundle: false,
+        hasCompanionBundle: false,
+        hasStyleBundle: false,
+        manifest: {
+          id: 'no-companion-bundle',
+          name: 'No Bundle',
+          version: '1.0.0',
+          description: 'No bundle',
+          hasSettings: false,
+          entry: {},
+          tiles: [],
+          pages: [],
+          companionPages: [{ id: 'ghost', label: 'Ghost' }]
+        }
+      }
+    ])
+
+    expect(items).toEqual([
+      {
+        id: 'ext:demo-ext:shared',
+        extensionId: 'demo-ext',
+        extensionName: 'Demo Ext',
+        label: 'Shared',
+        kiosk: true,
+        companion: true
+      },
+      {
+        id: 'ext:demo-ext:kiosk-only',
+        extensionId: 'demo-ext',
+        extensionName: 'Demo Ext',
+        label: 'Kiosk Tab',
+        kiosk: true,
+        companion: false
+      },
+      {
+        id: 'ext:demo-ext:phone-only',
+        extensionId: 'demo-ext',
+        extensionName: 'Demo Ext',
+        label: 'Phone Tab',
+        kiosk: false,
+        companion: true
+      }
+    ])
   })
 })

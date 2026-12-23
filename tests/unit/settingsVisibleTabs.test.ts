@@ -74,4 +74,28 @@ describe('visibleTabs settings', () => {
       .run()
     expect(settings.getAll().visibleTabs).toEqual(DEFAULT_SETTINGS.visibleTabs)
   })
+
+  it('persists extensionNavTabs toggles and sanitizes corrupt values to {}', () => {
+    const { db, settings } = setup()
+    expect(DEFAULT_SETTINGS.extensionNavTabs).toEqual({})
+    expect(settings.getAll().extensionNavTabs).toEqual({})
+
+    const next = { 'ext:gospel-library:gospel-daily': false, 'ext:other-ext:main': true }
+    const updated = settings.set({ extensionNavTabs: next })
+    expect(updated.extensionNavTabs).toEqual(next)
+    expect(settings.getAll().extensionNavTabs).toEqual(next)
+
+    // Non-boolean entries are dropped and corrupt JSON falls back to {}
+    db.update(settingsTable)
+      .set({ value: JSON.stringify({ 'ext:a:b': false, 'ext:c:d': 'yes' }) })
+      .where(eq(settingsTable.key, 'extensionNavTabs'))
+      .run()
+    expect(settings.getAll().extensionNavTabs).toEqual({ 'ext:a:b': false })
+
+    db.update(settingsTable)
+      .set({ value: '{bad-json' })
+      .where(eq(settingsTable.key, 'extensionNavTabs'))
+      .run()
+    expect(settings.getAll().extensionNavTabs).toEqual({})
+  })
 })
