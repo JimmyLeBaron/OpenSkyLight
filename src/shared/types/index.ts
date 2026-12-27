@@ -271,6 +271,7 @@ export interface ChoreDto {
   title: string
   icon: string | null
   personId: string
+  personIds: string[]
   starsValue: number
   /** null = one-time chore on anchorDate */
   recurrence: RecurrenceInput | null
@@ -283,7 +284,8 @@ export interface ChoreDto {
 
 export interface ChoreCreateInput {
   title: string
-  personId: string
+  personId?: string
+  personIds?: string[]
   starsValue: number
   recurrence?: RecurrenceInput | null
   anchorDate?: string
@@ -294,6 +296,7 @@ export interface ChoreUpdateInput {
   id: string
   title?: string
   personId?: string
+  personIds?: string[]
   starsValue?: number
   recurrence?: RecurrenceInput | null
   anchorDate?: string

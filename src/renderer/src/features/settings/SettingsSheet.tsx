@@ -5,13 +5,13 @@ import type {
   OptionalNavTab,
   PersonDto,
   PersonRole,
-  RecurrenceInput,
   RewardDto
 } from '@shared/types'
 import { collectExtensionNavTabs } from '@shared/extensions'
 import { DEFAULT_SETTINGS, PERSON_COLORS } from '@shared/types'
 import { HomeBackgroundSheet } from '../home/HomeBackgroundSheet'
 import { ExtensionsTab } from './ExtensionsTab'
+import { ChoreEditorDialog } from '../chores/ChoreEditorDialog'
 import { describeRecurrence } from '@shared/recurrence/build'
 import {
   useAppInfo,
@@ -22,7 +22,6 @@ import {
   useCompanionMutations,
   useCompanionStatus,
   useExtensions,
-  useChoreMutations,
   useChores,
   useCitySearch,
   useRedemptions,
@@ -730,72 +729,24 @@ function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChan
   )
 }
 
-const WEEKDAY_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-type ScheduleKind = 'daily' | 'weekly' | 'once'
-
-function scheduleOf(recurrence: RecurrenceInput | null): ScheduleKind {
-  if (!recurrence) return 'once'
-  return recurrence.freq === 'weekly' ? 'weekly' : 'daily'
-}
-
 function ChoresTab() {
   const { data: people = [] } = usePeople()
   const { data: chores = [] } = useChores()
   const { data: rewards = [] } = useRewards()
   const { data: redemptions = [] } = useRedemptions()
-  const choreMutations = useChoreMutations()
   const rewardMutations = useRewardMutations()
   const peopleById = new Map(people.map((p) => [p.id, p]))
 
   const [editingChore, setEditingChore] = useState<ChoreDto | 'new' | null>(null)
-  const [choreTitle, setChoreTitle] = useState('')
-  const [chorePerson, setChorePerson] = useState<string | null>(null)
-  const [choreStars, setChoreStars] = useState(1)
-  const [schedule, setSchedule] = useState<ScheduleKind>('daily')
-  const [weekdays, setWeekdays] = useState<number[]>([])
-  const [routine, setRoutine] = useState<'any' | 'morning' | 'evening'>('any')
+  const [defaultPersonId, setDefaultPersonId] = useState<string | null>(null)
 
   const [editingReward, setEditingReward] = useState<RewardDto | 'new' | null>(null)
   const [rewardTitle, setRewardTitle] = useState('')
   const [rewardCost, setRewardCost] = useState(10)
 
-  const openChoreEditor = (c: ChoreDto | 'new'): void => {
+  const openChoreEditor = (c: ChoreDto | 'new', forPersonId?: string | null): void => {
+    setDefaultPersonId(forPersonId ?? null)
     setEditingChore(c)
-    if (c === 'new') {
-      setChoreTitle('')
-      setChorePerson(people[0]?.id ?? null)
-      setChoreStars(1)
-      setSchedule('daily')
-      setWeekdays([])
-      setRoutine('any')
-    } else {
-      setChoreTitle(c.title)
-      setChorePerson(c.personId)
-      setChoreStars(c.starsValue)
-      setSchedule(scheduleOf(c.recurrence))
-      setWeekdays(c.recurrence?.byWeekdays ?? [])
-      setRoutine(c.routine ?? 'any')
-    }
-  }
-
-  const saveChore = (): void => {
-    if (!choreTitle.trim() || !chorePerson) return
-    const recurrence: RecurrenceInput | null =
-      schedule === 'once'
-        ? null
-        : schedule === 'daily'
-          ? { freq: 'daily' }
-          : { freq: 'weekly', byWeekdays: weekdays.length > 0 ? weekdays : [0] }
-    const common = {
-      title: choreTitle.trim(),
-      personId: chorePerson,
-      starsValue: choreStars,
-      recurrence,
-      routine: routine === 'any' ? null : routine
-    }
-    if (editingChore === 'new') choreMutations.create.mutate(common)
-    else if (editingChore) choreMutations.update.mutate({ id: editingChore.id, ...common })
-    setEditingChore(null)
   }
 
   const saveReward = (): void => {
@@ -804,6 +755,16 @@ function ChoresTab() {
     else if (editingReward) rewardMutations.update.mutate({ id: editingReward.id, title: rewardTitle.trim(), costStars: rewardCost })
     setEditingReward(null)
   }
+
+  const activeIds = new Set(people.map((p) => p.id))
+  const assigneesOf = (c: ChoreDto): string[] => (c.personIds?.length ? c.personIds : c.personId ? [c.personId] : [])
+  const groupedChores = people
+    .map((person) => ({
+      person,
+      items: chores.filter((c) => assigneesOf(c).includes(person.id))
+    }))
+    .filter((g) => g.items.length > 0)
+  const unassignedChores = chores.filter((c) => assigneesOf(c).every((id) => !activeIds.has(id)))
 
   return (
     <div className="flex flex-col gap-6">
@@ -826,28 +787,83 @@ function ChoresTab() {
 
       <div>
         <FieldLabel>Chores & routines</FieldLabel>
-        <div className="flex flex-col gap-2">
-          {chores.map((c) => {
-            const person = peopleById.get(c.personId)
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => openChoreEditor(c)}
-                className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3 text-left"
-              >
-                <span className="h-6 w-6 shrink-0 rounded-full" style={{ backgroundColor: person?.color ?? '#999' }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-lg font-bold">{c.title}</span>
-                  <span className="block text-sm font-bold text-ink-faint">
-                    {person?.name ?? '—'} · {c.recurrence ? describeRecurrence(c.recurrence) : 'One time'}
-                    {c.routine ? ` · ${c.routine}` : ''}
-                  </span>
+        <div className="flex flex-col gap-4">
+          {groupedChores.map(({ person, items }) => (
+            <div key={person.id} className="rounded-2xl bg-paper-deep/35 p-3">
+              <div className="mb-2 flex items-center gap-2.5">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                  style={{ backgroundColor: person.color, color: textOn(person.color) }}
+                >
+                  {initials(person.name)}
                 </span>
-                {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep">★ {c.starsValue}</span>}
-              </button>
-            )
-          })}
+                <span className="min-w-0 flex-1 truncate text-lg font-bold">{person.name}</span>
+                <span className="text-sm font-bold text-ink-faint">
+                  {items.length} {items.length === 1 ? 'chore' : 'chores'}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Add chore for ${person.name}`}
+                  onClick={() => openChoreEditor('new', person.id)}
+                  className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink-soft shadow-card"
+                >
+                  <PlusIcon size={18} />
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {items.map((c) => {
+                  const assignedCount = assigneesOf(c).length
+                  return (
+                    <button
+                      key={`${person.id}:${c.id}`}
+                      type="button"
+                      onClick={() => openChoreEditor(c)}
+                      className="pressable flex items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-card"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-lg font-bold">{c.title}</span>
+                        <span className="block text-sm font-bold text-ink-faint">
+                          {c.recurrence ? describeRecurrence(c.recurrence) : 'One time'}
+                          {c.routine ? ` · ${c.routine}` : ''}
+                          {assignedCount > 1 ? ` · Shared (${assignedCount})` : ''}
+                        </span>
+                      </span>
+                      {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep">★ {c.starsValue}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+          {unassignedChores.length > 0 && (
+            <div className="rounded-2xl bg-paper-deep/35 p-3">
+              <div className="mb-2 flex items-center gap-2.5">
+                <span className="min-w-0 flex-1 truncate text-lg font-bold text-ink-faint">Unassigned</span>
+                <span className="text-sm font-bold text-ink-faint">
+                  {unassignedChores.length} {unassignedChores.length === 1 ? 'chore' : 'chores'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {unassignedChores.map((c) => (
+                  <button
+                    key={`unassigned:${c.id}`}
+                    type="button"
+                    onClick={() => openChoreEditor(c)}
+                    className="pressable flex items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-card"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-lg font-bold">{c.title}</span>
+                      <span className="block text-sm font-bold text-ink-faint">
+                        {c.recurrence ? describeRecurrence(c.recurrence) : 'One time'}
+                        {c.routine ? ` · ${c.routine}` : ''}
+                      </span>
+                    </span>
+                    {c.starsValue > 0 && <span className="text-base font-extrabold text-ember-deep">★ {c.starsValue}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <BigButton variant="ghost" onClick={() => openChoreEditor('new')} disabled={people.length === 0}>
             <span className="flex items-center justify-center gap-2">
               <PlusIcon size={20} /> Add chore
@@ -892,108 +908,12 @@ function ChoresTab() {
         </div>
       </div>
 
-      <Dialog
+      <ChoreEditorDialog
         open={editingChore !== null}
+        chore={editingChore}
+        defaultPersonId={defaultPersonId}
         onClose={() => setEditingChore(null)}
-        title={editingChore === 'new' ? 'Add chore' : 'Edit chore'}
-      >
-        <div className="flex flex-col gap-4">
-          <div>
-            <FieldLabel>Chore</FieldLabel>
-            <OskInput value={choreTitle} onChange={setChoreTitle} placeholder="e.g. Make your bed" autoFocus={editingChore === 'new'} />
-          </div>
-          <div>
-            <FieldLabel>Who</FieldLabel>
-            <div className="flex flex-wrap gap-2">
-              {people.map((p) => {
-                const on = chorePerson === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setChorePerson(p.id)}
-                    className={`pressable rounded-full border-2 px-4 py-2 text-base font-bold ${
-                      on ? 'border-transparent' : 'border-line bg-card text-ink-soft'
-                    }`}
-                    style={on ? { backgroundColor: p.color, color: textOn(p.color) } : undefined}
-                  >
-                    {p.name}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="flex items-end gap-6">
-            <div>
-              <FieldLabel>Stars</FieldLabel>
-              <Stepper value={choreStars} onChange={setChoreStars} max={20} />
-            </div>
-            <div className="flex-1">
-              <FieldLabel>Routine</FieldLabel>
-              <SegmentedControl
-                value={routine}
-                onChange={setRoutine}
-                options={[
-                  { value: 'any', label: 'Anytime' },
-                  { value: 'morning', label: 'Morning' },
-                  { value: 'evening', label: 'Evening' }
-                ]}
-              />
-            </div>
-          </div>
-          <div>
-            <FieldLabel>Repeats</FieldLabel>
-            <SegmentedControl
-              value={schedule}
-              onChange={setSchedule}
-              options={[
-                { value: 'daily', label: 'Every day' },
-                { value: 'weekly', label: 'Weekly' },
-                { value: 'once', label: 'One time' }
-              ]}
-            />
-            {schedule === 'weekly' && (
-              <div className="mt-3 flex gap-2">
-                {WEEKDAY_SHORT.map((label, i) => {
-                  const on = weekdays.includes(i)
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setWeekdays(on ? weekdays.filter((d) => d !== i) : [...weekdays, i])}
-                      className={`pressable flex h-11 w-11 items-center justify-center rounded-full text-base font-extrabold ${
-                        on ? 'bg-ember text-white' : 'bg-paper-deep text-ink-soft'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-          <div className="mt-1 flex gap-3">
-            {editingChore !== 'new' && editingChore && (
-              <BigButton
-                variant="danger"
-                onClick={() => {
-                  choreMutations.remove.mutate({ id: editingChore.id })
-                  setEditingChore(null)
-                }}
-              >
-                Delete
-              </BigButton>
-            )}
-            <div className="flex-1" />
-            <BigButton variant="ghost" onClick={() => setEditingChore(null)}>
-              Cancel
-            </BigButton>
-            <BigButton onClick={saveChore} disabled={!choreTitle.trim() || !chorePerson}>
-              Save
-            </BigButton>
-          </div>
-        </div>
-      </Dialog>
+      />
 
       <Dialog
         open={editingReward !== null}

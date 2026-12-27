@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { DateTime } from 'luxon'
 import type { DayChoreDto, PersonDto } from '@shared/types'
-import { useBalances, useChoreMutations, useChoresDay, usePeople } from '../../api/hooks'
+import { useAuthMutations, useAuthStatus, useBalances, useChoreMutations, useChoresDay, usePeople } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { initials, isToday, textOn } from '../../lib/format'
-import { CheckIcon, MoonIcon, SunIcon } from '../../components/icons'
+import { CheckIcon, MoonIcon, PlusIcon, SunIcon } from '../../components/icons'
 import { BigButton } from '../../components/ui'
+import { PinDialog } from '../../components/PinDialog'
+import { ChoreEditorDialog } from './ChoreEditorDialog'
 import { RewardsDialog } from './RewardsDialog'
 
 function StarBadge({ count }: { count: number }) {
@@ -31,8 +33,8 @@ function ChoreRow({
   const mutations = useChoreMutations()
   const toggle = (): void => {
     if (!canCheck) return
-    if (chore.completed) mutations.uncomplete.mutate({ choreId: chore.choreId, date })
-    else mutations.complete.mutate({ choreId: chore.choreId, date })
+    if (chore.completed) mutations.uncomplete.mutate({ choreId: chore.choreId, personId: person.id, date })
+    else mutations.complete.mutate({ choreId: chore.choreId, personId: person.id, date })
   }
   return (
     <button
@@ -99,7 +101,7 @@ function PersonColumn({ person, chores, date, canCheck }: { person: PersonDto; c
               </div>
             )}
             {g.items.map((c) => (
-              <ChoreRow key={c.choreId} chore={c} person={person} date={date} canCheck={canCheck} />
+              <ChoreRow key={`${c.choreId}:${person.id}`} chore={c} person={person} date={date} canCheck={canCheck} />
             ))}
           </div>
         ))}
@@ -114,10 +116,24 @@ export function ChoresView() {
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const { data: people = [] } = usePeople()
   const { data: chores = [] } = useChoresDay(focusedDate)
+  const { data: auth } = useAuthStatus()
+  const authMutations = useAuthMutations()
   const [rewardsOpen, setRewardsOpen] = useState(false)
+  const [addingChore, setAddingChore] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
+  const [pinError, setPinError] = useState<string | null>(null)
   const day = DateTime.fromISO(focusedDate, { zone: ZONE })
   // checking off chores for other days is allowed only for today and the past
   const canCheck = focusedDate <= DateTime.now().setZone(ZONE).toISODate()!
+
+  const openNewChore = (): void => {
+    if (auth?.pinSet && !auth.unlocked) {
+      setPinError(null)
+      setPinOpen(true)
+      return
+    }
+    setAddingChore(true)
+  }
 
   const byPerson = new Map<string, DayChoreDto[]>()
   for (const c of chores) {
@@ -129,7 +145,7 @@ export function ChoresView() {
 
   return (
     <div className="flex h-full flex-col px-6 pb-6">
-      <div className="animate-rise mb-4 flex items-end gap-4">
+      <div className="animate-rise mb-4 flex items-end gap-3">
         <div className="flex-1">
           <div className="font-display text-4xl">
             {isToday(focusedDate) ? "Today's chores" : `Chores · ${day.toFormat('cccc, LLL d')}`}
@@ -138,29 +154,75 @@ export function ChoresView() {
         <BigButton variant="ghost" onClick={() => setRewardsOpen(true)}>
           ★ Rewards
         </BigButton>
+        <BigButton onClick={openNewChore} disabled={people.length === 0}>
+          <span className="flex items-center gap-2">
+            <PlusIcon size={20} /> Add chore
+          </span>
+        </BigButton>
       </div>
 
       {columns.length === 0 ? (
         <div className="animate-rise mt-16 flex flex-col items-center gap-4 text-center">
           <div className="font-display text-3xl text-ink-faint">No chores for this day</div>
           <p className="max-w-md text-base font-semibold text-ink-soft">
-            Parents can set up routines and chores in Settings → Chores.
+            {people.length === 0
+              ? 'Add family members in Settings → People first, then create chores.'
+              : 'Tap Add chore above, or manage routines in Settings → Chores.'}
           </p>
-          <BigButton variant="ghost" onClick={() => setSettingsOpen(true)}>
-            Open settings
-          </BigButton>
+          <div className="flex gap-3">
+            {people.length > 0 && (
+              <BigButton onClick={openNewChore}>
+                <span className="flex items-center gap-2">
+                  <PlusIcon size={20} /> Add chore
+                </span>
+              </BigButton>
+            )}
+            <BigButton variant="ghost" onClick={() => setSettingsOpen(true)}>
+              Open settings
+            </BigButton>
+          </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 justify-center gap-4 overflow-x-auto">
-          {columns.map((person, i) => (
-            <div key={person.id} className="animate-rise flex min-h-0" style={{ animationDelay: `${i * 60}ms` }}>
-              <PersonColumn person={person} chores={byPerson.get(person.id)!} date={focusedDate} canCheck={canCheck} />
-            </div>
-          ))}
+        <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+          <div className="mx-auto flex h-full w-fit gap-4 px-1">
+            {columns.map((person, i) => (
+              <div key={person.id} className="animate-rise flex min-h-0" style={{ animationDelay: `${i * 60}ms` }}>
+                <PersonColumn person={person} chores={byPerson.get(person.id)!} date={focusedDate} canCheck={canCheck} />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
       <RewardsDialog open={rewardsOpen} onClose={() => setRewardsOpen(false)} />
+
+      <ChoreEditorDialog open={addingChore} chore="new" onClose={() => setAddingChore(false)} />
+
+      <PinDialog
+        open={pinOpen}
+        title="Enter parent PIN"
+        error={pinError}
+        onClose={() => setPinOpen(false)}
+        onUnlocked={() => {
+          setPinOpen(false)
+          setAddingChore(true)
+        }}
+        onSubmit={(pin) =>
+          authMutations.verifyPin.mutate(
+            { pin },
+            {
+              onSuccess: (res) => {
+                if (res.valid) {
+                  setPinOpen(false)
+                  setAddingChore(true)
+                } else {
+                  setPinError('Wrong PIN — try again')
+                }
+              }
+            }
+          )
+        }
+      />
     </div>
   )
 }

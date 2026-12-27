@@ -237,19 +237,25 @@ export const caldavCalendarSelectSchema = z.object({
 
 const routine = z.enum(['morning', 'evening']).nullable()
 
-export const choreCreateSchema = z.object({
-  title: z.string().trim().min(1).max(120),
-  personId: id,
-  starsValue: z.number().int().min(0).max(99),
-  recurrence: recurrenceSchema.nullish(),
-  anchorDate: isoDate.optional(),
-  routine: routine.optional()
-})
+export const choreCreateSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    personId: id.optional(),
+    personIds: z.array(id).min(1).max(30).optional(),
+    starsValue: z.number().int().min(0).max(99),
+    recurrence: recurrenceSchema.nullish(),
+    anchorDate: isoDate.optional(),
+    routine: routine.optional()
+  })
+  .refine((v) => (v.personIds && v.personIds.length > 0) || Boolean(v.personId), {
+    message: 'At least one family member is required'
+  })
 
 export const choreUpdateSchema = z.object({
   id,
   title: z.string().trim().min(1).max(120).optional(),
   personId: id.optional(),
+  personIds: z.array(id).min(1).max(30).optional(),
   starsValue: z.number().int().min(0).max(99).optional(),
   recurrence: recurrenceSchema.nullable().optional(),
   anchorDate: isoDate.optional(),
@@ -258,7 +264,7 @@ export const choreUpdateSchema = z.object({
 })
 
 export const choreDaySchema = z.object({ date: isoDate })
-export const choreCheckSchema = z.object({ choreId: id, date: isoDate })
+export const choreCheckSchema = z.object({ choreId: id, personId: id.optional(), date: isoDate })
 
 export const rewardCreateSchema = z.object({
   title: z.string().trim().min(1).max(120),

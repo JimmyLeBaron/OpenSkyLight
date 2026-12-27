@@ -123,6 +123,15 @@ export const chores = sqliteTable('chores', {
   deletedAt: text('deleted_at')
 })
 
+export const chorePeople = sqliteTable(
+  'chore_people',
+  {
+    choreId: text('chore_id').notNull().references(() => chores.id, { onDelete: 'cascade' }),
+    personId: text('person_id').notNull().references(() => people.id, { onDelete: 'cascade' })
+  },
+  (t) => [primaryKey({ columns: [t.choreId, t.personId] }), index('idx_chore_people_person').on(t.personId)]
+)
+
 export const choreCompletions = sqliteTable(
   'chore_completions',
   {
@@ -133,7 +142,10 @@ export const choreCompletions = sqliteTable(
     completedAt: text('completed_at').notNull(),
     starsAwarded: integer('stars_awarded').notNull().default(0)
   },
-  (t) => [index('idx_completions_chore_date').on(t.choreId, t.dueDate)]
+  (t) => [
+    index('idx_completions_chore_person_date').on(t.choreId, t.personId, t.dueDate),
+    index('idx_completions_date').on(t.dueDate)
+  ]
 )
 
 export const starLedger = sqliteTable('star_ledger', {

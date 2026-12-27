@@ -295,6 +295,34 @@ const MIGRATIONS: string[] = [
     sync_status TEXT NOT NULL DEFAULT 'pending'
   );
   CREATE INDEX idx_bargain_posts_created ON bargain_posts(created_at);
+  `,
+  // 006 — Multi-assignee shared chores (chore_people join table + per-person completion uniqueness)
+  `
+  CREATE TABLE chore_people (
+    chore_id TEXT NOT NULL REFERENCES chores(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    PRIMARY KEY (chore_id, person_id)
+  );
+  CREATE INDEX idx_chore_people_person ON chore_people(person_id);
+
+  INSERT OR IGNORE INTO chore_people (chore_id, person_id)
+    SELECT id, person_id FROM chores WHERE person_id IS NOT NULL;
+
+  CREATE TABLE chore_completions_new (
+    id TEXT PRIMARY KEY,
+    chore_id TEXT NOT NULL REFERENCES chores(id),
+    person_id TEXT NOT NULL REFERENCES people(id),
+    due_date TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    stars_awarded INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (chore_id, person_id, due_date)
+  );
+  INSERT INTO chore_completions_new (id, chore_id, person_id, due_date, completed_at, stars_awarded)
+    SELECT id, chore_id, person_id, due_date, completed_at, stars_awarded FROM chore_completions;
+  DROP TABLE chore_completions;
+  ALTER TABLE chore_completions_new RENAME TO chore_completions;
+  CREATE INDEX idx_completions_chore_person_date ON chore_completions(chore_id, person_id, due_date);
+  CREATE INDEX idx_completions_date ON chore_completions(due_date);
   `
 ]
 
