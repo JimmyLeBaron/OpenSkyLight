@@ -19,7 +19,7 @@ export function adoptTokenFromUrl(): void {
   const match = window.location.hash.match(/[#&]t=([A-Za-z0-9_-]+)/)
   if (match) {
     setToken(match[1])
-    history.replaceState(null, '', window.location.pathname)
+    history.replaceState(null, '', window.location.pathname + window.location.search)
   }
 }
 

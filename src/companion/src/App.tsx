@@ -89,7 +89,10 @@ const TABS: { id: TabId; label: string }[] = [
 
 export default function App() {
   const [paired, setPaired] = useState(() => getToken() !== null)
-  const [tab, setTab] = useState<TabId>('lists')
+  const [tab, setTab] = useState<TabId>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')?.trim()
+    return (t as TabId) || 'lists'
+  })
   const [unlockOpen, setUnlockOpen] = useState(false)
   const [pinDraft, setPinDraft] = useState('')
   const [pinErr, setPinErr] = useState<string | null>(null)
@@ -100,7 +103,7 @@ export default function App() {
     queryFn: () => rpc('settings:getAll', undefined),
     enabled: paired
   })
-  const { data: extensions = [] } = useCompanionExtensions(paired)
+  const { data: extensions = [], isPending: extPending } = useCompanionExtensions(paired)
   useCompanionExtensionSync(extensions)
   const extDefs = useCompanionExtensionRegistry((s) => s.defs)
 
@@ -141,11 +144,22 @@ export default function App() {
     ...visibleBuiltinTabs.filter((t) => t.id === 'settings')
   ]
 
+  const deepLinkedExt = isExtensionView(tab)
+    ? (() => {
+        const parsed = parseExtensionView(tab)
+        if (!parsed) return undefined
+        const ext = extensions.find((e) => e.id === parsed.extensionId && e.enabled && e.hasCompanionBundle)
+        const page = ext?.manifest.companionPages.find((p) => p.id === parsed.pageId)
+        return ext && page ? { extName: ext.manifest.name, label: page.label } : undefined
+      })()
+    : undefined
+
   useEffect(() => {
+    if (isExtensionView(tab) && (extPending || deepLinkedExt)) return
     if (!visibleNavTabs.some((t) => t.id === tab)) {
       setTab(visibleNavTabs[0]?.id ?? 'agenda')
     }
-  }, [tab, visibleNavTabs])
+  }, [tab, visibleNavTabs, extPending, deepLinkedExt])
 
   useEffect(() => {
     // any 401 (unpaired on the kiosk, evicted storage) drops back to pairing
@@ -159,7 +173,7 @@ export default function App() {
       <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2.5" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
         <div className="min-w-0 flex flex-col">
           <h1 className="truncate font-display text-2xl font-semibold leading-tight">
-            {extTabs.find((t) => t.id === tab)?.extName ?? TABS.find((t) => t.id === tab)?.label}
+            {extTabs.find((t) => t.id === tab)?.extName ?? deepLinkedExt?.extName ?? TABS.find((t) => t.id === tab)?.label}
           </h1>
           <span className="whitespace-nowrap text-xs font-bold text-ink-faint">
             {DateTime.now().toFormat('ccc, LLL d')}
