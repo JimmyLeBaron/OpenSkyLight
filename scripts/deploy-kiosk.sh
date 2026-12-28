@@ -39,6 +39,15 @@ KNODE="$4"
 KSERVICE="$5"
 KSKIP="$6"
 
+# Serialize concurrent deploys on the kiosk itself as defense in depth.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>/tmp/openskylight-deploy.lock
+  if ! flock -n 9; then
+    echo "Another deploy is in progress on $(hostname) — waiting for lock..."
+    flock 9
+  fi
+fi
+
 su - "$KUSER" -c "
   set -euo pipefail
   if [ -n '${KNODE}' ]; then

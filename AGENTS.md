@@ -53,11 +53,13 @@ KIOSK_NODE_BIN=<optional-node-bin-dir> \
 ```
 
 What `scripts/deploy-kiosk.sh` does on the kiosk:
+- Acquires an exclusive remote lock (`/tmp/openskylight-deploy.lock` via `flock`) so simultaneous deploys queue cleanly instead of colliding
 - Runs `git fetch origin main && git pull --ff-only origin main`
 - Runs `npm ci` **only if** `package-lock.json` changed (needed because `postinstall` rebuilds `better-sqlite3` for Electron's ABI)
 - Runs `npm run build` and `npm test` (set `SKIP_TESTS=1` only if already verified on the same target)
 - Restarts `openskylight.service` and verifies it is `active`
 
 **Important:**
+- When multiple parallel agents deploy, install/update extensions, or run screenshot validation against a shared kiosk, serialize access using a local kiosk queue/lease (documented in your machine-local parent `AGENTS.md`).
 - Never overwrite a kiosk's live SQLite DB (`openskylight.db`). Screenshot scripts must always run with an isolated temp `OSL_USER_DATA`.
 - Keep machine-local SSH hosts, node paths, and real server URLs outside this repository (e.g. in your shell environment or a parent-directory local `AGENTS.md`).
