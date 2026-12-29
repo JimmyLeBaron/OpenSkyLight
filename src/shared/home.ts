@@ -1,4 +1,4 @@
-import type { BuiltinHomeTileType, HomeTile, HomeTileConfig, HomeTileType } from './types'
+import type { BuiltinHomeTileType, HomePage, HomeTile, HomeTileConfig, HomeTileType } from './types'
 import { isExtensionTileType } from './extensions'
 
 /**
@@ -62,6 +62,14 @@ export const DEFAULT_HOME_LAYOUT: HomeTile[] = [
   { id: 'default-meals', type: 'meals', x: 9, y: 0, w: 3, h: 2 },
   { id: 'default-choresProgress', type: 'choresProgress', x: 9, y: 2, w: 3, h: 2 },
   { id: 'default-starBalances', type: 'starBalances', x: 9, y: 4, w: 3, h: 2 }
+]
+
+export const MAX_HOME_PAGES = 8
+export const HOME_PAGE_NAME_MAX = 32
+export const DEFAULT_HOME_PAGE_ID = 'page-home'
+export const DEFAULT_HOME_PAGE_NAME = 'Home'
+export const DEFAULT_HOME_PAGES: HomePage[] = [
+  { id: DEFAULT_HOME_PAGE_ID, name: DEFAULT_HOME_PAGE_NAME, tiles: DEFAULT_HOME_LAYOUT }
 ]
 
 export interface Rect {
@@ -160,4 +168,52 @@ export function sanitizeLayout(raw: unknown, extraSpecs?: Record<string, TileSpe
     })
   }
   return out
+}
+
+/**
+ * Make stored multi-page Home layouts safe to render. Preserves intentionally
+ * empty pages (`tiles: []`), clamps/trims names, dedupes ids, enforces
+ * MAX_HOME_PAGES, and migrates legacy single-page `homeLayout` values.
+ */
+export function sanitizePages(
+  rawPages: unknown,
+  legacyLayout?: unknown,
+  extraSpecs?: Record<string, TileSpec>
+): HomePage[] {
+  if (Array.isArray(rawPages)) {
+    const out: HomePage[] = []
+    const seenIds = new Set<string>()
+    for (const entry of rawPages) {
+      if (out.length >= MAX_HOME_PAGES) break
+      if (typeof entry !== 'object' || entry === null) continue
+      const p = entry as Partial<HomePage>
+      if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 80 || seenIds.has(p.id)) continue
+      seenIds.add(p.id)
+      const trimmed = typeof p.name === 'string' ? p.name.trim().slice(0, HOME_PAGE_NAME_MAX) : ''
+      const name = trimmed.length > 0 ? trimmed : out.length === 0 ? DEFAULT_HOME_PAGE_NAME : `Page ${out.length + 1}`
+      const tiles = Array.isArray(p.tiles) ? sanitizeLayout(p.tiles, extraSpecs) : []
+      out.push({ id: p.id, name, tiles })
+    }
+    if (out.length > 0) return out
+  }
+  return [
+    {
+      id: DEFAULT_HOME_PAGE_ID,
+      name: DEFAULT_HOME_PAGE_NAME,
+      tiles: sanitizeLayout(legacyLayout, extraSpecs)
+    }
+  ]
+}
+
+/** Swap the page at `index` with its neighbor in direction `delta`. No-op at boundaries. */
+export function reorderPages(pages: HomePage[], index: number, delta: -1 | 1): HomePage[] {
+  const nextIndex = index + delta
+  if (index < 0 || index >= pages.length || nextIndex < 0 || nextIndex >= pages.length) {
+    return pages
+  }
+  const copy = [...pages]
+  const tmp = copy[index]!
+  copy[index] = copy[nextIndex]!
+  copy[nextIndex] = tmp
+  return copy
 }

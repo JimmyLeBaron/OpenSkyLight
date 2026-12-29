@@ -243,6 +243,12 @@ export interface HomeTile {
   config?: HomeTileConfig
 }
 
+export interface HomePage {
+  id: string
+  name: string
+  tiles: HomeTile[]
+}
+
 export type ListKind = 'grocery' | 'todo' | 'custom'
 
 export interface ListItemDto {
@@ -371,6 +377,8 @@ export interface AppSettings {
   screensaver: { folder: string | null; idleMinutes: number }
   launchOnStartup: boolean
   homeLayout: HomeTile[]
+  /** Named multi-page Home screens (falls back to single-page homeLayout when upgrading) */
+  homePages?: HomePage[]
   /** LAN companion web app (phones editing lists/meals/chores) */
   companion: { enabled: boolean; port: number }
   /** Recipes tab default mode and Mealie URL */
@@ -388,7 +396,7 @@ export interface AppSettings {
   homeBackground: HomeBackgroundSetting
 }
 
-import { DEFAULT_HOME_LAYOUT } from '../home'
+import { DEFAULT_HOME_LAYOUT, DEFAULT_HOME_PAGES } from '../home'
 
 export const DEFAULT_SETTINGS: AppSettings = {
   weekStartsOn: 0,
@@ -402,6 +410,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   screensaver: { folder: null, idleMinutes: 10 },
   launchOnStartup: false,
   homeLayout: DEFAULT_HOME_LAYOUT,
+  homePages: DEFAULT_HOME_PAGES,
   companion: { enabled: false, port: 8420 },
   recipesMode: 'paprika',
   mealieUrl: '',

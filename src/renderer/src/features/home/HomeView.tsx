@@ -1,14 +1,27 @@
-import { memo, useMemo, useRef, useState, type CSSProperties } from 'react'
-import type { BuiltinHomeTileType, HomeTile } from '@shared/types'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import type { BuiltinHomeTileType, HomePage, HomeTile } from '@shared/types'
 import { parseExtensionTileType, type InstalledExtensionDto } from '@shared/extensions'
-import { sanitizeLayout } from '@shared/home'
+import { HOME_PAGE_NAME_MAX, MAX_HOME_PAGES, reorderPages, sanitizePages } from '@shared/home'
 import { isValidHexColor, TILE_COLOR_SWATCHES } from '@shared/homeTheme'
+import { uuidv7 } from '@shared/uuid'
 import { useAuthMutations, useAuthStatus, useExtensions, useSettings, useSettingsMutation } from '../../api/hooks'
 import { ExtensionErrorBoundary, useExtensionRegistry } from '../../extensions/extensionRuntime'
 import { useUi } from '../../stores/uiStore'
-import { BigButton, Sheet } from '../../components/ui'
+import { BigButton, FieldLabel, Sheet } from '../../components/ui'
+import { OskInput } from '../../components/Osk'
 import { PinDialog } from '../../components/PinDialog'
-import { CheckIcon, GripIcon, ImageIcon, PaletteIcon, PencilIcon, PlusIcon, XIcon } from '../../components/icons'
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  GripIcon,
+  ImageIcon,
+  PaletteIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+  XIcon
+} from '../../components/icons'
 import { buildExtensionTileSpecs, resolveTileMeta, TILE_REGISTRY } from './tileRegistry'
 import { useHomeGrid } from './useHomeGrid'
 import { AddTileSheet } from './AddTileSheet'
@@ -85,24 +98,52 @@ export function HomeView() {
   const { data: settings } = useSettings()
   const { data: extensions = [] } = useExtensions()
   const extraSpecs = useMemo(() => buildExtensionTileSpecs(extensions), [extensions])
-  const layout = useMemo(
-    () => sanitizeLayout(settings?.homeLayout, extraSpecs),
-    [settings?.homeLayout, extraSpecs]
+  const pages = useMemo(
+    () => sanitizePages(settings?.homePages, settings?.homeLayout, extraSpecs),
+    [settings?.homePages, settings?.homeLayout, extraSpecs]
   )
-  const [draft, setDraft] = useState<HomeTile[] | null>(null)
+  const [draftPages, setDraftPages] = useState<HomePage[] | null>(null)
   const [pinPrompt, setPinPrompt] = useState(false)
   const [pinError, setPinError] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [bgOpen, setBgOpen] = useState(false)
   const [colorTileId, setColorTileId] = useState<string | null>(null)
-  const editing = draft !== null
-  const effective = draft ?? layout
+  const [createPageOpen, setCreatePageOpen] = useState(false)
+  const [editingPageId, setEditingPageId] = useState<string | null>(null)
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0)
+  const editing = draftPages !== null
+  const effectivePages = draftPages ?? pages
   const backdrop = useHomeBackdropInfo()
+
+  const activeHomePageId = useUi((s) => s.activeHomePageId)
+  const setActiveHomePageId = useUi((s) => s.setActiveHomePageId)
+  const foundIndex = effectivePages.findIndex((p) => p.id === activeHomePageId)
+  const activeIndex = foundIndex >= 0 ? foundIndex : 0
+  const activePage = effectivePages[activeIndex]!
+  const effective = activePage.tiles
+  const showPageBar = editing || effectivePages.length > 1
 
   const { data: auth } = useAuthStatus()
   const authMutations = useAuthMutations()
   const mutation = useSettingsMutation()
   const setView = useUi((s) => s.setView)
+
+  const swipeRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    locked: 'none' | 'horizontal' | 'vertical'
+  } | null>(null)
+  const suppressClickRef = useRef(false)
+
+  const updateActiveTiles = (nextTiles: HomeTile[]): void => {
+    setDraftPages((prev) =>
+      prev ? prev.map((p) => (p.id === activePage.id ? { ...p, tiles: nextTiles } : p)) : prev
+    )
+  }
+
+  const clonePages = (): HomePage[] =>
+    pages.map((p) => ({ ...p, tiles: p.tiles.map((t) => ({ ...t })) }))
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const grid = useHomeGrid({
@@ -110,7 +151,7 @@ export function HomeView() {
     layout: effective,
     enabled: editing,
     extraSpecs,
-    onChange: (next) => setDraft(next)
+    onChange: (next) => updateActiveTiles(next)
   })
 
   const enterEdit = (): void => {
@@ -121,7 +162,7 @@ export function HomeView() {
       setPinError(null)
       setPinPrompt(true)
     } else {
-      setDraft(layout.map((t) => ({ ...t })))
+      setDraftPages(clonePages())
     }
   }
 
@@ -130,11 +171,14 @@ export function HomeView() {
   }
 
   const save = (): void => {
+    if (!draftPages) return
     mutation.mutate(
-      { homeLayout: draft! },
+      { homePages: draftPages, homeLayout: draftPages[0]?.tiles ?? [] },
       {
         onSuccess: () => {
-          setDraft(null)
+          setEditingPageId(null)
+          setCreatePageOpen(false)
+          setDraftPages(null)
           relock()
         }
       }
@@ -142,14 +186,87 @@ export function HomeView() {
   }
 
   const cancel = (): void => {
-    setDraft(null)
+    setEditingPageId(null)
+    setCreatePageOpen(false)
+    setDraftPages(null)
     relock()
   }
 
+  const handleSwipeDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (editing || effectivePages.length <= 1 || !e.isPrimary) return
+    swipeRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'none' }
+  }
+
+  const handleSwipeMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const s = swipeRef.current
+    if (!s || e.pointerId !== s.pointerId || editing) return
+    const dx = e.clientX - s.startX
+    const dy = e.clientY - s.startY
+    if (s.locked === 'none') {
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        s.locked = 'horizontal'
+      } else if (Math.abs(dy) > 16) {
+        s.locked = 'vertical'
+        return
+      } else {
+        return
+      }
+    }
+    if (s.locked !== 'horizontal') return
+    const atLeftEdge = activeIndex === 0 && dx > 0
+    const atRightEdge = activeIndex === effectivePages.length - 1 && dx < 0
+    setSwipeOffsetX(atLeftEdge || atRightEdge ? dx * 0.35 : dx)
+  }
+
+  const finishSwipe = (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean): void => {
+    const s = swipeRef.current
+    if (!s || e.pointerId !== s.pointerId) return
+    swipeRef.current = null
+    if (s.locked === 'horizontal') {
+      const dx = e.clientX - s.startX
+      suppressClickRef.current = true
+      requestAnimationFrame(() => {
+        suppressClickRef.current = false
+      })
+      if (!cancelled) {
+        if (dx <= -60 && activeIndex < effectivePages.length - 1) {
+          setActiveHomePageId(effectivePages[activeIndex + 1]!.id)
+        } else if (dx >= 60 && activeIndex > 0) {
+          setActiveHomePageId(effectivePages[activeIndex - 1]!.id)
+        }
+      }
+    }
+    setSwipeOffsetX(0)
+  }
+
+  const editingPageIndex = editingPageId ? effectivePages.findIndex((p) => p.id === editingPageId) : -1
+  const editingPage = editingPageIndex >= 0 ? effectivePages[editingPageIndex]! : null
+
   return (
     <div className="relative flex h-full flex-col px-6 pb-6">
-      {/* in edit mode the grid shrinks to keep the bottom row clear of the floating chrome bar */}
-      <div ref={containerRef} className={`relative min-h-0 flex-1 ${editing ? 'mb-24' : ''}`} data-home-grid>
+      {/* Keep containerRef mounted across page switches so ResizeObserver never resets cellW */}
+      <div
+        ref={containerRef}
+        className={`relative min-h-0 flex-1 ${editing && !showPageBar ? 'mb-24' : ''}`}
+        data-home-grid
+        data-home-page-id={activePage.id}
+        style={{
+          touchAction: editing ? 'none' : 'pan-y',
+          transform: swipeOffsetX ? `translateX(${swipeOffsetX}px)` : undefined,
+          transition: swipeOffsetX === 0 ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'
+        }}
+        onPointerDown={handleSwipeDown}
+        onPointerMove={handleSwipeMove}
+        onPointerUp={(e) => finishSwipe(e, false)}
+        onPointerCancel={(e) => finishSwipe(e, true)}
+        onClickCapture={(e) => {
+          if (suppressClickRef.current) {
+            e.preventDefault()
+            e.stopPropagation()
+            suppressClickRef.current = false
+          }
+        }}
+      >
         {/* nothing renders until settings load (the fallback default layout must
             never be mistaken for the user's) and the grid is measured */}
         {settings != null &&
@@ -226,7 +343,7 @@ export function HomeView() {
                 type="button"
                 aria-label={`Remove ${meta.label}`}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => setDraft(effective.filter((t) => t.id !== tile.id))}
+                onClick={() => updateActiveTiles(effective.filter((t) => t.id !== tile.id))}
                 className="pressable absolute top-1.5 right-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-ink/80 text-paper"
               >
                 <XIcon size={18} />
@@ -257,11 +374,64 @@ export function HomeView() {
 
         {settings && effective.length === 0 && !editing && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-            <div className="font-display text-3xl text-ink-faint">Your home screen is empty</div>
+            <div className="font-display text-3xl text-ink-faint">
+              {effectivePages.length > 1 ? `${activePage.name} is empty` : 'Your home screen is empty'}
+            </div>
             <BigButton onClick={enterEdit}>Customize</BigButton>
           </div>
         )}
       </div>
+
+      {/* Option 1: Bottom Named Pill Bar (hidden when only 1 page in view mode) */}
+      {showPageBar && (
+        <div className={`mt-3 flex shrink-0 justify-center ${editing ? 'mb-20' : ''}`}>
+          <nav
+            aria-label="Home screen pages"
+            data-home-page-bar
+            className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-line/70 bg-paper-deep/85 p-1.5 shadow-card backdrop-blur-md"
+          >
+            {effectivePages.map((page) => {
+              const isActive = page.id === activePage.id
+              return (
+                <button
+                  key={page.id}
+                  type="button"
+                  data-home-page-pill={page.id}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => {
+                    if (editing && isActive) {
+                      setEditingPageId(page.id)
+                    } else {
+                      setActiveHomePageId(page.id)
+                    }
+                  }}
+                  className={`pressable flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-bold whitespace-nowrap transition-all ${
+                    isActive
+                      ? 'bg-card text-ink shadow-card'
+                      : 'text-ink-soft hover:bg-card/50 hover:text-ink'
+                  }`}
+                >
+                  {isActive && <span className="h-2 w-2 shrink-0 rounded-full bg-ember" aria-hidden="true" />}
+                  <span>{page.name}</span>
+                  {editing && isActive && (
+                    <PencilIcon size={14} className="shrink-0 text-ink-faint" aria-hidden="true" />
+                  )}
+                </button>
+              )
+            })}
+            {editing && effectivePages.length < MAX_HOME_PAGES && (
+              <button
+                type="button"
+                aria-label="Add page"
+                onClick={() => setCreatePageOpen(true)}
+                className="pressable flex min-h-10 shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-bold text-ember-deep hover:bg-card/60"
+              >
+                <PlusIcon size={16} />
+              </button>
+            )}
+          </nav>
+        </div>
+      )}
 
       {!editing ? (
         <button
@@ -299,7 +469,7 @@ export function HomeView() {
         open={addOpen}
         layout={effective}
         onClose={() => setAddOpen(false)}
-        onAdd={(tile) => setDraft([...effective, tile])}
+        onAdd={(tile) => updateActiveTiles([...effective, tile])}
       />
 
       <HomeBackgroundSheet open={bgOpen} onClose={() => setBgOpen(false)} />
@@ -308,9 +478,9 @@ export function HomeView() {
         tile={colorTileId ? effective.find((t) => t.id === colorTileId) ?? null : null}
         onClose={() => setColorTileId(null)}
         onPick={(color) => {
-          if (!colorTileId || !draft) return
-          setDraft(
-            draft.map((t) => {
+          if (!colorTileId || !draftPages) return
+          updateActiveTiles(
+            effective.map((t) => {
               if (t.id !== colorTileId) return t
               const nextConfig = { ...(t.config ?? {}) }
               if (color) nextConfig.color = color
@@ -322,6 +492,51 @@ export function HomeView() {
             })
           )
           setColorTileId(null)
+        }}
+      />
+
+      <PageEditorSheet
+        mode="create"
+        open={createPageOpen}
+        onClose={() => setCreatePageOpen(false)}
+        onCreate={(name) => {
+          const newPage: HomePage = { id: uuidv7(), name, tiles: [] }
+          setDraftPages((prev) => (prev ? [...prev, newPage] : [newPage]))
+          setActiveHomePageId(newPage.id)
+          setCreatePageOpen(false)
+        }}
+      />
+
+      <PageEditorSheet
+        mode="edit"
+        open={editingPage !== null}
+        page={editingPage}
+        pageIndex={editingPageIndex}
+        totalPages={effectivePages.length}
+        onClose={() => setEditingPageId(null)}
+        onRename={(name) => {
+          if (!editingPage) return
+          setDraftPages((prev) =>
+            prev ? prev.map((p) => (p.id === editingPage.id ? { ...p, name } : p)) : prev
+          )
+          setEditingPageId(null)
+        }}
+        onMove={(delta) => {
+          if (!editingPage) return
+          setDraftPages((prev) => {
+            if (!prev) return prev
+            const idx = prev.findIndex((p) => p.id === editingPage.id)
+            return idx >= 0 ? reorderPages(prev, idx, delta) : prev
+          })
+        }}
+        onDelete={() => {
+          if (!editingPage || !draftPages || draftPages.length <= 1) return
+          const idx = draftPages.findIndex((p) => p.id === editingPage.id)
+          const remaining = draftPages.filter((p) => p.id !== editingPage.id)
+          const nextActive = remaining[Math.max(0, idx - 1)] ?? remaining[0]!
+          setDraftPages(remaining)
+          setActiveHomePageId(nextActive.id)
+          setEditingPageId(null)
         }}
       />
 
@@ -337,7 +552,7 @@ export function HomeView() {
               onSuccess: (res) => {
                 if (res.valid) {
                   setPinPrompt(false)
-                  setDraft(layout.map((t) => ({ ...t })))
+                  setDraftPages(clonePages())
                 } else {
                   setPinError('Wrong PIN — try again')
                 }
@@ -412,6 +627,111 @@ function TileColorSheet({
             className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent"
           />
         </label>
+      </div>
+    </Sheet>
+  )
+}
+
+function PageEditorSheet(
+  props:
+    | {
+        mode: 'create'
+        open: boolean
+        onClose: () => void
+        onCreate: (name: string) => void
+      }
+    | {
+        mode: 'edit'
+        open: boolean
+        page: HomePage | null
+        pageIndex: number
+        totalPages: number
+        onClose: () => void
+        onRename: (name: string) => void
+        onMove: (delta: -1 | 1) => void
+        onDelete: () => void
+      }
+) {
+  const [name, setName] = useState('')
+
+  useEffect(() => {
+    if (!props.open) return
+    if (props.mode === 'create') {
+      setName('')
+    } else {
+      setName(props.page?.name ?? '')
+    }
+  }, [props.open, props.mode, props.mode === 'edit' ? props.page?.id : null, props.mode === 'edit' ? props.page?.name : null])
+
+  const trimmed = name.trim()
+
+  const handleSubmit = (): void => {
+    if (!trimmed) return
+    if (props.mode === 'create') props.onCreate(trimmed)
+    else props.onRename(trimmed)
+  }
+
+  return (
+    <Sheet
+      open={props.open}
+      onClose={props.onClose}
+      title={props.mode === 'create' ? 'New home page' : `Edit "${props.page?.name ?? 'Page'}"`}
+    >
+      <div className="flex flex-col gap-5 pb-3">
+        <div>
+          <FieldLabel>Page name</FieldLabel>
+          <OskInput
+            value={name}
+            onChange={(v) => setName(v.slice(0, HOME_PAGE_NAME_MAX))}
+            placeholder="e.g. Gospel, Family, Kitchen"
+          />
+        </div>
+
+        {props.mode === 'edit' && props.totalPages > 1 && (
+          <div>
+            <FieldLabel>Order</FieldLabel>
+            <div className="grid grid-cols-2 gap-2.5">
+              <BigButton
+                variant="ghost"
+                disabled={props.pageIndex <= 0}
+                onClick={() => props.onMove(-1)}
+              >
+                <span className="flex items-center justify-center gap-1.5">
+                  <ChevronLeftIcon size={18} /> Move left
+                </span>
+              </BigButton>
+              <BigButton
+                variant="ghost"
+                disabled={props.pageIndex >= props.totalPages - 1}
+                onClick={() => props.onMove(1)}
+              >
+                <span className="flex items-center justify-center gap-1.5">
+                  Move right <ChevronRightIcon size={18} />
+                </span>
+              </BigButton>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-4">
+          {props.mode === 'edit' && props.totalPages > 1 ? (
+            <BigButton variant="danger" onClick={props.onDelete}>
+              <span className="flex items-center gap-1.5">
+                <TrashIcon size={18} /> Delete page
+              </span>
+            </BigButton>
+          ) : (
+            <div />
+          )}
+          <div className="flex items-center gap-2">
+            <BigButton variant="ghost" onClick={props.onClose}>
+              Cancel
+            </BigButton>
+            <BigButton disabled={trimmed.length === 0} onClick={handleSubmit}>
+              {props.mode === 'create' ? 'Create page' : 'Save name'}
+            </BigButton>
+          </div>
+        </div>
       </div>
     </Sheet>
   )

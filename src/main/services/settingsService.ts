@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import { settings } from '../db/schema'
 import { DEFAULT_SETTINGS, type AppSettings } from '@shared/types'
+import { DEFAULT_HOME_PAGE_ID, DEFAULT_HOME_PAGE_NAME } from '@shared/home'
 
 export function createSettingsService(db: AppDb) {
   function getAll(): AppSettings {
@@ -18,6 +19,15 @@ export function createSettingsService(db: AppDb) {
       }
     }
     const merged = { ...DEFAULT_SETTINGS, ...stored } as AppSettings
+    if (!('homePages' in stored) && Array.isArray(stored.homeLayout)) {
+      merged.homePages = [
+        {
+          id: DEFAULT_HOME_PAGE_ID,
+          name: DEFAULT_HOME_PAGE_NAME,
+          tiles: stored.homeLayout as AppSettings['homeLayout']
+        }
+      ]
+    }
     merged.visibleTabs = {
       ...DEFAULT_SETTINGS.visibleTabs,
       ...(typeof stored.visibleTabs === 'object' && stored.visibleTabs !== null

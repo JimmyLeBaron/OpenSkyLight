@@ -60,7 +60,7 @@ export function AddTileSheet({
     const spot =
       findFreeSpot(layout, spec.defaultW, spec.defaultH) ?? findFreeSpot(layout, spec.minW, spec.minH)
     if (!spot) {
-      pushToast('No room on the grid — remove or shrink a tile first')
+      pushToast('No room on this page — remove/shrink a tile or add a new page')
       return
     }
     const fitsDefault = findFreeSpot(layout, spec.defaultW, spec.defaultH) !== null

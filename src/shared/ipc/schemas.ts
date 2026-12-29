@@ -122,6 +122,12 @@ const homeTileSchema = z.object({
     .optional()
 })
 
+const homePageSchema = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(32),
+  tiles: z.array(homeTileSchema).max(24)
+})
+
 export const rssFeedSchema = z.object({ feedId: z.string().min(1).max(40) })
 
 export const cameraAddSchema = z.object({
@@ -144,6 +150,7 @@ export const settingsPatchSchema = z.object({
         .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'goals', 'lists', 'recipes'])
         .optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
+      homePages: z.array(homePageSchema).min(1).max(8).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
       temperatureUnit: z.enum(['f', 'c']).optional(),
       theme: z.enum(['light', 'dark', 'auto']).optional(),

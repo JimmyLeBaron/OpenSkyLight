@@ -51,4 +51,23 @@ describe('homeTheme and home redesign layout rules', () => {
       settingsPatchSchema.safeParse({ patch: { homeBackground: { kind: 'solid', color: 'nope' } } }).success
     ).toBe(false)
   })
+
+  it('validates homePages constraints in settingsPatchSchema', () => {
+    const onePage = { id: 'p1', name: 'Home', tiles: [] }
+    expect(settingsPatchSchema.safeParse({ patch: { homePages: [onePage] } }).success).toBe(true)
+    expect(
+      settingsPatchSchema.safeParse({
+        patch: { homePages: Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, tiles: [] })) }
+      }).success
+    ).toBe(true)
+    expect(settingsPatchSchema.safeParse({ patch: { homePages: [] } }).success).toBe(false)
+    expect(
+      settingsPatchSchema.safeParse({
+        patch: { homePages: Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, tiles: [] })) }
+      }).success
+    ).toBe(false)
+    expect(
+      settingsPatchSchema.safeParse({ patch: { homePages: [{ id: 'p1', name: '   ', tiles: [] }] } }).success
+    ).toBe(false)
+  })
 })

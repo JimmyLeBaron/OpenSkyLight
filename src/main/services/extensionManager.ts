@@ -557,6 +557,17 @@ export function createExtensionManager(deps: {
         settingsPatch.homeLayout = nextLayout
       }
     }
+    if (Array.isArray(current.homePages)) {
+      let pagesChanged = false
+      const nextPages = current.homePages.map((page) => {
+        const nextTiles = page.tiles.filter((tile) => parseExtensionTileType(tile.type)?.extensionId !== id)
+        if (nextTiles.length !== page.tiles.length) pagesChanged = true
+        return nextTiles.length !== page.tiles.length ? { ...page, tiles: nextTiles } : page
+      })
+      if (pagesChanged) {
+        settingsPatch.homePages = nextPages
+      }
+    }
     if (current.extensionNavTabs && typeof current.extensionNavTabs === 'object') {
       const nextNavTabs: Record<string, boolean> = {}
       let changedNavTabs = false

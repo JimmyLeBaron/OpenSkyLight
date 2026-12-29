@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest'
 import {
   canPlace,
   DEFAULT_HOME_LAYOUT,
+  DEFAULT_HOME_PAGE_ID,
+  DEFAULT_HOME_PAGE_NAME,
   findFreeSpot,
   getTileSpec,
   HOME_COLS,
   HOME_ROWS,
   inBounds,
+  MAX_HOME_PAGES,
   rectsOverlap,
+  reorderPages,
   sanitizeLayout,
+  sanitizePages,
   TILE_SPECS
 } from '../../src/shared/home'
-import type { HomeTile } from '../../src/shared/types'
+import type { HomePage, HomeTile } from '../../src/shared/types'
 
 describe('rectsOverlap / inBounds', () => {
   it('edge-touching rects do not overlap', () => {
@@ -156,5 +161,41 @@ describe('DEFAULT_HOME_LAYOUT invariants', () => {
   it('covers the grid completely (72 cells)', () => {
     const area = DEFAULT_HOME_LAYOUT.reduce((acc, t) => acc + t.w * t.h, 0)
     expect(area).toBe(HOME_COLS * HOME_ROWS)
+  })
+})
+
+describe('sanitizePages / reorderPages', () => {
+  it('migrates legacy single-page homeLayout when homePages is missing', () => {
+    const custom: HomeTile[] = [{ id: 'c1', type: 'clock', x: 0, y: 0, w: 2, h: 2 }]
+    const pages = sanitizePages(undefined, custom)
+    expect(pages).toEqual([{ id: DEFAULT_HOME_PAGE_ID, name: DEFAULT_HOME_PAGE_NAME, tiles: custom }])
+  })
+
+  it('preserves empty pages, trims names, dedupes ids, and enforces MAX_HOME_PAGES', () => {
+    const raw = [
+      { id: 'p1', name: '  Dashboard  ', tiles: [] },
+      { id: 'p1', name: 'Duplicate ID', tiles: [] },
+      { id: 'p2', name: 'A'.repeat(60), tiles: [{ id: 't1', type: 'clock', x: 0, y: 0, w: 2, h: 2 }] },
+      { id: 'p3', name: '   ', tiles: 'invalid' },
+      ...Array.from({ length: 10 }, (_, i) => ({ id: `extra-${i}`, name: `Extra ${i}`, tiles: [] }))
+    ]
+    const pages = sanitizePages(raw)
+    expect(pages).toHaveLength(MAX_HOME_PAGES)
+    expect(pages[0]).toEqual({ id: 'p1', name: 'Dashboard', tiles: [] })
+    expect(pages[1]?.name).toHaveLength(32)
+    expect(pages[1]?.tiles).toHaveLength(1)
+    expect(pages[2]).toEqual({ id: 'p3', name: 'Page 3', tiles: [] })
+  })
+
+  it('reorders pages cleanly and no-ops at boundaries', () => {
+    const pages: HomePage[] = [
+      { id: 'a', name: 'A', tiles: [] },
+      { id: 'b', name: 'B', tiles: [] },
+      { id: 'c', name: 'C', tiles: [] }
+    ]
+    expect(reorderPages(pages, 0, -1).map((p) => p.id)).toEqual(['a', 'b', 'c'])
+    expect(reorderPages(pages, 2, 1).map((p) => p.id)).toEqual(['a', 'b', 'c'])
+    expect(reorderPages(pages, 1, -1).map((p) => p.id)).toEqual(['b', 'a', 'c'])
+    expect(reorderPages(pages, 1, 1).map((p) => p.id)).toEqual(['a', 'c', 'b'])
   })
 })

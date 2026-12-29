@@ -23,6 +23,7 @@ interface UiState {
   hiddenPeople: string[]
   editor: EditorState
   settingsOpen: boolean
+  activeHomePageId: string | null
 
   setView(view: CalendarViewKind): void
   setFocusedDate(date: string): void
@@ -33,6 +34,7 @@ interface UiState {
   openEdit(occurrence: OccurrenceDto): void
   closeEditor(): void
   setSettingsOpen(open: boolean): void
+  setActiveHomePageId(id: string | null): void
 }
 
 const today = (): string => DateTime.now().setZone(ZONE).toISODate()!
@@ -44,6 +46,7 @@ export const useUi = create<UiState>((set, get) => ({
   hiddenPeople: [],
   editor: { mode: 'closed' },
   settingsOpen: false,
+  activeHomePageId: null,
 
   setView: (view) =>
     set((s) => ({
@@ -73,5 +76,6 @@ export const useUi = create<UiState>((set, get) => ({
   openCreate: (date) => set({ editor: { mode: 'create', date: date ?? get().focusedDate } }),
   openEdit: (occurrence) => set({ editor: { mode: 'edit', occurrence } }),
   closeEditor: () => set({ editor: { mode: 'closed' } }),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen })
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setActiveHomePageId: (activeHomePageId) => set({ activeHomePageId })
 }))

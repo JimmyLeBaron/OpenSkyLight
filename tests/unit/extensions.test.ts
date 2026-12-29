@@ -69,17 +69,22 @@ function makeMemorySettings(
 ): SettingsService {
   const store = new Map<string, string>()
   let homeLayout = initialLayout
+  let homePages: ReturnType<SettingsService['getAll']>['homePages'] = undefined
   let extensionNavTabs = initialExtNavTabs
   return {
     getAll: () =>
-      ({ weekStartsOn: 0, timeFormat: '12h', homeLayout, extensionNavTabs } as ReturnType<SettingsService['getAll']>),
+      ({ weekStartsOn: 0, timeFormat: '12h', homeLayout, homePages, extensionNavTabs } as ReturnType<
+        SettingsService['getAll']
+      >),
     set: (patch) => {
       if (patch.homeLayout) homeLayout = patch.homeLayout
+      if (patch.homePages) homePages = patch.homePages
       if (patch.extensionNavTabs) extensionNavTabs = patch.extensionNavTabs
       return {
         weekStartsOn: 0,
         timeFormat: '12h',
         homeLayout,
+        homePages,
         extensionNavTabs
       } as ReturnType<SettingsService['getAll']>
     },
@@ -264,6 +269,24 @@ describe('extensions framework', () => {
         { id: 't-hello', type: 'ext:hello-ext:card', x: 4, y: 0, w: 3, h: 2 },
         { id: 't-other', type: 'ext:other-ext:widget', x: 7, y: 0, w: 3, h: 2 }
       ],
+      homePages: [
+        {
+          id: 'p1',
+          name: 'Home',
+          tiles: [
+            { id: 't-builtin', type: 'todayEvents', x: 0, y: 0, w: 4, h: 6 },
+            { id: 't-hello', type: 'ext:hello-ext:card', x: 4, y: 0, w: 3, h: 2 }
+          ]
+        },
+        {
+          id: 'p2',
+          name: 'Other',
+          tiles: [
+            { id: 't-hello-2', type: 'ext:hello-ext:card', x: 0, y: 0, w: 3, h: 2 },
+            { id: 't-other', type: 'ext:other-ext:widget', x: 3, y: 0, w: 3, h: 2 }
+          ]
+        }
+      ],
       extensionNavTabs: {
         'ext:hello-ext:home': false,
         'ext:other-ext:main': false
@@ -275,6 +298,7 @@ describe('extensions framework', () => {
     expect(mgr.list()).toHaveLength(0)
     expect(existsSync(dataFile)).toBe(true)
     expect(settings.getAll().homeLayout.map((t) => t.id)).toEqual(['t-builtin', 't-other'])
+    expect(settings.getAll().homePages?.map((p) => p.tiles.map((t) => t.id))).toEqual([['t-builtin'], ['t-other']])
     expect(settings.getAll().extensionNavTabs).toEqual({ 'ext:other-ext:main': false })
     expect(broadcast).toHaveBeenCalledWith('push:dataChanged', { domain: 'settings' })
   })
