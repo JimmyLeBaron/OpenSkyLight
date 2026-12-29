@@ -7,7 +7,7 @@ import { NAV_SHORTCUT_TARGETS } from '@shared/homeTheme'
 import { PRESET_FEEDS } from '@shared/rss'
 import { uuidv7 } from '@shared/uuid'
 import { ipcInvoke } from '../../api/client'
-import { useExtensions, useLists } from '../../api/hooks'
+import { useExtensions, useGoals, useLists } from '../../api/hooks'
 import { useToasts } from '../../stores/toastStore'
 import { BigButton, FieldLabel, Sheet } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
@@ -19,6 +19,7 @@ import {
   HomeIcon,
   ImageIcon,
   SunIcon,
+  TargetIcon,
   XIcon
 } from '../../components/icons'
 import { buildExtensionTileSpecs, TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGroup } from './tileRegistry'
@@ -26,13 +27,14 @@ import { buildExtensionTileSpecs, TILE_APP_GROUPS, TILE_REGISTRY, type TileAppGr
 const GROUP_ICONS: Record<TileAppGroup, typeof CalendarIcon> = {
   calendar: CalendarIcon,
   chores: CheckSquareIcon,
+  goals: TargetIcon,
   kitchen: SunIcon,
   media: ImageIcon,
   navigation: HomeIcon
 }
 
 const TILE_TYPES = Object.keys(TILE_REGISTRY) as BuiltinHomeTileType[]
-type PickerStep = null | 'list' | 'news' | 'camera' | 'navShortcut'
+type PickerStep = null | 'list' | 'news' | 'camera' | 'navShortcut' | 'goalSpotlight'
 
 export function AddTileSheet({
   open,
@@ -46,6 +48,7 @@ export function AddTileSheet({
   onAdd: (tile: HomeTile) => void
 }) {
   const { data: lists = [] } = useLists()
+  const { data: goals = [] } = useGoals({ includeArchived: false })
   const { data: extensions = [] } = useExtensions()
   const extraSpecs = buildExtensionTileSpecs(extensions)
   const pushToast = useToasts((s) => s.push)
@@ -83,7 +86,9 @@ export function AddTileSheet({
           ? 'Which camera?'
           : picker === 'navShortcut'
             ? 'Which screen?'
-            : 'Add a tile'
+            : picker === 'goalSpotlight'
+              ? 'Which goal?'
+              : 'Add a tile'
 
   return (
     <Sheet
@@ -113,6 +118,26 @@ export function AddTileSheet({
         </div>
       ) : picker === 'camera' ? (
         <CameraPicker onPick={(cameraId) => place('camera', { cameraId })} />
+      ) : picker === 'goalSpotlight' ? (
+        <div className="flex flex-col gap-2 pb-2">
+          {goals.length === 0 && (
+            <p className="text-base font-semibold text-ink-faint">Create a goal on the Goals screen first.</p>
+          )}
+          {goals.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => place('goalSpotlight', { goalId: g.id })}
+              className="pressable flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4 text-left"
+            >
+              <span className="h-5 w-5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-bold text-ink">{g.title}</span>
+                <span className="block text-xs font-semibold text-ink-faint capitalize">{g.trackingKind}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       ) : picker === 'navShortcut' ? (
         <div className="grid grid-cols-1 gap-2 pb-2 sm:grid-cols-2">
           {NAV_SHORTCUT_TARGETS.map((item) => (
@@ -194,7 +219,8 @@ export function AddTileSheet({
                             type === 'list' ||
                             type === 'news' ||
                             type === 'camera' ||
-                            type === 'navShortcut'
+                            type === 'navShortcut' ||
+                            type === 'goalSpotlight'
                               ? setPicker(type)
                               : place(type)
                           }

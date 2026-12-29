@@ -30,6 +30,7 @@ describe('visibleTabs settings', () => {
     const { settings } = setup()
     expect(DEFAULT_SETTINGS.visibleTabs).toEqual({
       chores: true,
+      goals: true,
       lists: true,
       recipes: true
     })
@@ -57,6 +58,7 @@ describe('visibleTabs settings', () => {
     const loaded = settings.getAll().visibleTabs
     expect(loaded).toEqual({
       chores: true,
+      goals: true,
       lists: false,
       recipes: true
     })

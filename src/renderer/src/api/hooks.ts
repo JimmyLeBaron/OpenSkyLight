@@ -7,6 +7,8 @@ import type {
   EventCreateInput,
   EventDeleteInput,
   EventUpdateInput,
+  GoalCreateInput,
+  GoalUpdateInput,
   PersonCreateInput,
   PersonUpdateInput,
   AppSettings
@@ -429,6 +431,46 @@ export function useExtensionMutations() {
   }
 }
 
+export function useGoals(opts?: { month?: string; includeArchived?: boolean }) {
+  return useQuery({
+    queryKey: ['goals', opts?.month ?? null, opts?.includeArchived ?? true],
+    queryFn: () => ipcInvoke('goals:list', opts)
+  })
+}
+
+export function useGoalMutations() {
+  const keys = [['goals']]
+  return {
+    create: useInvalidatingMutation((input: GoalCreateInput) => ipcInvoke('goals:create', input), keys),
+    update: useInvalidatingMutation((input: GoalUpdateInput) => ipcInvoke('goals:update', input), keys),
+    remove: useInvalidatingMutation((input: { id: string }) => ipcInvoke('goals:delete', input), keys),
+    toggleStreakDate: useInvalidatingMutation(
+      (input: { goalId: string; date: string }) => ipcInvoke('goals:toggleStreakDate', input),
+      keys
+    ),
+    adjustPeriodCount: useInvalidatingMutation(
+      (input: { goalId: string; delta: 1 | -1; periodKey?: string }) => ipcInvoke('goals:adjustPeriodCount', input),
+      keys
+    ),
+    adjustNumeric: useInvalidatingMutation(
+      (input: { goalId: string; delta?: number; setValue?: number }) => ipcInvoke('goals:adjustNumeric', input),
+      keys
+    ),
+    addMilestone: useInvalidatingMutation(
+      (input: { goalId: string; title: string }) => ipcInvoke('goals:addMilestone', input),
+      keys
+    ),
+    toggleMilestone: useInvalidatingMutation(
+      (input: { milestoneId: string }) => ipcInvoke('goals:toggleMilestone', input),
+      keys
+    ),
+    deleteMilestone: useInvalidatingMutation(
+      (input: { milestoneId: string }) => ipcInvoke('goals:deleteMilestone', input),
+      keys
+    )
+  }
+}
+
 export function useHomeBackgroundPhoto() {
   return useQuery({
     queryKey: ['homeBackgroundPhoto'],
@@ -457,6 +499,7 @@ export function usePushInvalidation(): void {
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
       if (domain === 'settings') void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhoto'] })
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
+      if (domain === 'people') void queryClient.invalidateQueries({ queryKey: ['goals'] })
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots
         void queryClient.invalidateQueries({ queryKey: ['choresDay'] })

@@ -20,6 +20,7 @@ import { createMainWindow } from './window'
 import { createWeatherService } from './services/weatherService'
 import { createAuthService } from './services/authService'
 import { createChoresService } from './services/choresService'
+import { createGoalsService } from './services/goalsService'
 import { createRewardsService } from './services/rewardsService'
 import { createListsService } from './services/listsService'
 import { createMealsService } from './services/mealsService'
@@ -65,6 +66,7 @@ if (!gotLock) {
     const cameraService = createCameraService(settings)
     app.on('will-quit', () => cameraService.shutdown())
     const choresService = createChoresService(db, deviceTz)
+    const goalsService = createGoalsService(db, settings, deviceTz)
     const googleAuth = createGoogleAuth(db, settings)
     const googleSync = createGoogleSync({ db, auth: googleAuth, deviceTz })
     const caldavSync = createCaldavSync({ db, deviceTz })
@@ -130,6 +132,7 @@ if (!gotLock) {
       weather: createWeatherService(settings),
       auth: createAuthService(settings),
       chores: choresService,
+      goals: goalsService,
       rewards: createRewardsService(db, choresService),
       lists: createListsService(db),
       meals: createMealsService(db),

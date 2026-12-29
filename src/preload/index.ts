@@ -12,6 +12,7 @@ const ALLOWED_INVOKE_PREFIXES = [
   'weather:',
   'auth:',
   'chores:',
+  'goals:',
   'stars:',
   'rewards:',
   'lists:',

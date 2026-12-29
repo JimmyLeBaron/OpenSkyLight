@@ -19,6 +19,7 @@ import { DayView } from './features/calendar/DayView'
 import { MonthView } from './features/calendar/MonthView'
 import { AgendaView } from './features/calendar/AgendaView'
 import { ChoresView } from './features/chores/ChoresView'
+import { GoalsView } from './features/goals/GoalsView'
 import { ListsView } from './features/lists/ListsView'
 import { MealieView } from './features/recipes/MealieView'
 import { EventEditor } from './features/calendar/EventEditor'
@@ -95,6 +96,7 @@ export default function App() {
             {view === 'month' && <MonthView />}
             {view === 'agenda' && <AgendaView />}
             {view === 'chores' && <ChoresView />}
+            {view === 'goals' && <GoalsView />}
             {view === 'lists' && <ListsView />}
             {view === 'recipes' && <MealieView />}
             {isExtensionView(view) && <ExtensionPageView view={view} />}
@@ -102,6 +104,7 @@ export default function App() {
         </div>
       </div>
       {view !== 'chores' &&
+        view !== 'goals' &&
         view !== 'lists' &&
         view !== 'home' &&
         view !== 'recipes' &&

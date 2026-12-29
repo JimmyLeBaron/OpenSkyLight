@@ -421,6 +421,7 @@ function DisplaySection({
 
 const COMPANION_NAV_TAB_TOGGLES: { id: OptionalNavTab; label: string; description: string }[] = [
   { id: 'chores', label: 'Chores', description: 'Daily chores and star rewards' },
+  { id: 'goals', label: 'Goals', description: 'Customizable household and personal goals' },
   { id: 'lists', label: 'Lists', description: 'Household shopping and to-do lists' },
   { id: 'recipes', label: 'Recipes', description: 'Quick launcher for Paprika or Mealie' }
 ]

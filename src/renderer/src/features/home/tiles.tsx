@@ -9,6 +9,8 @@ import { ipcInvoke } from '../../api/client'
 import {
   useBalances,
   useChoresDay,
+  useGoalMutations,
+  useGoals,
   useLists,
   useMeals,
   usePeople,
@@ -25,9 +27,19 @@ import { SLOT_META } from '../meals/Meals'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { formatTime, initials, textOn } from '../../lib/format'
 import { occurrenceColor } from '../../lib/colors'
-import { BookOpenIcon, CalendarIcon, CheckIcon, CheckSquareIcon, GearIcon, ListIcon } from '../../components/icons'
+import {
+  BookOpenIcon,
+  CalendarIcon,
+  CheckIcon,
+  CheckSquareIcon,
+  GearIcon,
+  ListIcon,
+  TargetIcon
+} from '../../components/icons'
 import { NAV_SHORTCUT_TARGETS } from '@shared/homeTheme'
 import { useToasts } from '../../stores/toastStore'
+import { subtractDaysIso } from '@shared/goals'
+import { GoalCircleGrid } from '../goals/GoalCircleGrid'
 
 export interface TileProps {
   tile: HomeTile
@@ -587,6 +599,7 @@ export function PhotoTile({ tile }: TileProps) {
 const SHORTCUT_ICONS = {
   calendar: CalendarIcon,
   chores: CheckSquareIcon,
+  goals: TargetIcon,
   lists: ListIcon,
   recipes: BookOpenIcon,
   settings: GearIcon
@@ -646,5 +659,379 @@ export function NavShortcutTile({ tile, compact }: TileProps) {
         {meta.label}
       </span>
     </button>
+  )
+}
+
+function fmtGoalNum(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)))
+}
+
+export function GoalsOverviewTile({ compact }: TileProps) {
+  const setView = useUi((s) => s.setView)
+  const { data: allGoals = [], isPending } = useGoals({ includeArchived: false })
+  const mut = useGoalMutations()
+  const day = today()
+
+  const pinned = allGoals.filter((g) => g.pinned)
+  const shown = pinned.length > 0 ? pinned : allGoals
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setView('goals')}
+        className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
+      >
+        <span
+          className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+          style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+        >
+          Goals
+        </span>
+        <span className="shrink-0 text-xs font-bold tabular-nums text-ink-faint">{shown.length} active</span>
+      </button>
+
+      {isPending ? (
+        <Placeholder>Loading goals…</Placeholder>
+      ) : shown.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setView('goals')}
+          className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/40 p-2 text-center text-sm font-bold text-ink-faint"
+        >
+          Tap to create your first goal
+        </button>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          {shown.map((g) => {
+            if (g.trackingKind === 'streak') {
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => mut.toggleStreakDate.mutate({ goalId: g.id, date: day })}
+                  className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 px-2.5 py-2 text-left"
+                >
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+                    style={{
+                      borderColor: g.color,
+                      backgroundColor: g.completedToday ? g.color : 'transparent'
+                    }}
+                  >
+                    {g.completedToday && <CheckIcon size={14} style={{ color: textOn(g.color) }} />}
+                  </span>
+                  <span className={`min-w-0 flex-1 truncate font-bold text-ink ${compact ? 'text-sm' : 'text-base'}`}>
+                    {g.title}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-xs font-extrabold tabular-nums text-ink-faint">
+                    {g.streak}d{!compact && g.longestStreak > 0 ? ` · Best ${g.longestStreak}d` : ''}
+                  </span>
+                </button>
+              )
+            }
+            if (g.trackingKind === 'periodic') {
+              return (
+                <div
+                  key={g.id}
+                  className="flex shrink-0 items-center gap-2 rounded-xl bg-paper-deep/45 px-2.5 py-2"
+                >
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
+                  <button
+                    type="button"
+                    onClick={() => setView('goals')}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className={`block truncate font-bold text-ink ${compact ? 'text-sm' : 'text-base'}`}>
+                      {g.title}
+                    </span>
+                    <span className="block text-xs font-bold tabular-nums text-ink-faint">
+                      {g.periodCompleted}/{g.periodTarget} this {g.periodKind}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mut.adjustPeriodCount.mutate({ goalId: g.id, delta: 1 })}
+                    className="pressable shrink-0 rounded-full px-3 py-1 text-xs font-extrabold shadow-xs"
+                    style={{ backgroundColor: g.color, color: textOn(g.color) }}
+                  >
+                    +1
+                  </button>
+                </div>
+              )
+            }
+            if (g.trackingKind === 'numeric') {
+              const target = Math.max(0.01, g.targetValue ?? 10)
+              const pct = Math.min(100, Math.round((g.currentValue / target) * 100))
+              const step = g.stepValue || 1
+              return (
+                <div
+                  key={g.id}
+                  className="flex shrink-0 flex-col gap-1.5 rounded-xl bg-paper-deep/45 px-2.5 py-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setView('goals')}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className={`block truncate font-bold text-ink ${compact ? 'text-sm' : 'text-base'}`}>
+                        {g.title}
+                      </span>
+                      <span className="block text-xs font-bold tabular-nums text-ink-faint">
+                        {fmtGoalNum(g.currentValue)}/{fmtGoalNum(target)}
+                        {g.unit ? ` ${g.unit}` : ''} · {pct}%
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mut.adjustNumeric.mutate({ goalId: g.id, delta: step })}
+                      className="pressable shrink-0 rounded-full px-3 py-1 text-xs font-extrabold shadow-xs"
+                      style={{ backgroundColor: g.color, color: textOn(g.color) }}
+                    >
+                      +{fmtGoalNum(step)}
+                    </button>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-paper-deep">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: g.color }} />
+                  </div>
+                </div>
+              )
+            }
+            const done = g.milestones.filter((m) => m.completed).length
+            const total = g.milestones.length
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setView('goals')}
+                className="pressable flex shrink-0 flex-col gap-1.5 rounded-xl bg-paper-deep/45 px-2.5 py-2 text-left"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`min-w-0 flex-1 truncate font-bold text-ink ${compact ? 'text-sm' : 'text-base'}`}>
+                    {g.title}
+                  </span>
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums text-ink-faint">
+                    {done}/{total}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-paper-deep">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: g.color }} />
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function GoalSpotlightTile({ tile, compact }: TileProps) {
+  const setView = useUi((s) => s.setView)
+  const { data: allGoals = [], isPending } = useGoals({ includeArchived: true })
+  const mut = useGoalMutations()
+  const day = today()
+  const goal = allGoals.find((g) => g.id === tile.config?.goalId)
+
+  if (isPending) return <Placeholder>Loading goal…</Placeholder>
+  if (!goal) {
+    return (
+      <button
+        type="button"
+        onClick={() => setView('goals')}
+        className="flex h-full w-full items-center justify-center p-2 text-center text-sm font-bold text-ink-faint"
+      >
+        Goal not found — remove or pick another
+      </button>
+    )
+  }
+
+  const inkOnColor = textOn(goal.color)
+
+  const header = (right?: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => setView('goals')}
+      className="pressable mb-2 flex shrink-0 items-center justify-between gap-2 text-left"
+    >
+      <span
+        className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
+        style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
+      >
+        {goal.title}
+      </span>
+      {right}
+    </button>
+  )
+
+  if (goal.trackingKind === 'periodic') {
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        {header(
+          <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: goal.color }}>
+            {goal.periodCompleted}/{goal.periodTarget}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setView('goals')}
+          className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden py-1"
+        >
+          <GoalCircleGrid
+            target={goal.periodTarget}
+            completed={goal.periodCompleted}
+            color={goal.color}
+            tile
+            centered
+          />
+        </button>
+        <div className="mt-2 flex shrink-0 items-center justify-between gap-2 border-t border-line/70 pt-2">
+          <span className="truncate text-xs font-bold text-ink-faint">
+            This {goal.periodKind}
+          </span>
+          <button
+            type="button"
+            onClick={() => mut.adjustPeriodCount.mutate({ goalId: goal.id, delta: 1 })}
+            className="pressable min-h-9 rounded-full px-4 text-sm font-extrabold shadow-xs"
+            style={{ backgroundColor: goal.color, color: inkOnColor }}
+          >
+            +1
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (goal.trackingKind === 'numeric') {
+    const target = Math.max(0.01, goal.targetValue ?? 10)
+    const pct = Math.min(100, Math.round((goal.currentValue / target) * 100))
+    const step = goal.stepValue || 1
+    return (
+      <div className="flex h-full flex-col justify-between overflow-hidden">
+        {header(
+          <span className="shrink-0 text-xs font-extrabold tabular-nums text-ink-faint">{pct}%</span>
+        )}
+        <div className="flex flex-1 flex-col justify-center gap-2">
+          <div className="flex items-baseline gap-1.5">
+            <span className={`font-display font-semibold tabular-nums ${compact ? 'text-2xl' : 'text-4xl'}`} style={{ color: goal.color }}>
+              {fmtGoalNum(goal.currentValue)}
+            </span>
+            <span className="truncate text-base font-bold tabular-nums text-ink-faint">
+              / {fmtGoalNum(target)}
+              {goal.unit ? ` ${goal.unit}` : ''}
+            </span>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-paper-deep">
+            <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, backgroundColor: goal.color }} />
+          </div>
+        </div>
+        <div className="mt-2 flex shrink-0 items-center gap-2 border-t border-line/70 pt-2">
+          <button
+            type="button"
+            disabled={goal.currentValue <= 0}
+            onClick={() => mut.adjustNumeric.mutate({ goalId: goal.id, delta: -step })}
+            className="pressable min-h-9 flex-1 rounded-full bg-paper-deep text-sm font-extrabold text-ink disabled:opacity-35"
+          >
+            −{fmtGoalNum(step)}
+          </button>
+          <button
+            type="button"
+            onClick={() => mut.adjustNumeric.mutate({ goalId: goal.id, delta: step })}
+            className="pressable min-h-9 flex-[2] rounded-full text-sm font-extrabold shadow-xs"
+            style={{ backgroundColor: goal.color, color: inkOnColor }}
+          >
+            +{fmtGoalNum(step)}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (goal.trackingKind === 'streak') {
+    const logged = new Set(goal.monthDates)
+    const last7 = Array.from({ length: 7 }).map((_, i) => subtractDaysIso(day, 6 - i))
+    return (
+      <div className="flex h-full flex-col justify-between overflow-hidden">
+        {header(
+          <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: goal.color }}>
+            {goal.streak}d
+          </span>
+        )}
+        <div className="flex flex-1 flex-col items-center justify-center gap-3">
+          <div className="flex items-center gap-1.5">
+            {last7.map((d) => {
+              const dt = DateTime.fromISO(d, { zone: ZONE })
+              const done = logged.has(d)
+              return (
+                <div key={d} className="flex flex-col items-center gap-1">
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                      done ? '' : 'border border-line bg-paper-deep/40 text-ink-faint'
+                    }`}
+                    style={done ? { backgroundColor: goal.color, color: inkOnColor } : undefined}
+                  >
+                    {dt.toFormat('ccccc')}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          {goal.longestStreak > 0 && (
+            <span className="text-xs font-bold text-ink-faint tabular-nums">Best {goal.longestStreak}d</span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => mut.toggleStreakDate.mutate({ goalId: goal.id, date: day })}
+          className={`pressable mt-2 min-h-10 shrink-0 rounded-full text-sm font-extrabold ${
+            goal.completedToday ? 'bg-paper-deep text-ink-soft' : 'shadow-xs'
+          }`}
+          style={!goal.completedToday ? { backgroundColor: goal.color, color: inkOnColor } : undefined}
+        >
+          {goal.completedToday ? 'Done today ✓' : 'Check off today'}
+        </button>
+      </div>
+    )
+  }
+
+  // Milestones spotlight
+  const doneCount = goal.milestones.filter((m) => m.completed).length
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      {header(
+        <span className="shrink-0 text-xs font-extrabold tabular-nums text-ink-faint">
+          {doneCount}/{goal.milestones.length}
+        </span>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+        {goal.milestones.length === 0 ? (
+          <Placeholder>No steps yet</Placeholder>
+        ) : (
+          goal.milestones.map((ms) => (
+            <button
+              key={ms.id}
+              type="button"
+              onClick={() => mut.toggleMilestone.mutate({ milestoneId: ms.id })}
+              className="pressable flex shrink-0 items-center gap-2 rounded-xl bg-paper-deep/45 px-2.5 py-1.5 text-left"
+            >
+              <span
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
+                style={{
+                  borderColor: goal.color,
+                  backgroundColor: ms.completed ? goal.color : 'transparent'
+                }}
+              >
+                {ms.completed && <CheckIcon size={11} style={{ color: inkOnColor }} />}
+              </span>
+              <span className={`min-w-0 flex-1 truncate text-sm font-bold ${ms.completed ? 'text-ink-faint line-through' : 'text-ink'}`}>
+                {ms.title}
+              </span>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
   )
 }

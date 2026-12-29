@@ -153,15 +153,17 @@ export type BuiltinCalendarViewKind =
   | 'month'
   | 'agenda'
   | 'chores'
+  | 'goals'
   | 'lists'
   | 'recipes'
 
 export type CalendarViewKind = BuiltinCalendarViewKind | ExtensionViewKind
 
-export type OptionalNavTab = 'chores' | 'lists' | 'recipes'
+export type OptionalNavTab = 'chores' | 'goals' | 'lists' | 'recipes'
 
 export const OPTIONAL_NAV_TABS: readonly OptionalNavTab[] = [
   'chores',
+  'goals',
   'lists',
   'recipes'
 ] as const
@@ -173,6 +175,7 @@ export type NavLayoutMode = 'horizontal' | 'vertical'
 export type NavShortcutTarget =
   | 'calendar'
   | 'chores'
+  | 'goals'
   | 'lists'
   | 'recipes'
   | 'settings'
@@ -202,6 +205,8 @@ export type BuiltinHomeTileType =
   | 'camera'
   | 'timer'
   | 'navShortcut'
+  | 'goalsOverview'
+  | 'goalSpotlight'
 
 export type HomeTileType = BuiltinHomeTileType | ExtensionTileType
 
@@ -212,6 +217,8 @@ export interface HomeTileConfig {
   feedId?: string
   /** 'camera' tiles: which configured camera to stream */
   cameraId?: string
+  /** 'goalSpotlight' tiles: which goal to spotlight */
+  goalId?: string
   /** 'navShortcut' tiles: which screen or modal to open */
   target?: NavShortcutTarget
   /** Optional hex accent color (#RRGGBB) for soft-tinted tile styling */
@@ -400,6 +407,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mealieUrl: '',
   visibleTabs: {
     chores: true,
+    goals: true,
     lists: true,
     recipes: true
   },
@@ -424,3 +432,90 @@ export const PERSON_COLORS = [
 ] as const
 
 export const CALENDAR_COLORS = PERSON_COLORS
+
+export type GoalTrackingKind = 'streak' | 'periodic' | 'numeric' | 'milestones'
+export type GoalPeriodKind = 'week' | 'month'
+
+export interface GoalMilestoneDto {
+  id: string
+  goalId: string
+  title: string
+  completed: boolean
+  completedAt: string | null
+  sortOrder: number
+}
+
+export interface GoalPeriodEntryDto {
+  periodKey: string
+  label: string
+  completedCount: number
+  targetCount: number
+}
+
+export interface GoalDto {
+  id: string
+  title: string
+  description: string | null
+  trackingKind: GoalTrackingKind
+  personIds: string[]
+  /** Live color: single assigned person's color when personIds.length === 1, else stored color */
+  color: string
+  periodKind: GoalPeriodKind | null
+  targetValue: number | null
+  currentValue: number
+  unit: string | null
+  stepValue: number
+  targetDate: string | null
+  pinned: boolean
+  completedAt: string | null
+  archivedAt: string | null
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+  streak: number
+  longestStreak: number
+  completedToday: boolean
+  month: string
+  monthDates: string[]
+  totalLoggedDays: number
+  currentPeriodKey: string | null
+  currentPeriodLabel: string | null
+  periodCompleted: number
+  periodTarget: number
+  periodHistory: GoalPeriodEntryDto[]
+  milestones: GoalMilestoneDto[]
+}
+
+export interface GoalCreateInput {
+  title: string
+  description?: string | null
+  trackingKind: GoalTrackingKind
+  personIds?: string[]
+  color?: string
+  periodKind?: GoalPeriodKind | null
+  targetValue?: number | null
+  currentValue?: number
+  unit?: string | null
+  stepValue?: number
+  targetDate?: string | null
+  pinned?: boolean
+  milestoneTitles?: string[]
+}
+
+export interface GoalUpdateInput {
+  id: string
+  title?: string
+  description?: string | null
+  personIds?: string[]
+  color?: string
+  periodKind?: GoalPeriodKind | null
+  targetValue?: number | null
+  currentValue?: number
+  unit?: string | null
+  stepValue?: number
+  targetDate?: string | null
+  pinned?: boolean
+  completed?: boolean
+  archived?: boolean
+  sortOrder?: number
+}

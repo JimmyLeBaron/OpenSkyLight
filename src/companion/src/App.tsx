@@ -15,12 +15,13 @@ import { useAuthMutations, useAuthStatus } from './api/hooks'
 import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
+import { GoalsPage } from './pages/GoalsPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { PhotosPage } from './pages/PhotosPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { PairScreen } from './pages/PairScreen'
 
-type BuiltinTabId = 'lists' | 'meals' | 'chores' | 'photos' | 'agenda' | 'settings'
+type BuiltinTabId = 'lists' | 'meals' | 'chores' | 'goals' | 'photos' | 'agenda' | 'settings'
 type TabId = BuiltinTabId | `ext:${string}:${string}`
 
 function TabIcon({ id }: { id: TabId }): ReactNode {
@@ -45,6 +46,14 @@ function TabIcon({ id }: { id: TabId }): ReactNode {
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      )
+    case 'goals':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cls}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="5" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
         </svg>
       )
     case 'photos':
@@ -82,6 +91,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'lists', label: 'Lists' },
   { id: 'meals', label: 'Meals' },
   { id: 'chores', label: 'Chores' },
+  { id: 'goals', label: 'Goals' },
   { id: 'photos', label: 'Photos' },
   { id: 'agenda', label: 'Agenda' },
   { id: 'settings', label: 'Settings' }
@@ -130,6 +140,8 @@ export default function App() {
         return visibleTabs.recipes !== false
       case 'chores':
         return visibleTabs.chores !== false
+      case 'goals':
+        return visibleTabs.goals !== false
       case 'photos':
       case 'agenda':
       case 'settings':
@@ -205,6 +217,7 @@ export default function App() {
           {tab === 'lists' && <ListsPage />}
           {tab === 'meals' && <MealsPage />}
           {tab === 'chores' && <ChoresPage />}
+          {tab === 'goals' && <GoalsPage />}
           {tab === 'photos' && <PhotosPage />}
           {tab === 'agenda' && <AgendaPage />}
           {tab === 'settings' && <SettingsPage />}

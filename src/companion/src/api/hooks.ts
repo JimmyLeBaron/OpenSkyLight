@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ChoreCreateInput, ChoreUpdateInput } from '@shared/types'
+import type { ChoreCreateInput, ChoreUpdateInput, GoalCreateInput, GoalUpdateInput } from '@shared/types'
 import { rpc } from './client'
 
 /** Phone tabs get suspended constantly — focus/reconnect refetch is the real
@@ -89,6 +89,47 @@ export function useChoreMutations() {
     ),
     uncomplete: useInvalidatingMutation(
       (input: { choreId: string; personId?: string; date: string }) => rpc('chores:uncomplete', input),
+      keys
+    )
+  }
+}
+
+export function useGoals(opts?: { month?: string; includeArchived?: boolean }) {
+  return useQuery({
+    queryKey: ['goals', opts?.month ?? null, opts?.includeArchived ?? true],
+    queryFn: () => rpc('goals:list', opts),
+    ...LIVE
+  })
+}
+
+export function useGoalMutations() {
+  const keys = [['goals']]
+  return {
+    create: useInvalidatingMutation((input: GoalCreateInput) => rpc('goals:create', input), keys),
+    update: useInvalidatingMutation((input: GoalUpdateInput) => rpc('goals:update', input), keys),
+    remove: useInvalidatingMutation((input: { id: string }) => rpc('goals:delete', input), keys),
+    toggleStreakDate: useInvalidatingMutation(
+      (input: { goalId: string; date: string }) => rpc('goals:toggleStreakDate', input),
+      keys
+    ),
+    adjustPeriodCount: useInvalidatingMutation(
+      (input: { goalId: string; delta: 1 | -1; periodKey?: string }) => rpc('goals:adjustPeriodCount', input),
+      keys
+    ),
+    adjustNumeric: useInvalidatingMutation(
+      (input: { goalId: string; delta?: number; setValue?: number }) => rpc('goals:adjustNumeric', input),
+      keys
+    ),
+    addMilestone: useInvalidatingMutation(
+      (input: { goalId: string; title: string }) => rpc('goals:addMilestone', input),
+      keys
+    ),
+    toggleMilestone: useInvalidatingMutation(
+      (input: { milestoneId: string }) => rpc('goals:toggleMilestone', input),
+      keys
+    ),
+    deleteMilestone: useInvalidatingMutation(
+      (input: { milestoneId: string }) => rpc('goals:deleteMilestone', input),
       keys
     )
   }

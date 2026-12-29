@@ -12,6 +12,8 @@ import {
   TimerTile,
   ChoresProgressTile,
   ClockTile,
+  GoalSpotlightTile,
+  GoalsOverviewTile,
   ListTile,
   MealsTile,
   NavShortcutTile,
@@ -27,6 +29,7 @@ import {
 export type TileAppGroup =
   | 'calendar'
   | 'chores'
+  | 'goals'
   | 'kitchen'
   | 'media'
   | 'navigation'
@@ -40,6 +43,7 @@ export interface TileAppGroupMeta {
 export const TILE_APP_GROUPS: readonly TileAppGroupMeta[] = [
   { id: 'calendar', label: 'Calendar', subtitle: 'Daily schedule and upcoming week' },
   { id: 'chores', label: 'Chores & Lists', subtitle: 'Chores, star balances, and lists' },
+  { id: 'goals', label: 'Goals', subtitle: 'Goal overview and single-goal spotlights' },
   { id: 'kitchen', label: 'Meals & Kitchen', subtitle: 'Meal plan and countdown timers' },
   { id: 'media', label: 'Media & Smart Home', subtitle: 'Photos, news, and cameras' },
   { id: 'navigation', label: 'Navigation & Utilities', subtitle: 'App shortcuts, weather, and clock' }
@@ -143,6 +147,22 @@ export const TILE_REGISTRY: Record<BuiltinHomeTileType, TileMeta> = {
     description: 'Big navigation button to jump to any screen',
     group: 'navigation',
     component: NavShortcutTile,
+    interactive: true
+  },
+  goalsOverview: {
+    label: 'Goals overview',
+    description: 'Pinned goals with quick check-off & progress',
+    group: 'goals',
+    component: GoalsOverviewTile,
+    navTarget: 'goals',
+    interactive: true
+  },
+  goalSpotlight: {
+    label: 'Single goal',
+    description: 'Spotlight one specific goal on Home',
+    group: 'goals',
+    component: GoalSpotlightTile,
+    navTarget: 'goals',
     interactive: true
   }
 }

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, blob, index, primaryKey } from 'drizzle-orm/sqlite-core'
 
 /** All timestamps are UTC ISO-8601 strings; calendar dates are YYYY-MM-DD; booleans are 0/1 ints. */
 
@@ -223,3 +223,69 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull() // JSON
 })
+
+export const goals = sqliteTable('goals', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description'),
+  trackingKind: text('tracking_kind', { enum: ['streak', 'periodic', 'numeric', 'milestones'] }).notNull(),
+  color: text('color').notNull().default('#12A594'),
+  periodKind: text('period_kind', { enum: ['week', 'month'] }),
+  targetValue: real('target_value'),
+  currentValue: real('current_value').notNull().default(0),
+  unit: text('unit'),
+  stepValue: real('step_value').notNull().default(1),
+  targetDate: text('target_date'),
+  pinned: integer('pinned', { mode: 'boolean' }).notNull().default(true),
+  completedAt: text('completed_at'),
+  archivedAt: text('archived_at'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at')
+})
+
+export const goalPeople = sqliteTable(
+  'goal_people',
+  {
+    goalId: text('goal_id').notNull().references(() => goals.id, { onDelete: 'cascade' }),
+    personId: text('person_id').notNull().references(() => people.id, { onDelete: 'cascade' })
+  },
+  (t) => [primaryKey({ columns: [t.goalId, t.personId] }), index('idx_goal_people_person').on(t.personId)]
+)
+
+export const goalStreakLogs = sqliteTable(
+  'goal_streak_logs',
+  {
+    goalId: text('goal_id').notNull().references(() => goals.id, { onDelete: 'cascade' }),
+    dateIso: text('date_iso').notNull(),
+    completedAt: text('completed_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.goalId, t.dateIso] }), index('idx_goal_streak_logs_date').on(t.dateIso)]
+)
+
+export const goalPeriodLogs = sqliteTable(
+  'goal_period_logs',
+  {
+    goalId: text('goal_id').notNull().references(() => goals.id, { onDelete: 'cascade' }),
+    periodKey: text('period_key').notNull(),
+    completedCount: integer('completed_count').notNull().default(0),
+    targetCount: integer('target_count').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.goalId, t.periodKey] })]
+)
+
+export const goalMilestones = sqliteTable(
+  'goal_milestones',
+  {
+    id: text('id').primaryKey(),
+    goalId: text('goal_id').notNull().references(() => goals.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    completed: integer('completed', { mode: 'boolean' }).notNull().default(false),
+    completedAt: text('completed_at'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: text('created_at').notNull()
+  },
+  (t) => [index('idx_goal_milestones_goal').on(t.goalId)]
+)

@@ -34,7 +34,9 @@ export const TILE_SPECS: Record<BuiltinHomeTileType, TileSpec> = {
   news: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['feedId', 'color'] },
   camera: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: true, configKeys: ['cameraId', 'color'] },
   timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
-  navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] }
+  navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] },
+  goalsOverview: { minW: 2, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
+  goalSpotlight: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: true, configKeys: ['goalId', 'color'] }
 }
 
 const DEFAULT_EXTENSION_TILE_SPEC: TileSpec = {
@@ -143,7 +145,7 @@ export function sanitizeLayout(raw: unknown, extraSpecs?: Record<string, TileSpe
         if (key === 'color' && !/^#[0-9a-fA-F]{6}$/.test(value)) continue
         if (
           key === 'target' &&
-          !['calendar', 'chores', 'lists', 'recipes', 'settings'].includes(value)
+          !['calendar', 'chores', 'goals', 'lists', 'recipes', 'settings'].includes(value)
         ) {
           continue
         }

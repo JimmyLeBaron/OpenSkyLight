@@ -96,7 +96,9 @@ const builtinTileTypeSchema = z.enum([
   'news',
   'camera',
   'timer',
-  'navShortcut'
+  'navShortcut',
+  'goalsOverview',
+  'goalSpotlight'
 ])
 
 const homeTileSchema = z.object({
@@ -113,7 +115,8 @@ const homeTileSchema = z.object({
       listId: z.string().min(1).max(200).optional(),
       feedId: z.string().min(1).max(200).optional(),
       cameraId: z.string().min(1).max(200).optional(),
-      target: z.enum(['calendar', 'chores', 'lists', 'recipes', 'settings']).optional(),
+      goalId: z.string().min(1).max(200).optional(),
+      target: z.enum(['calendar', 'chores', 'goals', 'lists', 'recipes', 'settings']).optional(),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
     })
     .optional()
@@ -138,7 +141,7 @@ export const settingsPatchSchema = z.object({
     .object({
       weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
       defaultView: z
-        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'lists', 'recipes'])
+        .enum(['home', 'day', 'week', 'month', 'agenda', 'chores', 'goals', 'lists', 'recipes'])
         .optional(),
       homeLayout: z.array(homeTileSchema).max(24).optional(),
       timeFormat: z.enum(['12h', '24h']).optional(),
@@ -155,6 +158,7 @@ export const settingsPatchSchema = z.object({
       visibleTabs: z
         .object({
           chores: z.boolean(),
+          goals: z.boolean(),
           lists: z.boolean(),
           recipes: z.boolean()
         })
@@ -354,4 +358,76 @@ export const extensionInvokeSchema = z.object({
   extensionId,
   method: z.string().trim().min(1).max(80),
   payload: z.unknown().optional()
+})
+
+const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'invalid month')
+const goalTrackingKind = z.enum(['streak', 'periodic', 'numeric', 'milestones'])
+const goalPeriodKind = z.enum(['week', 'month'])
+
+export const goalsListSchema = z
+  .object({
+    month: yearMonth.optional(),
+    includeArchived: z.boolean().optional()
+  })
+  .optional()
+  .nullable()
+
+export const goalCreateSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  description: z.string().trim().max(400).nullish(),
+  trackingKind: goalTrackingKind,
+  personIds: z.array(id).max(20).optional(),
+  color: hexColor.optional(),
+  periodKind: goalPeriodKind.nullish(),
+  targetValue: z.number().finite().positive().max(1_000_000).nullish(),
+  currentValue: z.number().finite().min(0).max(1_000_000).optional(),
+  unit: z.string().trim().max(40).nullish(),
+  stepValue: z.number().finite().positive().max(100_000).optional(),
+  targetDate: isoDate.nullish(),
+  pinned: z.boolean().optional(),
+  milestoneTitles: z.array(z.string().trim().min(1).max(160)).max(50).optional()
+})
+
+export const goalUpdateSchema = z.object({
+  id,
+  title: z.string().trim().min(1).max(100).optional(),
+  description: z.string().trim().max(400).nullable().optional(),
+  personIds: z.array(id).max(20).optional(),
+  color: hexColor.optional(),
+  periodKind: goalPeriodKind.nullable().optional(),
+  targetValue: z.number().finite().positive().max(1_000_000).nullable().optional(),
+  currentValue: z.number().finite().min(0).max(1_000_000).optional(),
+  unit: z.string().trim().max(40).nullable().optional(),
+  stepValue: z.number().finite().positive().max(100_000).optional(),
+  targetDate: isoDate.nullable().optional(),
+  pinned: z.boolean().optional(),
+  completed: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  sortOrder: z.number().int().optional()
+})
+
+export const goalToggleStreakDateSchema = z.object({
+  goalId: id,
+  date: isoDate
+})
+
+export const goalAdjustPeriodSchema = z.object({
+  goalId: id,
+  delta: z.union([z.literal(1), z.literal(-1)]),
+  periodKey: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).optional()
+})
+
+export const goalAdjustNumericSchema = z.object({
+  goalId: id,
+  delta: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
+  setValue: z.number().finite().min(0).max(1_000_000).optional()
+})
+
+export const goalAddMilestoneSchema = z.object({
+  goalId: id,
+  title: z.string().trim().min(1).max(160)
+})
+
+export const goalMilestoneIdSchema = z.object({
+  milestoneId: id
 })

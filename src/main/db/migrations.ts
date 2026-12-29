@@ -323,6 +323,64 @@ const MIGRATIONS: string[] = [
   ALTER TABLE chore_completions_new RENAME TO chore_completions;
   CREATE INDEX idx_completions_chore_person_date ON chore_completions(chore_id, person_id, due_date);
   CREATE INDEX idx_completions_date ON chore_completions(due_date);
+  `,
+  // 007 — Universal customizable Goals (streak, periodic, numeric, milestones)
+  `
+  CREATE TABLE goals (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT,
+    tracking_kind TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#12A594',
+    period_kind TEXT,
+    target_value REAL,
+    current_value REAL NOT NULL DEFAULT 0,
+    unit TEXT,
+    step_value REAL NOT NULL DEFAULT 1,
+    target_date TEXT,
+    pinned INTEGER NOT NULL DEFAULT 1,
+    completed_at TEXT,
+    archived_at TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+
+  CREATE TABLE goal_people (
+    goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    PRIMARY KEY (goal_id, person_id)
+  );
+  CREATE INDEX idx_goal_people_person ON goal_people(person_id);
+
+  CREATE TABLE goal_streak_logs (
+    goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    date_iso TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (goal_id, date_iso)
+  );
+  CREATE INDEX idx_goal_streak_logs_date ON goal_streak_logs(date_iso);
+
+  CREATE TABLE goal_period_logs (
+    goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    period_key TEXT NOT NULL,
+    completed_count INTEGER NOT NULL DEFAULT 0,
+    target_count INTEGER NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (goal_id, period_key)
+  );
+
+  CREATE TABLE goal_milestones (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_goal_milestones_goal ON goal_milestones(goal_id);
   `
 ]
 

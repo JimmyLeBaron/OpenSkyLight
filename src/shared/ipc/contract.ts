@@ -13,6 +13,9 @@ import type {
   EventDeleteInput,
   EventDto,
   EventUpdateInput,
+  GoalCreateInput,
+  GoalDto,
+  GoalUpdateInput,
   ListDto,
   ListItemDto,
   ListKind,
@@ -237,6 +240,17 @@ export type IpcContract = {
   'homeBg:upload': { req: { dataUrl: string }; res: HomeBackgroundPhotoDto }
   'homeBg:clear': { req: void; res: void }
 
+  'goals:list': { req: { month?: string; includeArchived?: boolean } | void; res: GoalDto[] }
+  'goals:create': { req: GoalCreateInput; res: GoalDto }
+  'goals:update': { req: GoalUpdateInput; res: GoalDto }
+  'goals:delete': { req: { id: string }; res: void }
+  'goals:toggleStreakDate': { req: { goalId: string; date: string }; res: GoalDto }
+  'goals:adjustPeriodCount': { req: { goalId: string; delta: 1 | -1; periodKey?: string }; res: GoalDto }
+  'goals:adjustNumeric': { req: { goalId: string; delta?: number; setValue?: number }; res: GoalDto }
+  'goals:addMilestone': { req: { goalId: string; title: string }; res: GoalDto }
+  'goals:toggleMilestone': { req: { milestoneId: string }; res: GoalDto }
+  'goals:deleteMilestone': { req: { milestoneId: string }; res: GoalDto }
+
   'sync:now': { req: void; res: void }
   'sync:getStatus': {
     req: void
@@ -272,6 +286,7 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'weather:',
   'auth:',
   'chores:',
+  'goals:',
   'stars:',
   'rewards:',
   'lists:',

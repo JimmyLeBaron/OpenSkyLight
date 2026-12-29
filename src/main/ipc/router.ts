@@ -19,6 +19,7 @@ import type { SyncManager } from '../sync/scheduler'
 import type { WeatherService } from '../services/weatherService'
 import type { AuthService } from '../services/authService'
 import type { ChoresService } from '../services/choresService'
+import type { GoalsService } from '../services/goalsService'
 import type { RewardsService } from '../services/rewardsService'
 import type { ListsService } from '../services/listsService'
 import type { MealsService } from '../services/mealsService'
@@ -46,6 +47,7 @@ export interface Services {
   weather: WeatherService
   auth: AuthService
   chores: ChoresService
+  goals: GoalsService
   rewards: RewardsService
   lists: ListsService
   meals: MealsService
@@ -113,6 +115,7 @@ type MutationDomain =
   | 'lists'
   | 'meals'
   | 'chores'
+  | 'goals'
 const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'settings:set': 'settings',
   'people:create': 'people',
@@ -147,7 +150,16 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'chores:update': 'chores',
   'chores:delete': 'chores',
   'chores:complete': 'chores',
-  'chores:uncomplete': 'chores'
+  'chores:uncomplete': 'chores',
+  'goals:create': 'goals',
+  'goals:update': 'goals',
+  'goals:delete': 'goals',
+  'goals:toggleStreakDate': 'goals',
+  'goals:adjustPeriodCount': 'goals',
+  'goals:adjustNumeric': 'goals',
+  'goals:addMilestone': 'goals',
+  'goals:toggleMilestone': 'goals',
+  'goals:deleteMilestone': 'goals'
 }
 
 export function broadcast(channel: string, payload: unknown): void {
@@ -458,6 +470,29 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('homeBg:pickFile', null, () => services.homeBackground.pickFile())
   handle('homeBg:upload', s.homeBgUploadSchema, (req) => services.homeBackground.upload(req.dataUrl))
   handle('homeBg:clear', null, () => services.homeBackground.clear())
+
+  handle('goals:list', s.goalsListSchema, (req) => services.goals.list(req ?? undefined))
+  handle('goals:create', s.goalCreateSchema, (req) => services.goals.create(req))
+  handle('goals:update', s.goalUpdateSchema, (req) => services.goals.update(req))
+  handle('goals:delete', s.idSchema, (req) => services.goals.remove(req.id))
+  handle('goals:toggleStreakDate', s.goalToggleStreakDateSchema, (req) =>
+    services.goals.toggleStreakDate(req.goalId, req.date)
+  )
+  handle('goals:adjustPeriodCount', s.goalAdjustPeriodSchema, (req) =>
+    services.goals.adjustPeriodCount(req.goalId, req.delta, req.periodKey)
+  )
+  handle('goals:adjustNumeric', s.goalAdjustNumericSchema, (req) =>
+    services.goals.adjustNumeric(req.goalId, { delta: req.delta, setValue: req.setValue })
+  )
+  handle('goals:addMilestone', s.goalAddMilestoneSchema, (req) =>
+    services.goals.addMilestone(req.goalId, req.title)
+  )
+  handle('goals:toggleMilestone', s.goalMilestoneIdSchema, (req) =>
+    services.goals.toggleMilestone(req.milestoneId)
+  )
+  handle('goals:deleteMilestone', s.goalMilestoneIdSchema, (req) =>
+    services.goals.deleteMilestone(req.milestoneId)
+  )
 
   return table
 }
