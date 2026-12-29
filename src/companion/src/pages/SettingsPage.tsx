@@ -240,6 +240,8 @@ export function SettingsPage() {
 
         {tab === 'extensions' && (
           <ExtensionsPhoneSection
+            autoUpdateExtensions={settings?.autoUpdateExtensions !== false}
+            onToggleAutoUpdate={(autoUpdateExtensions) => patchSettings.mutate({ autoUpdateExtensions })}
             onNotify={setStatusMsg}
             onRefresh={() => invalidate(['companionExtensions', 'settings'])}
           />
@@ -1805,9 +1807,13 @@ function CompanionHomeBackgroundControls({
 }
 
 function ExtensionsPhoneSection({
+  autoUpdateExtensions,
+  onToggleAutoUpdate,
   onNotify,
   onRefresh
 }: {
+  autoUpdateExtensions: boolean
+  onToggleAutoUpdate: (enabled: boolean) => void
   onNotify: (msg: string | null) => void
   onRefresh: () => void
 }) {
@@ -1914,6 +1920,25 @@ function ExtensionsPhoneSection({
           </button>
         </form>
         {installError && <p className="mt-2 text-xs font-bold text-red-600">{installError}</p>}
+      </section>
+
+      <section className="rounded-2xl bg-card p-4 shadow-card">
+        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-extrabold text-ink">Auto-update extensions</div>
+            <div className="text-xs font-semibold text-ink-soft">
+              Check every 6 hours and install updates automatically. Broken updates roll back.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            {...({ switch: '' } as Record<string, string>)}
+            checked={autoUpdateExtensions}
+            onChange={(e) => onToggleAutoUpdate(e.target.checked)}
+            aria-label="Auto-update extensions"
+            className="h-5 w-9 shrink-0 accent-ember"
+          />
+        </label>
       </section>
 
       <div className="flex items-center justify-between gap-2 px-1">

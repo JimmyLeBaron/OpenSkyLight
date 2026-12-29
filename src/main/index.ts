@@ -36,6 +36,7 @@ import { createMealSync } from './sync/mealSync'
 import { createSyncManager } from './sync/scheduler'
 import { createExtensionManager } from './services/extensionManager'
 import { createHomeBackgroundService } from './services/homeBackgroundService'
+import { writeBootHealthyMarker } from './services/bootHealth'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
 if (process.env.OSL_USER_DATA) {
@@ -143,7 +144,14 @@ if (!gotLock) {
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
     void extensions.start().then(() => {
-      createMainWindow()
+      const win = createMainWindow()
+      win.webContents.once('did-finish-load', () => {
+        try {
+          writeBootHealthyMarker(app.getPath('userData'), app.getVersion())
+        } catch (err) {
+          console.error('[main] failed to write boot health marker:', err)
+        }
+      })
       syncManager.start()
       kiosk.start()
       updater.start()

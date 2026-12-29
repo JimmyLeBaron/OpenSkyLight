@@ -10,7 +10,6 @@ asarUnpack:
   - node_modules/ffmpeg-static/**
 publish:
   provider: github
-  owner: lowerygt
   repo: OpenSkyLight
   releaseType: release
 win:

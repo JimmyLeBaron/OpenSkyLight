@@ -1,11 +1,11 @@
 name: Release
 
-# Pushing a version tag (v0.2.0, v1.0.0, ...) builds the Windows installer and
-# publishes it as a GitHub Release. Installed apps auto-update from there.
-# A Linux job then adds the .deb to the same release (Linux kiosks don't auto-update).
+# Pushing a version tag (v0.8.1, v1.0.0, ...) builds the Windows installer and
+# Linux x86_64 release artifacts (tarball + SHA-256 checksum + .deb) and attaches
+# them to a GitHub Release. Both Windows apps and Linux kiosks auto-update from there.
 #
 # Tags containing a '-' (v0.9.1-beta.1) publish as PRERELEASES: stable kiosks
-# ignore them, so a risky build can soak on one canary kiosk first.
+# ignore them, so a risky build can soak on a canary kiosk first.
 on:
   push:
     tags:
@@ -46,16 +46,15 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npm run release -- -c.publish.releaseType=prerelease
+            npm run release -- -c.publish.owner="${{ github.repository_owner }}" -c.publish.releaseType=prerelease
           else
-            npm run release
+            npm run release -- -c.publish.owner="${{ github.repository_owner }}"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release-linux:
-    # after the Windows job, so both don't race to create the same release
-    needs: release
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,21 +64,24 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Tag must match package.json version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version v$v"
+            exit 1
+          fi
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb
           npm ci
 
-      - name: Typecheck and unit tests
-        run: |
-          npm run typecheck
-          npm test
-
-      - name: Build the .deb
+      - name: Build Linux x64 artifacts
         run: |
           npm run build
-          npx electron-builder --linux --publish never
+          npx electron-builder --linux --publish never -c.publish.owner="${{ github.repository_owner }}"
 
       - name: Smoke test the packaged app
         run: |
@@ -87,12 +89,25 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a node scripts/e2e-packaged.mjs
 
-      - name: Publish the .deb
+      - name: Package tarball and checksum
         run: |
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npx electron-builder --linux --prepackaged dist/linux-unpacked --publish always -c.publish.releaseType=prerelease
-          else
-            npx electron-builder --linux --prepackaged dist/linux-unpacked --publish always
+          tar -C dist/linux-unpacked -czf dist/openskylight-linux-x64.tar.gz .
+          (cd dist && sha256sum openskylight-linux-x64.tar.gz > openskylight-linux-x64.tar.gz.sha256)
+          ls -lh dist/openskylight-linux-x64.tar.gz dist/openskylight-linux-x64.tar.gz.sha256 dist/*.deb
+
+      - name: Create or update GitHub Release and upload Linux assets
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              gh release create "$GITHUB_REF_NAME" --title "OpenSkyLight $GITHUB_REF_NAME" --generate-notes --prerelease
+            else
+              gh release create "$GITHUB_REF_NAME" --title "OpenSkyLight $GITHUB_REF_NAME" --generate-notes
+            fi
           fi
+          gh release upload "$GITHUB_REF_NAME" \
+            dist/openskylight-linux-x64.tar.gz \
+            dist/openskylight-linux-x64.tar.gz.sha256 \
+            dist/*.deb \
+            --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

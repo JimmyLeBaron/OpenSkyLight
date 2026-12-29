@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync
 } from 'node:fs'
@@ -139,12 +140,17 @@ export function createExtensionManager(deps: {
   broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' | 'settings' | `ext:${string}` }) => void
   fetchFn?: typeof fetch
   registerProtocol?: boolean
+  enableAutoUpdate?: boolean
 }) {
   const { extensionsDir, dataRootDir, settings, people, broadcast } = deps
   const fetchFn = deps.fetchFn ?? fetch
 
   const runtimes = new Map<string, LoadedExtensionRuntime>()
   const loadErrors = new Map<string, string>()
+  const failedUpdates = new Set<string>()
+  let autoUpdateInitialTimer: ReturnType<typeof setTimeout> | null = null
+  let autoUpdateIntervalTimer: ReturnType<typeof setInterval> | null = null
+  let autoUpdateInFlight = false
 
   function metaKey(id: string): string {
     return `ext.meta.${id}`
@@ -387,20 +393,62 @@ export function createExtensionManager(deps: {
     const targetDir = extDir(manifest.id)
     mkdirSync(extensionsDir, { recursive: true })
 
-    await unloadRuntime(manifest.id)
-    if (existsSync(targetDir)) {
-      rmSync(targetDir, { recursive: true, force: true })
-    }
-    cpSync(stagingDir, targetDir, { recursive: true })
-
     const prevMeta = readMeta(manifest.id)
-    writeMeta(manifest.id, {
-      enabled: prevMeta.installedAt ? prevMeta.enabled : true,
-      installedAt: new Date().toISOString(),
-      sourceRepo: sourceRepo ?? manifest.repo ?? prevMeta.sourceRepo
-    })
+    const hadExistingMeta = settings.getRaw(metaKey(manifest.id)) !== null
+    await unloadRuntime(manifest.id)
 
-    await loadRuntime(manifest)
+    const backupDir = existsSync(targetDir)
+      ? join(extensionsDir, `.backup-${manifest.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`)
+      : null
+    if (backupDir) {
+      renameSync(targetDir, backupDir)
+    }
+
+    const restoreBackup = async (): Promise<void> => {
+      if (!backupDir || !existsSync(backupDir)) return
+      if (existsSync(targetDir)) {
+        rmSync(targetDir, { recursive: true, force: true })
+      }
+      renameSync(backupDir, targetDir)
+      if (hadExistingMeta) {
+        writeMeta(manifest.id, prevMeta)
+      } else {
+        settings.deleteRaw(metaKey(manifest.id))
+      }
+      loadErrors.delete(manifest.id)
+      try {
+        const prevManifest = readManifestFromDir(targetDir)
+        await loadRuntime(prevManifest)
+      } catch {
+        // leave previous manifest unreadable error unthrown so caller gets the update failure
+      }
+      broadcast('push:dataChanged', { domain: 'extensions' })
+    }
+
+    try {
+      cpSync(stagingDir, targetDir, { recursive: true })
+      writeMeta(manifest.id, {
+        enabled: prevMeta.installedAt ? prevMeta.enabled : true,
+        installedAt: new Date().toISOString(),
+        sourceRepo: sourceRepo ?? manifest.repo ?? prevMeta.sourceRepo
+      })
+      await loadRuntime(manifest)
+    } catch (err) {
+      if (backupDir) {
+        await restoreBackup()
+      }
+      throw err
+    }
+
+    const loadErr = loadErrors.get(manifest.id)
+    if (loadErr && backupDir) {
+      await restoreBackup()
+      throw new AppError('REMOTE_ERROR', `Updated extension failed to load and was rolled back: ${loadErr}`)
+    }
+
+    if (backupDir && existsSync(backupDir)) {
+      rmSync(backupDir, { recursive: true, force: true })
+    }
     broadcast('push:dataChanged', { domain: 'extensions' })
     return buildDto(manifest)
   }
@@ -608,6 +656,66 @@ export function createExtensionManager(deps: {
     }
   }
 
+  async function autoUpdateAll(): Promise<{
+    updated: string[]
+    failed: { id: string; version: string; error: string }[]
+  }> {
+    if (autoUpdateInFlight) {
+      return { updated: [], failed: [] }
+    }
+    autoUpdateInFlight = true
+    const updated: string[] = []
+    const failed: { id: string; version: string; error: string }[] = []
+    try {
+      const enabledById = new Map(list().map((ext) => [ext.id, ext.enabled]))
+      const updates = await checkUpdates()
+      for (const upd of updates) {
+        if (!upd.hasUpdate || !upd.latestVersion || !upd.repo) continue
+        if (!enabledById.get(upd.id)) continue
+        const failKey = `${upd.id}@${upd.latestVersion}`
+        if (failedUpdates.has(failKey)) continue
+        try {
+          await installFromGitHub(upd.repo)
+          updated.push(upd.id)
+          console.log(`[extensions] auto-updated ${upd.id} to v${upd.latestVersion}`)
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          failedUpdates.add(failKey)
+          failed.push({ id: upd.id, version: upd.latestVersion, error: msg })
+          console.error(`[extensions] auto-update failed for ${failKey}:`, msg)
+        }
+      }
+      return { updated, failed }
+    } finally {
+      autoUpdateInFlight = false
+    }
+  }
+
+  function startAutoUpdater(opts?: { intervalMs?: number; initialDelayMs?: number }): void {
+    if (deps.enableAutoUpdate === false) return
+    const intervalMs = opts?.intervalMs ?? 6 * 60 * 60 * 1000
+    const initialDelayMs = opts?.initialDelayMs ?? 2 * 60 * 1000
+
+    const runIfEnabled = (): void => {
+      if (settings.getAll().autoUpdateExtensions === false) return
+      void autoUpdateAll().catch((err) => {
+        console.error('[extensions] auto-update check error:', err)
+      })
+    }
+
+    if (autoUpdateInitialTimer) clearTimeout(autoUpdateInitialTimer)
+    if (autoUpdateIntervalTimer) clearInterval(autoUpdateIntervalTimer)
+
+    autoUpdateInitialTimer = setTimeout(() => {
+      autoUpdateInitialTimer = null
+      runIfEnabled()
+    }, initialDelayMs)
+    autoUpdateInitialTimer.unref?.()
+
+    autoUpdateIntervalTimer = setInterval(runIfEnabled, intervalMs)
+    autoUpdateIntervalTimer.unref?.()
+  }
+
   async function start(): Promise<void> {
     mkdirSync(extensionsDir, { recursive: true })
     mkdirSync(dataRootDir, { recursive: true })
@@ -638,9 +746,19 @@ export function createExtensionManager(deps: {
         await loadRuntime(ext.manifest)
       }
     }
+
+    startAutoUpdater()
   }
 
   async function shutdown(): Promise<void> {
+    if (autoUpdateInitialTimer) {
+      clearTimeout(autoUpdateInitialTimer)
+      autoUpdateInitialTimer = null
+    }
+    if (autoUpdateIntervalTimer) {
+      clearInterval(autoUpdateIntervalTimer)
+      autoUpdateIntervalTimer = null
+    }
     for (const id of [...runtimes.keys()]) {
       await unloadRuntime(id)
     }
@@ -653,6 +771,7 @@ export function createExtensionManager(deps: {
     setEnabled,
     uninstall,
     checkUpdates,
+    autoUpdateAll,
     getSettings,
     setSettings,
     invoke,

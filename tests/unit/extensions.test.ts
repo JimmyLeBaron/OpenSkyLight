@@ -398,4 +398,167 @@ describe('extensions framework', () => {
       }
     ])
   })
+
+  it('rolls back an update when the new extension throws during activate()', async () => {
+    const root = mkTmp()
+    const extensionsDir = join(root, 'extensions')
+    const dataRootDir = join(root, 'extensions-data')
+    const settings = makeMemorySettings()
+    const people = makeStubPeople()
+    const broadcast = vi.fn()
+
+    const makeZip = (version: string, mainJs: string): Buffer =>
+      buildTestZip([
+        {
+          name: 'rb-ext/manifest.json',
+          content: JSON.stringify({
+            id: 'rb-ext',
+            name: 'Rollback Ext',
+            version,
+            description: 'Rollback test',
+            entry: { main: 'main.js' },
+            tiles: [],
+            pages: [],
+            companionPages: []
+          }),
+          deflate: true
+        },
+        { name: 'rb-ext/main.js', content: mainJs, deflate: true }
+      ])
+
+    const v1Zip = makeZip('1.0.0', `module.exports.activate = (ctx) => { ctx.ipc.handle('ver', () => '1.0.0'); };`)
+    const badZip = makeZip('1.1.0', `module.exports.activate = () => { throw new Error('boom on 1.1.0'); };`)
+    let currentTag = 'v1.0.0'
+    let currentZip = v1Zip
+
+    const fetchFn = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) {
+        return new Response(
+          JSON.stringify({
+            tag_name: currentTag,
+            assets: [{ name: 'rb-ext.zip', browser_download_url: 'https://downloads.example.com/rb-ext.zip' }]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (url === 'https://downloads.example.com/rb-ext.zip') {
+        return new Response(new Uint8Array(currentZip), { status: 200 })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as unknown as typeof fetch
+
+    const mgr = createExtensionManager({
+      extensionsDir,
+      dataRootDir,
+      settings,
+      people,
+      broadcast,
+      fetchFn,
+      registerProtocol: false,
+      enableAutoUpdate: false
+    })
+    await mgr.start()
+
+    await mgr.installFromGitHub('example-org/rb-ext')
+    expect(await mgr.invoke('rb-ext', 'ver', undefined, 'kiosk')).toBe('1.0.0')
+
+    currentTag = 'v1.1.0'
+    currentZip = badZip
+    await expect(mgr.installFromGitHub('example-org/rb-ext')).rejects.toThrow(/rolled back/i)
+
+    // Previous version remains installed and runnable
+    const list = mgr.list()
+    expect(list).toHaveLength(1)
+    expect(list[0].manifest.version).toBe('1.0.0')
+    expect(list[0].loadError).toBeNull()
+    expect(await mgr.invoke('rb-ext', 'ver', undefined, 'kiosk')).toBe('1.0.0')
+  })
+
+  it('autoUpdateAll upgrades healthy releases and skips broken versions on repeat runs', async () => {
+    const root = mkTmp()
+    const extensionsDir = join(root, 'extensions')
+    const dataRootDir = join(root, 'extensions-data')
+    const settings = makeMemorySettings()
+    const people = makeStubPeople()
+    const broadcast = vi.fn()
+
+    const makeZip = (version: string, mainJs: string): Buffer =>
+      buildTestZip([
+        {
+          name: 'au-ext/manifest.json',
+          content: JSON.stringify({
+            id: 'au-ext',
+            name: 'Auto Ext',
+            version,
+            description: 'Auto update test',
+            entry: { main: 'main.js' },
+            tiles: [],
+            pages: [],
+            companionPages: []
+          }),
+          deflate: true
+        },
+        { name: 'au-ext/main.js', content: mainJs, deflate: true }
+      ])
+
+    let currentTag = 'v1.0.0'
+    let currentZip = makeZip('1.0.0', `module.exports.activate = (ctx) => { ctx.ipc.handle('ver', () => '1.0.0'); };`)
+    let downloadCount = 0
+
+    const fetchFn = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) {
+        return new Response(
+          JSON.stringify({
+            tag_name: currentTag,
+            assets: [{ name: 'au-ext.zip', browser_download_url: 'https://downloads.example.com/au-ext.zip' }]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (url === 'https://downloads.example.com/au-ext.zip') {
+        downloadCount++
+        return new Response(new Uint8Array(currentZip), { status: 200 })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as unknown as typeof fetch
+
+    const mgr = createExtensionManager({
+      extensionsDir,
+      dataRootDir,
+      settings,
+      people,
+      broadcast,
+      fetchFn,
+      registerProtocol: false,
+      enableAutoUpdate: false
+    })
+    await mgr.start()
+    await mgr.installFromGitHub('example-org/au-ext')
+
+    // Upgrade cleanly to 1.2.0
+    currentTag = 'v1.2.0'
+    currentZip = makeZip('1.2.0', `module.exports.activate = (ctx) => { ctx.ipc.handle('ver', () => '1.2.0'); };`)
+    const res1 = await mgr.autoUpdateAll()
+    expect(res1.updated).toEqual(['au-ext'])
+    expect(res1.failed).toHaveLength(0)
+    expect(await mgr.invoke('au-ext', 'ver', undefined, 'kiosk')).toBe('1.2.0')
+
+    // Broken 1.3.0 rolls back and is skipped on repeat run
+    currentTag = 'v1.3.0'
+    currentZip = makeZip('1.3.0', `module.exports.activate = () => { throw new Error('broken 1.3.0'); };`)
+    const beforeFailDownloads = downloadCount
+    const res2 = await mgr.autoUpdateAll()
+    expect(res2.updated).toHaveLength(0)
+    expect(res2.failed).toHaveLength(1)
+    expect(res2.failed[0].version).toBe('1.3.0')
+    expect(downloadCount).toBe(beforeFailDownloads + 1)
+    expect(await mgr.invoke('au-ext', 'ver', undefined, 'kiosk')).toBe('1.2.0')
+
+    const res3 = await mgr.autoUpdateAll()
+    expect(res3.updated).toHaveLength(0)
+    expect(res3.failed).toHaveLength(0)
+    expect(downloadCount).toBe(beforeFailDownloads + 1)
+  })
 })

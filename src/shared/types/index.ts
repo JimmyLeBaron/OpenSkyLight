@@ -373,6 +373,8 @@ export interface AppSettings {
   visibleTabs: VisibleTabsSettings
   /** Per-extension navigation tab visibility keyed by `ext:<extId>:<pageId>` (omitted = visible) */
   extensionNavTabs: Record<string, boolean>
+  /** Automatically update installed extensions in the background with rollback on load error */
+  autoUpdateExtensions: boolean
   /** Top horizontal bar vs. left vertical sidebar (hidden on Home) */
   navLayout: NavLayoutMode
   /** Custom background shown on the Home screen */
@@ -402,6 +404,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     recipes: true
   },
   extensionNavTabs: {},
+  autoUpdateExtensions: true,
   navLayout: 'horizontal',
   homeBackground: { kind: 'default' }
 }

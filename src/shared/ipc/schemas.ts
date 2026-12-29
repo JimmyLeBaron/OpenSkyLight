@@ -160,6 +160,7 @@ export const settingsPatchSchema = z.object({
         })
         .optional(),
       extensionNavTabs: z.record(z.string().regex(EXTENSION_VIEW_RE), z.boolean()).optional(),
+      autoUpdateExtensions: z.boolean().optional(),
       navLayout: z.enum(['horizontal', 'vertical']).optional(),
       homeBackground: z
         .discriminatedUnion('kind', [

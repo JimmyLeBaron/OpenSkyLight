@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ExtensionUpdateInfoDto, InstalledExtensionDto } from '@shared/extensions'
-import { useExtensionMutations, useExtensions } from '../../api/hooks'
+import { useExtensionMutations, useExtensions, useSettings, useSettingsMutation } from '../../api/hooks'
 import { ExtensionErrorBoundary, useExtensionRegistry } from '../../extensions/extensionRuntime'
 import { useToasts } from '../../stores/toastStore'
 import { BigButton, FieldLabel, Sheet, Toggle } from '../../components/ui'
@@ -8,6 +8,8 @@ import { OskInput } from '../../components/Osk'
 
 export function ExtensionsTab() {
   const { data: extensions = [], isPending } = useExtensions()
+  const { data: settings } = useSettings()
+  const patchSettings = useSettingsMutation()
   const mutations = useExtensionMutations()
   const defs = useExtensionRegistry((s) => s.defs)
   const pushToast = useToasts((s) => s.push)
@@ -71,6 +73,20 @@ export function ExtensionsTab() {
             {mutations.installGitHub.isPending ? 'Installing…' : 'Install'}
           </BigButton>
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-paper-deep/40 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-extrabold text-ink">Auto-update extensions</div>
+          <p className="text-xs font-semibold text-ink-soft">
+            Check every 6 hours and install new releases automatically. Broken updates roll back.
+          </p>
+        </div>
+        <Toggle
+          checked={settings?.autoUpdateExtensions !== false}
+          onChange={(autoUpdateExtensions) => patchSettings.mutate({ autoUpdateExtensions })}
+          label="Auto-update extensions"
+        />
       </div>
 
       <div className="flex items-center justify-between gap-2">
