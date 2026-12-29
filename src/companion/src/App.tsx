@@ -243,7 +243,7 @@ export default function App() {
       </main>
 
       <nav
-        className="flex shrink-0 border-t border-line bg-card"
+        className="no-scrollbar flex shrink-0 overflow-x-auto border-t border-line bg-card px-1"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {visibleNavTabs.map((t) => (
@@ -251,12 +251,12 @@ export default function App() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`pressable flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold tracking-tight ${
+            className={`pressable flex min-h-14 min-w-[4.5rem] shrink-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 text-[10px] font-extrabold tracking-tight ${
               tab === t.id ? 'text-ember' : 'text-ink-faint'
             }`}
           >
             <TabIcon id={t.id} />
-            <span className="truncate">{t.label}</span>
+            <span className="whitespace-nowrap">{t.label}</span>
           </button>
         ))}
       </nav>
