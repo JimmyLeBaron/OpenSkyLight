@@ -15,6 +15,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { resolveAppVersion } from '../../src/main/services/bootHealth'
 
 const SCRIPT_PATH = resolve('scripts/kiosk-autoupdate.sh')
 
@@ -45,12 +46,24 @@ function buildReleaseArchive(root: string, version: string, healthy: boolean): {
   return { tarGz, sha256Text: `${digest}  openskylight-linux-x64.tar.gz\n` }
 }
 
-function makeFakeSystemctl(dir: string, currentLink: string, markerPath: string): { cmd: string; stateFile: string } {
+function makeFakeSystemctl(
+  dir: string,
+  currentLink: string,
+  markerPath: string
+): { cmd: string; stateFile: string; argsLog: string } {
   mkdirSync(dir, { recursive: true })
   const stateFile = join(dir, 'svc-active')
+  const argsLog = join(dir, 'systemctl-args.log')
   const cmd = join(dir, 'fake-systemctl')
   const script = `#!/usr/bin/env bash
 set -euo pipefail
+printf '%s\\n' "$*" >>"${argsLog}"
+if [[ "\${1:-}" == "--user" ]]; then
+  shift
+  if [[ "\${1:-}" == "-M" ]]; then
+    shift 2
+  fi
+fi
 action="\${1:-}"
 if [[ "$action" == "restart" ]]; then
   if [[ -L "${currentLink}" && -f "${currentLink}/HEALTHY" && "$(cat "${currentLink}/HEALTHY")" == "1" ]]; then
@@ -74,7 +87,7 @@ exit 0
 `
   writeFileSync(cmd, script, 'utf8')
   chmodSync(cmd, 0o755)
-  return { cmd, stateFile }
+  return { cmd, stateFile, argsLog }
 }
 
 async function startMockServer(getReleases: () => MockRelease[]): Promise<{ server: Server; baseUrl: string }> {
@@ -178,7 +191,12 @@ describe('kiosk-autoupdate.sh', () => {
     })
   }
 
-  function makeEnv(root: string, baseUrl: string, channel: 'stable' | 'beta' = 'stable') {
+  function makeEnv(
+    root: string,
+    baseUrl: string,
+    channel: 'stable' | 'beta' = 'stable',
+    serviceScope: 'user' | 'system' = 'user'
+  ) {
     const installRoot = join(root, 'opt', 'openskylight')
     const currentLink = `${installRoot}-current`
     const prevLink = `${installRoot}-prev`
@@ -193,6 +211,7 @@ describe('kiosk-autoupdate.sh', () => {
       releasesDir,
       stateDir,
       markerPath,
+      argsLog: fakeSys.argsLog,
       env: {
         OPENSKYLIGHT_UPDATER_ENV: join(root, 'nonexistent.env'),
         GITHUB_REPO: 'example/OpenSkyLight',
@@ -203,6 +222,8 @@ describe('kiosk-autoupdate.sh', () => {
         CURRENT_LINK: currentLink,
         PREV_LINK: prevLink,
         STATE_DIR: stateDir,
+        KIOSK_USER: 'testuser',
+        SERVICE_SCOPE: serviceScope,
         BOOT_MARKER_PATH: markerPath,
         LOCK_FILE: join(stateDir, 'updater.lock'),
         HEALTH_WAIT_SECONDS: '3',
@@ -304,9 +325,19 @@ describe('kiosk-autoupdate.sh', () => {
     expect((await runUpdater(stableCtx.env)).status).toBe(0)
     expect(basename(readlinkSync(stableCtx.currentLink))).toBe('1.0.0')
 
-    const betaCtx = makeEnv(join(root, 'beta'), baseUrl, 'beta')
+    const betaCtx = makeEnv(join(root, 'beta'), baseUrl, 'beta', 'system')
     mkdirSync(join(root, 'beta'), { recursive: true })
     expect((await runUpdater(betaCtx.env)).status).toBe(0)
     expect(basename(readlinkSync(betaCtx.currentLink))).toBe('1.1.0-beta.1')
+    expect(readFileSync(stableCtx.argsLog, 'utf8')).toContain('--user -M testuser@ restart openskylight.service')
+    expect(readFileSync(betaCtx.argsLog, 'utf8')).not.toContain('--user')
+  })
+
+  it('resolveAppVersion reads package.json when unpackaged and uses fallback when packaged', () => {
+    const root = mkTmp()
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.8.0' }), 'utf8')
+    expect(resolveAppVersion(root, '34.5.8', false)).toBe('0.8.0')
+    expect(resolveAppVersion(root, '0.9.1', true)).toBe('0.9.1')
+    expect(resolveAppVersion(join(root, 'missing'), '34.5.8', false)).toBe('34.5.8')
   })
 })

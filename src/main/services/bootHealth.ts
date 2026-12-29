@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export interface BootHealthMarker {
@@ -8,6 +8,31 @@ export interface BootHealthMarker {
 }
 
 export const BOOT_HEALTH_FILENAME = 'last-healthy-boot.json'
+
+/**
+ * Resolves the OpenSkyLight app version. When running unpackaged (e.g. a dev
+ * checkout started via `electron out/main/index.js`), Electron's
+ * `app.getVersion()` returns the Electron runtime version rather than the app's
+ * version, so we read `package.json` instead.
+ */
+export function resolveAppVersion(
+  appPath: string,
+  fallbackVersion: string,
+  isPackaged: boolean
+): string {
+  if (isPackaged) return fallbackVersion
+  try {
+    const pkg = JSON.parse(readFileSync(join(appPath, 'package.json'), 'utf8')) as {
+      version?: unknown
+    }
+    if (typeof pkg.version === 'string' && pkg.version.trim().length > 0) {
+      return pkg.version.trim()
+    }
+  } catch {
+    // ignore missing or unreadable package.json and use Electron fallback
+  }
+  return fallbackVersion
+}
 
 /**
  * Atomically writes `<userDataDir>/last-healthy-boot.json` once the main window

@@ -14,7 +14,7 @@ OpenSkyLight supports hands-free overnight updates with automatic rollback acros
 4. On each kiosk, `openskylight-autoupdate.timer` runs nightly at `03:30` (with up to 20 minutes random jitter):
    - Verifies the downloaded tarball against `openskylight-linux-x64.tar.gz.sha256`.
    - Extracts to `/opt/openskylight-releases/<version>` and atomically flips `/opt/openskylight-current` (saving the old path in `/opt/openskylight-prev`).
-   - Restarts `openskylight.service` and waits for both `systemctl is-active` and `<userData>/last-healthy-boot.json` to confirm the new version rendered after the restart, followed by a brief stability check.
+   - Restarts `openskylight.service` (via `systemctl --user -M <user>@` when `SERVICE_SCOPE=user`, the default, or `systemctl` when `SERVICE_SCOPE=system`) and waits for both `is-active` and `last-healthy-boot.json` (checked under `~/.config/OpenSkyLight/` and `~/.config/Electron/`, or an explicit `BOOT_MARKER_PATH`) to confirm the new version rendered after the restart, followed by a brief stability check.
    - On failure, records the version in `/var/lib/openskylight-updater/failed-versions`, rolls `/opt/openskylight-current` back to the previous release, restarts the service, and removes the broken release directory.
    - On success, prunes older release directories while keeping both current and previous versions.
 
@@ -24,6 +24,8 @@ OpenSkyLight supports hands-free overnight updates with automatic rollback acros
 - Before installing an update, the existing extension folder is moved to a temporary backup directory. If the updated extension fails to load in `activate()`, OpenSkyLight restores the previous version, reloads it, and skips retrying that broken version until a newer version is published.
 
 ## Releasing a New Version
+
+> **Fork setup note:** GitHub disables Actions on forks until enabled once. Open your repository's **Actions** tab and enable workflows before pushing your first `v*` tag.
 
 1. Bump `"version"` in `package.json` (and lockfile if desired), commit, and push `main`.
 2. Tag and push:
@@ -58,7 +60,7 @@ sudo bash scripts/install-kiosk-updater.sh \
 
 > If your repository is private, pass `--token <fine-grained-read-token>` so `/etc/openskylight-updater.env` is stored with mode `0600`.
 
-Note: `--configure-service` backs up `/etc/systemd/system/openskylight.service` and updates `ExecStart` to `/opt/openskylight-current/openskylight`. If your kiosk runs a custom wrapper script or flags, point that wrapper at `/opt/openskylight-current/openskylight` instead.
+Note: `--scope` defaults to `user` (matching `~/.config/systemd/user/openskylight.service`). Pass `--scope system` if your kiosk runs a system-level unit under `/etc/systemd/system/`. `--configure-service` backs up the unit file, preserves any trailing `--*` flags (such as `--ozone-platform=wayland`), updates `ExecStart` to `/opt/openskylight-current/openskylight`, and automatically adds `Environment=OSL_USER_DATA=~/.config/Electron` (plus `BOOT_MARKER_PATH`) if an existing dev database is detected under `~/.config/Electron/openskylight.db` with no database yet under `~/.config/OpenSkyLight/`.
 
 ## Operations & Troubleshooting
 

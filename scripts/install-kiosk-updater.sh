@@ -15,6 +15,7 @@ GITHUB_REPO=""
 CHANNEL="stable"
 KIOSK_USER=""
 KIOSK_SERVICE="openskylight.service"
+SERVICE_SCOPE="user"
 GITHUB_TOKEN=""
 ON_CALENDAR="03:30:00"
 CONFIGURE_SERVICE=0
@@ -35,6 +36,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --service)
       KIOSK_SERVICE="$2"
+      shift 2
+      ;;
+    --scope)
+      SERVICE_SCOPE="$2"
       shift 2
       ;;
     --token)
@@ -58,9 +63,10 @@ Options:
   --channel <stable|beta>  Release channel (default: stable)
   --user <username>        Kiosk user owning the app & Electron data dir (required)
   --service <unit>         Systemd service name to restart (default: openskylight.service)
+  --scope <user|system>    Systemd unit scope (default: user)
   --token <token>          Optional GitHub token (for private repos or higher rate limits)
   --on-calendar <spec>     systemd timer schedule (default: 03:30:00)
-  --configure-service      Update ExecStart in /etc/systemd/system/<service> to /opt/openskylight-current/openskylight
+  --configure-service      Update ExecStart (preserving --* flags) to /opt/openskylight-current/openskylight
 EOF
       exit 0
       ;;
@@ -86,6 +92,16 @@ if [[ "$CHANNEL" != "stable" && "$CHANNEL" != "beta" ]]; then
   exit 1
 fi
 
+if [[ "$SERVICE_SCOPE" != "user" && "$SERVICE_SCOPE" != "system" ]]; then
+  echo "ERROR: --scope must be 'user' or 'system'." >&2
+  exit 1
+fi
+
+KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6 || true)"
+if [[ -z "$KIOSK_HOME" ]]; then
+  KIOSK_HOME="/home/${KIOSK_USER}"
+fi
+
 install -m 0755 "${SCRIPT_DIR}/kiosk-autoupdate.sh" /usr/local/bin/openskylight-autoupdate
 mkdir -p /opt/openskylight-releases /var/lib/openskylight-updater
 
@@ -95,6 +111,7 @@ GITHUB_REPO="${GITHUB_REPO}"
 CHANNEL="${CHANNEL}"
 KIOSK_USER="${KIOSK_USER}"
 KIOSK_SERVICE="${KIOSK_SERVICE}"
+SERVICE_SCOPE="${SERVICE_SCOPE}"
 INSTALL_ROOT="/opt/openskylight"
 RELEASES_DIR="/opt/openskylight-releases"
 CURRENT_LINK="/opt/openskylight-current"
@@ -110,15 +127,64 @@ else
 fi
 
 if [[ "$CONFIGURE_SERVICE" -eq 1 ]]; then
-  UNIT_PATH="/etc/systemd/system/${KIOSK_SERVICE}"
+  if [[ "$SERVICE_SCOPE" == "user" ]]; then
+    UNIT_PATH="${KIOSK_HOME}/.config/systemd/user/${KIOSK_SERVICE}"
+  else
+    UNIT_PATH="/etc/systemd/system/${KIOSK_SERVICE}"
+  fi
+
   if [[ -f "$UNIT_PATH" ]]; then
     BACKUP_PATH="${UNIT_PATH}.bak-$(date +%Y%m%d%H%M%S)"
     cp "$UNIT_PATH" "$BACKUP_PATH"
     echo "Backed up ${UNIT_PATH} to ${BACKUP_PATH}"
-    sed -i \
-      -e 's|^WorkingDirectory=.*|WorkingDirectory=/opt/openskylight-current|' \
-      -e 's|^ExecStart=.*|ExecStart=/opt/openskylight-current/openskylight|' \
-      "$UNIT_PATH"
+
+    MIGRATE_ENV=""
+    if [[ -f "${KIOSK_HOME}/.config/Electron/openskylight.db" && ! -f "${KIOSK_HOME}/.config/OpenSkyLight/openskylight.db" ]]; then
+      MIGRATE_ENV="OSL_USER_DATA=${KIOSK_HOME}/.config/Electron"
+      printf 'BOOT_MARKER_PATH="%s"\n' "${KIOSK_HOME}/.config/Electron/last-healthy-boot.json" >>"$ENV_PATH"
+      echo "Detected existing DB under .config/Electron — preserving via OSL_USER_DATA."
+    fi
+
+    python3 - "$UNIT_PATH" "$MIGRATE_ENV" <<'PY'
+import sys
+
+unit_path, migrate_env = sys.argv[1], sys.argv[2]
+with open(unit_path, "r", encoding="utf-8") as fh:
+    lines = fh.readlines()
+
+has_osl_user_data = any(line.startswith("Environment=") and "OSL_USER_DATA=" in line for line in lines)
+has_working_dir = any(line.startswith("WorkingDirectory=") for line in lines)
+out = []
+inserted_env = False
+
+for line in lines:
+    if line.startswith("WorkingDirectory="):
+        out.append("WorkingDirectory=/opt/openskylight-current\n")
+        continue
+    if line.startswith("ExecStart="):
+        raw_cmd = line[len("ExecStart="):].strip()
+        flags = [tok for tok in raw_cmd.split() if tok.startswith("--")]
+        if migrate_env and not has_osl_user_data and not inserted_env:
+            out.append(f"Environment={migrate_env}\n")
+            inserted_env = True
+        if not has_working_dir:
+            out.append("WorkingDirectory=/opt/openskylight-current\n")
+            has_working_dir = True
+        suffix = (" " + " ".join(flags)) if flags else ""
+        out.append(f"ExecStart=/opt/openskylight-current/openskylight{suffix}\n")
+        continue
+    out.append(line)
+
+with open(unit_path, "w", encoding="utf-8") as fh:
+    fh.writelines(out)
+PY
+
+    if [[ "$SERVICE_SCOPE" == "user" ]]; then
+      chown "${KIOSK_USER}:${KIOSK_USER}" "$UNIT_PATH" "$BACKUP_PATH"
+      systemctl --user -M "${KIOSK_USER}@" daemon-reload || true
+    else
+      systemctl daemon-reload
+    fi
     echo "Updated ${UNIT_PATH} to launch /opt/openskylight-current/openskylight"
   else
     echo "WARNING: ${UNIT_PATH} not found; configure your kiosk service to run /opt/openskylight-current/openskylight manually." >&2

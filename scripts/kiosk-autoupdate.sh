@@ -23,6 +23,7 @@ PREV_LINK="${PREV_LINK:-${INSTALL_ROOT}-prev}"
 STATE_DIR="${STATE_DIR:-/var/lib/openskylight-updater}"
 KIOSK_USER="${KIOSK_USER:-$(id -un)}"
 KIOSK_SERVICE="${KIOSK_SERVICE:-openskylight.service}"
+SERVICE_SCOPE="${SERVICE_SCOPE:-user}"
 HEALTH_WAIT_SECONDS="${HEALTH_WAIT_SECONDS:-45}"
 STABILITY_SECONDS="${STABILITY_SECONDS:-5}"
 LOCK_FILE="${LOCK_FILE:-${STATE_DIR}/updater.lock}"
@@ -31,13 +32,27 @@ SKIP_CHOWN="${SKIP_CHOWN:-0}"
 ASSET_NAME="${ASSET_NAME:-openskylight-linux-x64.tar.gz}"
 SHA_NAME="${SHA_NAME:-${ASSET_NAME}.sha256}"
 
-if [[ -z "${BOOT_MARKER_PATH:-}" ]]; then
+BOOT_MARKER_CANDIDATES=()
+if [[ -n "${BOOT_MARKER_PATH:-}" ]]; then
+  BOOT_MARKER_CANDIDATES+=("$BOOT_MARKER_PATH")
+else
   KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6 || true)"
   if [[ -z "$KIOSK_HOME" ]]; then
     KIOSK_HOME="/home/${KIOSK_USER}"
   fi
-  BOOT_MARKER_PATH="${KIOSK_HOME}/.config/Electron/last-healthy-boot.json"
+  BOOT_MARKER_CANDIDATES+=(
+    "${KIOSK_HOME}/.config/OpenSkyLight/last-healthy-boot.json"
+    "${KIOSK_HOME}/.config/Electron/last-healthy-boot.json"
+  )
 fi
+
+run_systemctl() {
+  if [[ "$SERVICE_SCOPE" == "user" ]]; then
+    "$SYSTEMCTL_CMD" --user -M "${KIOSK_USER}@" "$@"
+  else
+    "$SYSTEMCTL_CMD" "$@"
+  fi
+}
 
 log() {
   printf '[openskylight-autoupdate %s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -50,6 +65,11 @@ fi
 
 if [[ "$CHANNEL" != "stable" && "$CHANNEL" != "beta" ]]; then
   log "ERROR: CHANNEL must be 'stable' or 'beta' (got '$CHANNEL')"
+  exit 1
+fi
+
+if [[ "$SERVICE_SCOPE" != "user" && "$SERVICE_SCOPE" != "system" ]]; then
+  log "ERROR: SERVICE_SCOPE must be 'user' or 'system' (got '$SERVICE_SCOPE')"
   exit 1
 fi
 
@@ -230,7 +250,7 @@ rollback() {
   if [[ -n "$OLD_TARGET" && -d "$OLD_TARGET" ]]; then
     log "Rolling back $CURRENT_LINK to $OLD_TARGET..."
     atomic_symlink "$OLD_TARGET" "$CURRENT_LINK"
-    "$SYSTEMCTL_CMD" restart "$KIOSK_SERVICE" || true
+    run_systemctl restart "$KIOSK_SERVICE" || true
   else
     log "No previous release available to roll back to; removing $CURRENT_LINK."
     rm -f "$CURRENT_LINK"
@@ -239,13 +259,15 @@ rollback() {
   exit 1
 }
 
-if ! "$SYSTEMCTL_CMD" restart "$KIOSK_SERVICE"; then
+if ! run_systemctl restart "$KIOSK_SERVICE"; then
   rollback "Failed to restart $KIOSK_SERVICE for version $VERSION"
 fi
 
 check_boot_marker() {
-  [[ -f "$BOOT_MARKER_PATH" ]] || return 1
-  python3 - "$BOOT_MARKER_PATH" "$VERSION" "$RESTART_EPOCH" <<'PY'
+  local candidate
+  for candidate in "${BOOT_MARKER_CANDIDATES[@]}"; do
+    [[ -f "$candidate" ]] || continue
+    if python3 - "$candidate" "$VERSION" "$RESTART_EPOCH" <<'PY'
 import datetime, json, sys
 
 path, expected_ver, restart_epoch = sys.argv[1], sys.argv[2], float(sys.argv[3])
@@ -266,12 +288,17 @@ except Exception:
     sys.exit(1)
 sys.exit(0)
 PY
+    then
+      return 0
+    fi
+  done
+  return 1
 }
 
 DEADLINE=$((RESTART_EPOCH + HEALTH_WAIT_SECONDS))
 HEALTHY=0
 while (( $(date +%s) <= DEADLINE )); do
-  if "$SYSTEMCTL_CMD" is-active --quiet "$KIOSK_SERVICE" && check_boot_marker; then
+  if run_systemctl is-active --quiet "$KIOSK_SERVICE" && check_boot_marker; then
     HEALTHY=1
     break
   fi
@@ -284,7 +311,7 @@ fi
 
 if (( STABILITY_SECONDS > 0 )); then
   sleep "$STABILITY_SECONDS"
-  if ! "$SYSTEMCTL_CMD" is-active --quiet "$KIOSK_SERVICE"; then
+  if ! run_systemctl is-active --quiet "$KIOSK_SERVICE"; then
     rollback "Service $KIOSK_SERVICE exited during stability window for version $VERSION"
   fi
 fi
