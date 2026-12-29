@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 export interface BootHealthMarker {
   version: string
@@ -21,15 +21,22 @@ export function resolveAppVersion(
   isPackaged: boolean
 ): string {
   if (isPackaged) return fallbackVersion
-  try {
-    const pkg = JSON.parse(readFileSync(join(appPath, 'package.json'), 'utf8')) as {
-      version?: unknown
+  let dir = resolve(appPath)
+  for (let i = 0; i < 4; i++) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+        name?: unknown
+        version?: unknown
+      }
+      if (pkg.name !== 'electron' && typeof pkg.version === 'string' && pkg.version.trim().length > 0) {
+        return pkg.version.trim()
+      }
+    } catch {
+      // keep walking upward
     }
-    if (typeof pkg.version === 'string' && pkg.version.trim().length > 0) {
-      return pkg.version.trim()
-    }
-  } catch {
-    // ignore missing or unreadable package.json and use Electron fallback
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
   }
   return fallbackVersion
 }

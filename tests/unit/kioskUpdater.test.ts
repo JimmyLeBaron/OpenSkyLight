@@ -333,11 +333,14 @@ describe('kiosk-autoupdate.sh', () => {
     expect(readFileSync(betaCtx.argsLog, 'utf8')).not.toContain('--user')
   })
 
-  it('resolveAppVersion reads package.json when unpackaged and uses fallback when packaged', () => {
+  it('resolveAppVersion reads package.json (walking up from out/main) when unpackaged and uses fallback when packaged', () => {
     const root = mkTmp()
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.8.0' }), 'utf8')
+    const nested = join(root, 'out', 'main')
+    mkdirSync(nested, { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'openskylight', version: '0.8.0' }), 'utf8')
     expect(resolveAppVersion(root, '34.5.8', false)).toBe('0.8.0')
-    expect(resolveAppVersion(root, '0.9.1', true)).toBe('0.9.1')
-    expect(resolveAppVersion(join(root, 'missing'), '34.5.8', false)).toBe('34.5.8')
+    expect(resolveAppVersion(nested, '34.5.8', false)).toBe('0.8.0')
+    expect(resolveAppVersion(nested, '0.9.1', true)).toBe('0.9.1')
+    expect(resolveAppVersion(mkTmp(), '34.5.8', false)).toBe('34.5.8')
   })
 })
