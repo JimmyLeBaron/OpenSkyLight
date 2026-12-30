@@ -1,7 +1,13 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { collectExtensionNavTabs, type ExtensionUpdateInfoDto, type InstalledExtensionDto } from '@shared/extensions'
-import { DEFAULT_SETTINGS, PERSON_COLORS, type HomeBackgroundSetting, type OptionalNavTab } from '@shared/types'
+import {
+  DEFAULT_SETTINGS,
+  PERSON_COLORS,
+  type AutoBrightnessStatus,
+  type HomeBackgroundSetting,
+  type OptionalNavTab
+} from '@shared/types'
 import { HOME_GRADIENT_PRESETS, HOME_SOLID_SWATCHES } from '@shared/homeTheme'
 import { rpc } from '../api/client'
 
@@ -81,9 +87,21 @@ export function SettingsPage() {
     queryFn: () => rpc('kiosk:getBrightness', undefined),
     staleTime: 10_000
   })
+  const { data: autoBrightnessStatus } = useQuery({
+    queryKey: ['kioskAutoBrightness'],
+    queryFn: () => rpc('kiosk:getAutoBrightnessStatus', undefined),
+    refetchInterval: tab === 'general' ? 15_000 : false
+  })
   const setBrightness = useMutation({
     mutationFn: (value: number) => rpc('kiosk:setBrightness', { value }),
-    onSuccess: () => invalidate(['kioskBrightness'])
+    onSuccess: () => invalidate(['kioskBrightness', 'kioskAutoBrightness', 'settings'])
+  })
+  const resetAutoBrightnessCurve = useMutation({
+    mutationFn: () => rpc('kiosk:resetAutoBrightnessCurve', undefined),
+    onSuccess: () => {
+      invalidate(['kioskBrightness', 'kioskAutoBrightness', 'settings'])
+      setStatusMsg('Adaptive brightness curve reset.')
+    }
   })
 
   const patchSettings = useMutation({
@@ -161,6 +179,9 @@ export function SettingsPage() {
                 onSave={(patch) => patchSettings.mutate(patch)}
                 brightness={brightness ?? null}
                 onBrightnessChange={(value) => setBrightness.mutate(value)}
+                autoBrightnessStatus={autoBrightnessStatus ?? null}
+                onResetAutoCurve={() => resetAutoBrightnessCurve.mutate()}
+                resettingAutoCurve={resetAutoBrightnessCurve.isPending}
               />
             )}
             {settings && (
@@ -255,16 +276,40 @@ function DisplaySection({
   settings,
   onSave,
   brightness,
-  onBrightnessChange
+  onBrightnessChange,
+  autoBrightnessStatus,
+  onResetAutoCurve,
+  resettingAutoCurve
 }: {
   settings: Awaited<ReturnType<typeof rpc<'settings:getAll'>>>
   onSave: (patch: Parameters<typeof rpc<'settings:set'>>[1]['patch']) => void
   brightness: { supported: boolean; value: number | null; error?: string } | null
   onBrightnessChange: (value: number) => void
+  autoBrightnessStatus: AutoBrightnessStatus | null
+  onResetAutoCurve: () => void
+  resettingAutoCurve: boolean
 }) {
   const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
   const brightnessId = useId()
   const displayBrightness = brightnessDraft ?? brightness?.value ?? 50
+  const autoCfg = settings.autoBrightness ?? DEFAULT_SETTINGS.autoBrightness
+  const autoCustomized = autoBrightnessStatus?.customized ?? autoCfg.curve.length > 0
+  const autoStatusText = (() => {
+    if (!autoCfg.enabled) return 'Uses the webcam to adjust brightness to room light.'
+    if (!autoBrightnessStatus) return 'Measuring room light…'
+    if (autoBrightnessStatus.state === 'sleeping') return 'Paused during sleep schedule.'
+    if (autoBrightnessStatus.state === 'camera_busy') return 'Paused while webcam is in use.'
+    if (autoBrightnessStatus.state === 'camera_unavailable' || autoBrightnessStatus.state === 'error') {
+      return autoBrightnessStatus.error ?? 'No webcam detected.'
+    }
+    if (autoBrightnessStatus.state === 'display_unsupported') {
+      return autoBrightnessStatus.error ?? 'No DDC/CI external display detected.'
+    }
+    if (autoBrightnessStatus.lightLevel !== null && autoBrightnessStatus.targetBrightness !== null) {
+      return `Room: ${autoBrightnessStatus.lightLabel ?? 'Indoor'} (${Math.round(autoBrightnessStatus.lightLevel)}%) · Target ${autoBrightnessStatus.targetBrightness}%`
+    }
+    return 'Measuring room light…'
+  })()
 
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
@@ -388,26 +433,63 @@ function DisplaySection({
             </span>
           </div>
           {brightness?.supported ? (
-            <input
-              id={brightnessId}
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={displayBrightness}
-              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
-              onPointerUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              onKeyUp={(e) => {
-                const v = Number((e.target as HTMLInputElement).value)
-                setBrightnessDraft(null)
-                onBrightnessChange(v)
-              }}
-              className="h-12 w-full cursor-pointer accent-ember"
-            />
+            <div className="flex flex-col gap-2.5">
+              <input
+                id={brightnessId}
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={displayBrightness}
+                onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+                onPointerUp={(e) => {
+                  const v = Number((e.target as HTMLInputElement).value)
+                  setBrightnessDraft(null)
+                  onBrightnessChange(v)
+                }}
+                onKeyUp={(e) => {
+                  const v = Number((e.target as HTMLInputElement).value)
+                  setBrightnessDraft(null)
+                  onBrightnessChange(v)
+                }}
+                className="h-12 w-full cursor-pointer accent-ember"
+              />
+              <div className="flex flex-col gap-2 rounded-xl bg-paper px-3 py-2.5">
+                <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-extrabold text-ink">Auto-brightness</div>
+                    <div className="text-xs font-semibold text-ink-soft">{autoStatusText}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    {...({ switch: '' } as Record<string, string>)}
+                    checked={autoCfg.enabled}
+                    onChange={(e) =>
+                      onSave({ autoBrightness: { ...autoCfg, enabled: e.target.checked } })
+                    }
+                    aria-label="Auto-brightness"
+                    className="h-5 w-9 shrink-0 accent-ember"
+                  />
+                </label>
+                {autoCfg.enabled && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/50 pt-2">
+                    <p className="min-w-0 flex-1 text-[11px] font-semibold text-ink-faint">
+                      Drag the slider anytime to teach your preferred brightness for this room lighting.
+                    </p>
+                    {autoCustomized && (
+                      <button
+                        type="button"
+                        disabled={resettingAutoCurve}
+                        onClick={onResetAutoCurve}
+                        className="pressable shrink-0 rounded-full border border-line bg-paper-deep px-3 py-1 text-xs font-extrabold text-ink-soft disabled:opacity-40"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           ) : (
             <p className="text-xs font-semibold text-ink-faint">
               {brightness?.error ?? 'No DDC/CI external display detected.'}

@@ -53,6 +53,7 @@ export function createKiosk(deps: {
   // Linux: the panel is switched off explicitly while sleeping; a touch turns it back on
   let panelIsOff = false
   let reSleepTimer: NodeJS.Timeout | null = null
+  const sleepListeners = new Set<(sleeping: boolean) => void>()
 
   function setPanel(off: boolean): void {
     if (process.platform !== 'linux' || panelIsOff === off) return
@@ -288,6 +289,18 @@ export function createKiosk(deps: {
     } else if (blockerId === null) {
       blockerId = powerSaveBlocker.start('prevent-display-sleep')
     }
+    for (const listener of sleepListeners) listener(on)
+  }
+
+  function isSleeping(): boolean {
+    return sleeping
+  }
+
+  function onSleepChange(listener: (sleeping: boolean) => void): () => void {
+    sleepListeners.add(listener)
+    return () => {
+      sleepListeners.delete(listener)
+    }
   }
 
   /** Used by the settings "Preview" button. */
@@ -346,7 +359,9 @@ export function createKiosk(deps: {
     previewScreensaver,
     setLaunchOnStartup,
     getLaunchOnStartup,
-    reportActivity
+    reportActivity,
+    isSleeping,
+    onSleepChange
   }
 }
 

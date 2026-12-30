@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import { settings } from '../db/schema'
 import { DEFAULT_SETTINGS, type AppSettings } from '@shared/types'
+import { DEFAULT_AUTO_BRIGHTNESS, sanitizeCurve } from '@shared/autoBrightness'
 import { DEFAULT_HOME_PAGE_ID, DEFAULT_HOME_PAGE_NAME } from '@shared/home'
 
 export function createSettingsService(db: AppDb) {
@@ -41,6 +42,19 @@ export function createSettingsService(db: AppDb) {
       }
     }
     merged.extensionNavTabs = cleanExtNavTabs
+    if (
+      typeof stored.autoBrightness === 'object' &&
+      stored.autoBrightness !== null &&
+      !Array.isArray(stored.autoBrightness)
+    ) {
+      const ab = stored.autoBrightness as { enabled?: unknown; curve?: unknown }
+      merged.autoBrightness = {
+        enabled: ab.enabled === true,
+        curve: Array.isArray(ab.curve) ? sanitizeCurve(ab.curve) : []
+      }
+    } else {
+      merged.autoBrightness = { ...DEFAULT_AUTO_BRIGHTNESS, curve: [] }
+    }
     return merged
   }
 

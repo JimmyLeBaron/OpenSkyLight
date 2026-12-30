@@ -362,6 +362,16 @@ export interface ScreensaverPhotoMeta {
   height: number
 }
 
+import { DEFAULT_AUTO_BRIGHTNESS, type AutoBrightnessSettings } from '../autoBrightness'
+
+export type {
+  AutoBrightnessCurvePoint,
+  AutoBrightnessSettings,
+  AutoBrightnessState,
+  AutoBrightnessStatus
+} from '../autoBrightness'
+export { DEFAULT_AUTO_BRIGHTNESS } from '../autoBrightness'
+
 export interface AppSettings {
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1
@@ -372,6 +382,8 @@ export interface AppSettings {
   theme: 'light' | 'dark' | 'auto'
   /** Relative kiosk text size multiplier (0.85..1.35, default 1) */
   textScale: number
+  /** Webcam-driven adaptive display brightness settings */
+  autoBrightness: AutoBrightnessSettings
   weather: { lat: number; lon: number; label: string } | null
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
@@ -405,6 +417,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   temperatureUnit: 'f',
   theme: 'auto',
   textScale: 1,
+  autoBrightness: DEFAULT_AUTO_BRIGHTNESS,
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },

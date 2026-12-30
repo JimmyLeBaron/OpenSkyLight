@@ -25,6 +25,7 @@ import { createRewardsService } from './services/rewardsService'
 import { createListsService } from './services/listsService'
 import { createMealsService } from './services/mealsService'
 import { createKiosk } from './kiosk/kiosk'
+import { createAutoBrightnessService } from './kiosk/autoBrightness'
 import { createUpdater } from './updater'
 import { createRssService } from './services/rssService'
 import { createCameraService } from './services/cameraService'
@@ -63,6 +64,8 @@ if (!gotLock) {
 
     const settings = createSettingsService(db)
     const kiosk = createKiosk({ settings, broadcast })
+    const autoBrightness = createAutoBrightnessService({ settings, kiosk, broadcast })
+    app.on('will-quit', () => autoBrightness.stop())
     const updater = createUpdater({ broadcast })
     const cameraService = createCameraService(settings)
     app.on('will-quit', () => cameraService.shutdown())
@@ -138,6 +141,7 @@ if (!gotLock) {
       lists: createListsService(db),
       meals: createMealsService(db),
       kiosk,
+      autoBrightness,
       updater,
       rss: createRssService(),
       camera: cameraService,
@@ -160,6 +164,7 @@ if (!gotLock) {
       })
       syncManager.start()
       kiosk.start()
+      autoBrightness.start()
       updater.start()
       companion.applySettings()
     })

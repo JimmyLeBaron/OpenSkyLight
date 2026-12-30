@@ -1,6 +1,7 @@
 import type { ExtensionUpdateInfoDto, InstalledExtensionDto } from '../extensions'
 import type {
   AppSettings,
+  AutoBrightnessStatus,
   HomeBackgroundPhotoDto,
   CalendarCreateInput,
   CalendarDto,
@@ -211,6 +212,8 @@ export type IpcContract = {
   'kiosk:setTheme': { req: { dark: boolean }; res: void }
   'kiosk:getBrightness': { req: void; res: { supported: boolean; value: number | null; error?: string } }
   'kiosk:setBrightness': { req: { value: number }; res: { value: number } }
+  'kiosk:getAutoBrightnessStatus': { req: void; res: AutoBrightnessStatus }
+  'kiosk:resetAutoBrightnessCurve': { req: void; res: AutoBrightnessStatus }
 
   'companion:getStatus': {
     req: void

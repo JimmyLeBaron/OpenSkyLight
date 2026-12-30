@@ -155,6 +155,19 @@ export const settingsPatchSchema = z.object({
       temperatureUnit: z.enum(['f', 'c']).optional(),
       theme: z.enum(['light', 'dark', 'auto']).optional(),
       textScale: z.number().min(0.85).max(1.35).optional(),
+      autoBrightness: z
+        .object({
+          enabled: z.boolean(),
+          curve: z
+            .array(
+              z.object({
+                light: z.number().min(0).max(100),
+                brightness: z.number().min(0).max(100)
+              })
+            )
+            .max(12)
+        })
+        .optional(),
       weather: z.object({ lat: z.number(), lon: z.number(), label: z.string() }).nullable().optional(),
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),

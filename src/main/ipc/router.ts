@@ -24,6 +24,7 @@ import type { RewardsService } from '../services/rewardsService'
 import type { ListsService } from '../services/listsService'
 import type { MealsService } from '../services/mealsService'
 import type { Kiosk } from '../kiosk/kiosk'
+import type { AutoBrightnessService } from '../kiosk/autoBrightness'
 import { getDdcBrightness, setDdcBrightness } from '../kiosk/brightness'
 import { secretsStoredAsPlainText } from '../secretStorage'
 import type { Updater } from '../updater'
@@ -53,6 +54,7 @@ export interface Services {
   lists: ListsService
   meals: MealsService
   kiosk: Kiosk
+  autoBrightness: AutoBrightnessService
   updater: Updater
   rss: RssService
   camera: CameraService
@@ -105,7 +107,8 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'extensions:installLocal',
   'extensions:setEnabled',
   'extensions:uninstall',
-  'extensions:setSettings'
+  'extensions:setSettings',
+  'kiosk:resetAutoBrightnessCurve'
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
@@ -252,6 +255,7 @@ export function buildChannelTable(services: Services): ChannelTable {
     const result = services.settings.set(req.patch)
     if (req.patch.launchOnStartup !== undefined) services.kiosk.setLaunchOnStartup(req.patch.launchOnStartup)
     if (req.patch.companion !== undefined) services.companion.applySettings()
+    if (req.patch.autoBrightness !== undefined) services.autoBrightness.applySettings()
     return result
   })
 
@@ -416,7 +420,13 @@ export function buildChannelTable(services: Services): ChannelTable {
     }).catch(() => undefined)
   })
   handle('kiosk:getBrightness', null, () => getDdcBrightness())
-  handle('kiosk:setBrightness', s.brightnessSetSchema, (req) => setDdcBrightness(req.value))
+  handle('kiosk:setBrightness', s.brightnessSetSchema, async (req) => {
+    const res = await setDdcBrightness(req.value)
+    services.autoBrightness.recordManualAdjustment(res.value)
+    return res
+  })
+  handle('kiosk:getAutoBrightnessStatus', null, () => services.autoBrightness.getStatus())
+  handle('kiosk:resetAutoBrightnessCurve', null, () => services.autoBrightness.resetCurve())
 
   handle('companion:getStatus', null, () => services.companion.getStatus())
   handle('companion:issueToken', null, () => services.companion.issueToken())

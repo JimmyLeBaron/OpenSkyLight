@@ -66,6 +66,8 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'google:setCalendarSelected',
   'kiosk:getBrightness',
   'kiosk:setBrightness',
+  'kiosk:getAutoBrightnessStatus',
+  'kiosk:resetAutoBrightnessCurve',
   'auth:getStatus',
   'auth:verifyPin',
   'auth:lock',

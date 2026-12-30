@@ -396,7 +396,22 @@ export function useBrightness() {
 export function useSetBrightness() {
   return useInvalidatingMutation(
     (input: { value: number }) => ipcInvoke('kiosk:setBrightness', input),
-    [['kioskBrightness']]
+    [['kioskBrightness'], ['kioskAutoBrightness'], ['settings']]
+  )
+}
+
+export function useAutoBrightnessStatus() {
+  return useQuery({
+    queryKey: ['kioskAutoBrightness'],
+    queryFn: () => ipcInvoke('kiosk:getAutoBrightnessStatus', undefined),
+    refetchInterval: 15_000
+  })
+}
+
+export function useResetAutoBrightnessCurve() {
+  return useInvalidatingMutation(
+    () => ipcInvoke('kiosk:resetAutoBrightnessCurve', undefined),
+    [['kioskAutoBrightness'], ['kioskBrightness'], ['settings']]
   )
 }
 
@@ -497,7 +512,14 @@ export function usePushInvalidation(): void {
       const domain = (data as { domain?: string })?.domain
       if (domain === 'events') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
-      if (domain === 'settings') void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhoto'] })
+      if (domain === 'settings') {
+        void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhoto'] })
+        void queryClient.invalidateQueries({ queryKey: ['kioskAutoBrightness'] })
+      }
+      if (domain === 'brightness') {
+        void queryClient.invalidateQueries({ queryKey: ['kioskBrightness'] })
+        void queryClient.invalidateQueries({ queryKey: ['kioskAutoBrightness'] })
+      }
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       if (domain === 'people') void queryClient.invalidateQueries({ queryKey: ['goals'] })
       if (domain === 'chores') {

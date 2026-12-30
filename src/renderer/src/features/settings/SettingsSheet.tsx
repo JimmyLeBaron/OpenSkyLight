@@ -43,7 +43,9 @@ import {
   useSyncNow,
   useSyncStatus,
   useBrightness,
-  useSetBrightness
+  useSetBrightness,
+  useAutoBrightnessStatus,
+  useResetAutoBrightnessCurve
 } from '../../api/hooks'
 import { PinDialog } from '../../components/PinDialog'
 import { TimeField } from '../../components/DateTimePickers'
@@ -1293,9 +1295,30 @@ function DisplaySection() {
   const mutation = useSettingsMutation()
   const { data: brightness, isLoading: brightnessLoading, refetch: refetchBrightness } = useBrightness()
   const setBrightness = useSetBrightness()
+  const { data: autoStatus } = useAutoBrightnessStatus()
+  const resetAutoCurve = useResetAutoBrightnessCurve()
   const [brightnessDraft, setBrightnessDraft] = useState<number | null>(null)
   const [bgOpen, setBgOpen] = useState(false)
   if (!settings) return null
+
+  const autoCfg = settings.autoBrightness ?? DEFAULT_SETTINGS.autoBrightness
+  const autoCustomized = autoStatus?.customized ?? autoCfg.curve.length > 0
+  const autoStatusText = (() => {
+    if (!autoCfg.enabled) return 'Uses the webcam to adjust brightness to room light.'
+    if (!autoStatus) return 'Measuring room light…'
+    if (autoStatus.state === 'sleeping') return 'Paused during sleep schedule.'
+    if (autoStatus.state === 'camera_busy') return 'Paused while webcam is in use.'
+    if (autoStatus.state === 'camera_unavailable' || autoStatus.state === 'error') {
+      return autoStatus.error ?? 'No webcam detected.'
+    }
+    if (autoStatus.state === 'display_unsupported') {
+      return autoStatus.error ?? 'No DDC/CI external display detected.'
+    }
+    if (autoStatus.lightLevel !== null && autoStatus.targetBrightness !== null) {
+      return `Room: ${autoStatus.lightLabel ?? 'Indoor'} (${Math.round(autoStatus.lightLevel)}%) · Target ${autoStatus.targetBrightness}%`
+    }
+    return 'Measuring room light…'
+  })()
 
   const rawScale = typeof settings.textScale === 'number' ? settings.textScale : 1
   const scale = Math.min(1.35, Math.max(0.85, Math.round(rawScale * 100) / 100))
@@ -1425,19 +1448,52 @@ function DisplaySection() {
           </span>
         </div>
         {brightness?.supported ? (
-          <div className="mt-2 flex items-center gap-3">
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              aria-label="Display brightness"
-              value={displayBrightness}
-              onChange={(e) => setBrightnessDraft(Number(e.target.value))}
-              onPointerUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
-              onKeyUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
-              className="h-12 w-full cursor-pointer accent-ember"
-            />
+          <div className="mt-2 flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                aria-label="Display brightness"
+                value={displayBrightness}
+                onChange={(e) => setBrightnessDraft(Number(e.target.value))}
+                onPointerUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
+                onKeyUp={(e) => commitBrightness(Number((e.target as HTMLInputElement).value))}
+                className="h-12 w-full cursor-pointer accent-ember"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-xl border border-line/60 bg-card px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-extrabold text-ink">Auto-brightness</p>
+                  <p className="text-sm font-semibold text-ink-soft">{autoStatusText}</p>
+                </div>
+                <Toggle
+                  checked={autoCfg.enabled}
+                  onChange={(enabled) => mutation.mutate({ autoBrightness: { ...autoCfg, enabled } })}
+                  label="Auto-brightness"
+                />
+              </div>
+              {autoCfg.enabled && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/50 pt-2">
+                  <p className="min-w-0 flex-1 text-xs font-semibold text-ink-faint">
+                    Drag the slider anytime to teach your preferred brightness for this room lighting.
+                  </p>
+                  {autoCustomized && (
+                    <button
+                      type="button"
+                      disabled={resetAutoCurve.isPending}
+                      onClick={() => resetAutoCurve.mutate(undefined)}
+                      className="pressable shrink-0 rounded-full border border-line bg-paper-deep px-3 py-1 text-xs font-extrabold text-ink-soft disabled:opacity-40"
+                    >
+                      Reset learned brightness
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="mt-2 flex items-center justify-between gap-3">
