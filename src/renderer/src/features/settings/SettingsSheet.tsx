@@ -1312,7 +1312,7 @@ function DisplaySection() {
       return autoStatus.error ?? 'No webcam detected.'
     }
     if (autoStatus.state === 'display_unsupported') {
-      return autoStatus.error ?? 'No DDC/CI external display detected.'
+      return autoStatus.error ?? 'No controllable display detected.'
     }
     if (autoStatus.lightLevel !== null && autoStatus.targetBrightness !== null) {
       return `Room: ${autoStatus.lightLabel ?? 'Indoor'} (${Math.round(autoStatus.lightLevel)}%) · Target ${autoStatus.targetBrightness}%`
@@ -1499,8 +1499,8 @@ function DisplaySection() {
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-ink-soft">
               {brightnessLoading
-                ? 'Detecting DDC/CI monitor…'
-                : (brightness?.error ?? 'No DDC/CI external display detected.')}
+                ? 'Detecting display brightness…'
+                : (brightness?.error ?? 'No controllable display detected.')}
             </p>
             <button
               type="button"

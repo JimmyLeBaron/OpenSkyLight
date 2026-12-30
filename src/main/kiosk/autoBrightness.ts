@@ -442,7 +442,7 @@ export function createAutoBrightnessService(deps: {
       const display = await getBrightness()
       if (!display.supported) {
         status.state = 'display_unsupported'
-        status.error = display.error ?? 'No DDC/CI external display detected'
+        status.error = display.error ?? 'No controllable display detected'
         broadcast('push:dataChanged', { domain: 'brightness' })
         return getStatus()
       }
