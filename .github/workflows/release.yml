@@ -1,8 +1,8 @@
 name: Release
 
-# Pushing a version tag (v0.8.1, v1.0.0, ...) builds the Windows installer and
-# Linux x86_64 release artifacts (tarball + SHA-256 checksum + .deb) and attaches
-# them to a GitHub Release. Both Windows apps and Linux kiosks auto-update from there.
+# Pushing a version tag (v0.8.1, v1.0.0, ...) builds the Linux x86_64 release
+# artifacts (tarball + SHA-256 checksum + .deb) and attaches them to a GitHub
+# Release. Linux kiosks auto-update from there overnight.
 #
 # Tags containing a '-' (v0.9.1-beta.1) publish as PRERELEASES: stable kiosks
 # ignore them, so a risky build can soak on a canary kiosk first.
@@ -16,42 +16,8 @@ permissions:
 
 jobs:
   ci:
-    # the full CI (incl. e2e + packaged smoke) must pass on the tagged commit
+    # the full Linux CI (incl. packaged smoke test) must pass on the tagged commit
     uses: ./.github/workflows/ci.yml
-
-  release:
-    needs: ci
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Tag must match package.json version
-        shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")
-          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version v$v"
-            exit 1
-          fi
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build and publish release
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npm run release -- -c.publish.owner="${{ github.repository_owner }}" -c.publish.releaseType=prerelease
-          else
-            npm run release -- -c.publish.owner="${{ github.repository_owner }}"
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release-linux:
     needs: ci

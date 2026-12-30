@@ -152,7 +152,7 @@ async function startMockServer(getReleases: () => MockRelease[]): Promise<{ serv
   return { server, baseUrl: `http://127.0.0.1:${port}` }
 }
 
-describe('kiosk-autoupdate.sh', () => {
+describe.skipIf(process.platform === 'win32')('kiosk-autoupdate.sh', () => {
   const temps: string[] = []
   const servers: Server[] = []
 
@@ -331,6 +331,21 @@ describe('kiosk-autoupdate.sh', () => {
     expect(basename(readlinkSync(betaCtx.currentLink))).toBe('1.1.0-beta.1')
     expect(readFileSync(stableCtx.argsLog, 'utf8')).toContain('--user -M testuser@ restart openskylight.service')
     expect(readFileSync(betaCtx.argsLog, 'utf8')).not.toContain('--user')
+  })
+})
+
+describe('bootHealth', () => {
+  const temps: string[] = []
+  const mkTmp = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'osl-boothealth-test-'))
+    temps.push(dir)
+    return dir
+  }
+
+  afterEach(() => {
+    while (temps.length > 0) {
+      rmSync(temps.pop()!, { recursive: true, force: true })
+    }
   })
 
   it('resolveAppVersion reads package.json (walking up from out/main) when unpackaged and uses fallback when packaged', () => {

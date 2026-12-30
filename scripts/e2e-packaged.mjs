@@ -1,7 +1,7 @@
 // Boots the PACKAGED app (dist/win-unpacked, or dist/linux-unpacked on Linux) to verify asar paths and the
 // rebuilt native module work outside the dev harness.
 import { _electron as electron } from 'playwright-core'
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -21,6 +21,13 @@ const app = await electron.launch({
 try {
   const page = await app.firstWindow()
   await page.waitForSelector('[data-tile-type="todayEvents"]', { timeout: 20000 }) // home is the boot view
+  // Verify the packaged app wrote last-healthy-boot.json with the package.json version
+  const pkgVersion = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version
+  const bootMarker = JSON.parse(readFileSync(join(userData, 'last-healthy-boot.json'), 'utf8'))
+  if (bootMarker.version !== pkgVersion)
+    throw new Error(`boot marker version mismatch: expected ${pkgVersion}, got ${bootMarker.version}`)
+
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click()
   await page.getByRole('button', { name: 'Week', exact: true }).click()
   // prove the database works in the packaged build
   await page.getByLabel('Add event').click()
