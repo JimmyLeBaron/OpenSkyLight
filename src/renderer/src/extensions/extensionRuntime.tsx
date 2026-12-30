@@ -32,6 +32,7 @@ export interface ExtensionRendererDefinition {
   tiles?: Record<string, ComponentType<ExtensionTileComponentProps>>
   pages?: Record<string, ComponentType<Record<string, never>>>
   settings?: ComponentType<{ extensionId: string }>
+  overlay?: ComponentType<Record<string, never>>
 }
 
 interface ExtensionRegistryState {
@@ -297,6 +298,25 @@ export function useExtensionRuntimeSync(): void {
       }
     }
   }, [extensions])
+}
+
+export function ExtensionOverlays() {
+  const { data: extensions = [] } = useExtensions()
+  const defs = useExtensionRegistry((s) => s.defs)
+  return (
+    <>
+      {extensions.map((ext) => {
+        if (!ext.enabled) return null
+        const Overlay = defs[ext.id]?.overlay
+        if (!Overlay) return null
+        return (
+          <ExtensionErrorBoundary key={ext.id} name={ext.manifest.name}>
+            <Overlay />
+          </ExtensionErrorBoundary>
+        )
+      })}
+    </>
+  )
 }
 
 export class ExtensionErrorBoundary extends Component<

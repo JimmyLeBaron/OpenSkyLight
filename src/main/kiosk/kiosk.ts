@@ -303,6 +303,11 @@ export function createKiosk(deps: {
     }
   }
 
+  function wakeScreensaver(): void {
+    lastActivity = Date.now()
+    setScreensaver(false)
+  }
+
   /** Used by the settings "Preview" button. */
   function previewScreensaver(): void {
     broadcast('push:kioskIdle', { state: 'screensaver' })
@@ -356,6 +361,7 @@ export function createKiosk(deps: {
     uploadPhoto,
     deletePhoto,
     pickFolder,
+    wakeScreensaver,
     previewScreensaver,
     setLaunchOnStartup,
     getLaunchOnStartup,

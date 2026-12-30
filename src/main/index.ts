@@ -63,6 +63,7 @@ if (!gotLock) {
     const deviceTz = (): string => DateTime.local().zoneName ?? 'UTC'
 
     const settings = createSettingsService(db)
+    const auth = createAuthService(settings)
     const kiosk = createKiosk({ settings, broadcast })
     const autoBrightness = createAutoBrightnessService({ settings, kiosk, broadcast })
     app.on('will-quit', () => autoBrightness.stop())
@@ -88,6 +89,8 @@ if (!gotLock) {
       dataRootDir: join(app.getPath('userData'), 'extensions-data'),
       settings,
       people,
+      kiosk,
+      auth,
       broadcast
     })
     app.on('will-quit', () => {
@@ -134,7 +137,7 @@ if (!gotLock) {
       mealSync,
       syncManager,
       weather: createWeatherService(settings),
-      auth: createAuthService(settings),
+      auth,
       chores: choresService,
       goals: goalsService,
       rewards: createRewardsService(db, choresService),

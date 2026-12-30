@@ -23,6 +23,8 @@ import {
 import type { AppSettings, PersonDto } from '@shared/types'
 import type { SettingsService } from './settingsService'
 import type { PeopleService } from './peopleService'
+import type { AuthService } from './authService'
+import type { Kiosk } from '../kiosk/kiosk'
 import { AppError } from './errors'
 import { extractZipSafely } from './zipExtract'
 
@@ -30,7 +32,10 @@ export interface ExtensionIpcOptions {
   companion?: boolean
 }
 
-export type ExtensionIpcHandler = (payload: unknown) => Promise<unknown> | unknown
+export type ExtensionIpcHandler = (
+  payload: unknown,
+  caller: 'kiosk' | 'companion'
+) => Promise<unknown> | unknown
 
 export interface ExtensionMainContext {
   id: string
@@ -54,6 +59,15 @@ export interface ExtensionMainContext {
   }
   hostSettings: {
     getAll(): AppSettings
+  }
+  kiosk: {
+    isSleeping(): boolean
+    wakeScreensaver(): void
+  }
+  auth: {
+    pinSet(): boolean
+    isUnlocked(): boolean
+    assertUnlocked(): void
   }
   fetch: typeof fetch
   broadcast: () => void
@@ -137,6 +151,8 @@ export function createExtensionManager(deps: {
   dataRootDir: string
   settings: SettingsService
   people: PeopleService
+  kiosk?: Pick<Kiosk, 'isSleeping' | 'wakeScreensaver'>
+  auth?: Pick<AuthService, 'pinSet' | 'isUnlocked' | 'assertUnlocked'>
   broadcast: (channel: 'push:dataChanged', payload: { domain: 'extensions' | 'settings' | `ext:${string}` }) => void
   fetchFn?: typeof fetch
   registerProtocol?: boolean
@@ -348,6 +364,15 @@ export function createExtensionManager(deps: {
       },
       hostSettings: {
         getAll: () => settings.getAll()
+      },
+      kiosk: {
+        isSleeping: () => deps.kiosk?.isSleeping() ?? false,
+        wakeScreensaver: () => deps.kiosk?.wakeScreensaver()
+      },
+      auth: {
+        pinSet: () => deps.auth?.pinSet() ?? false,
+        isUnlocked: () => deps.auth?.isUnlocked() ?? true,
+        assertUnlocked: () => deps.auth?.assertUnlocked()
       },
       fetch: fetchFn,
       broadcast: () => broadcast('push:dataChanged', { domain: `ext:${manifest.id}` }),
@@ -653,7 +678,7 @@ export function createExtensionManager(deps: {
     if (caller === 'companion' && !entry.companion) {
       throw new AppError('UNAUTHORIZED', `Handler "${method}" is not exposed to the Phone Companion`)
     }
-    return await entry.handler(payload)
+    return await entry.handler(payload, caller)
   }
 
   function readAsset(extensionId: string, relPath: string): { content: Buffer; contentType: string } | null {

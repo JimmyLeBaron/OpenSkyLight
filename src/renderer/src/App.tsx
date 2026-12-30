@@ -3,6 +3,7 @@ import { isExtensionView, parseExtensionView } from '@shared/extensions'
 import { useExtensions, usePushInvalidation, useSettings } from './api/hooks'
 import {
   ExtensionErrorBoundary,
+  ExtensionOverlays,
   useExtensionRegistry,
   useExtensionRuntimeSync
 } from './extensions/extensionRuntime'
@@ -115,6 +116,7 @@ export default function App() {
       <Toasts />
       <UpdateBanner />
       <KioskOverlays />
+      <ExtensionOverlays />
     </div>
   )
 }

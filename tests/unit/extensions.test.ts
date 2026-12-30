@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
@@ -584,5 +584,79 @@ describe('extensions framework', () => {
     expect(res3.updated).toHaveLength(0)
     expect(res3.failed).toHaveLength(0)
     expect(downloadCount).toBe(beforeFailDownloads + 1)
+  })
+
+  it('exposes caller, kiosk power helpers, and auth guard to extension main handlers', async () => {
+    const root = mkTmp()
+    const extensionsDir = join(root, 'extensions')
+    const dataRootDir = join(root, 'extensions-data')
+    const settings = makeMemorySettings()
+    const people = makeStubPeople()
+    const broadcast = vi.fn()
+    const extDir = join(extensionsDir, 'hook-ext')
+    mkdirSync(extDir, { recursive: true })
+    writeFileSync(
+      join(extDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'hook-ext',
+        name: 'Hook Test',
+        version: '1.0.0',
+        description: 'Tests host hooks',
+        entry: { main: 'main.js' },
+        tiles: [],
+        pages: [],
+        companionPages: []
+      })
+    )
+    writeFileSync(
+      join(extDir, 'main.js'),
+      `
+      module.exports.activate = (ctx) => {
+        ctx.ipc.handle('who', (_p, caller) => caller, { companion: true });
+        ctx.ipc.handle('sleep', () => ctx.kiosk.isSleeping());
+        ctx.ipc.handle('wake', () => { ctx.kiosk.wakeScreensaver(); return 'woke'; });
+        ctx.ipc.handle('edit', (_p, caller) => {
+          if (caller === 'kiosk') ctx.auth.assertUnlocked();
+          return 'ok:' + caller;
+        }, { companion: true });
+      };
+      `
+    )
+
+    let sleeping = true
+    const wakeScreensaver = vi.fn()
+    let unlocked = false
+    const assertUnlocked = vi.fn(() => {
+      if (!unlocked) throw new Error('Locked')
+    })
+
+    const mgr = createExtensionManager({
+      extensionsDir,
+      dataRootDir,
+      settings,
+      people,
+      kiosk: { isSleeping: () => sleeping, wakeScreensaver },
+      auth: { pinSet: () => true, isUnlocked: () => unlocked, assertUnlocked },
+      broadcast,
+      registerProtocol: false,
+      enableAutoUpdate: false
+    })
+    await mgr.start()
+
+    expect(await mgr.invoke('hook-ext', 'who', undefined, 'kiosk')).toBe('kiosk')
+    expect(await mgr.invoke('hook-ext', 'who', undefined, 'companion')).toBe('companion')
+
+    expect(await mgr.invoke('hook-ext', 'sleep', undefined, 'kiosk')).toBe(true)
+    sleeping = false
+    expect(await mgr.invoke('hook-ext', 'sleep', undefined, 'kiosk')).toBe(false)
+    expect(await mgr.invoke('hook-ext', 'wake', undefined, 'kiosk')).toBe('woke')
+    expect(wakeScreensaver).toHaveBeenCalledTimes(1)
+
+    await expect(mgr.invoke('hook-ext', 'edit', undefined, 'kiosk')).rejects.toThrow('Locked')
+    expect(await mgr.invoke('hook-ext', 'edit', undefined, 'companion')).toBe('ok:companion')
+
+    unlocked = true
+    expect(await mgr.invoke('hook-ext', 'edit', undefined, 'kiosk')).toBe('ok:kiosk')
+    await mgr.shutdown()
   })
 })
