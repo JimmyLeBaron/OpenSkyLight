@@ -154,6 +154,15 @@ const LAYOUTS_WITH_MIC = {
   numbers: ['1 2 3 4 5 6 7 8 9 0', '- / : ; ( ) $ & @ "', '{shift} . , ? ! # % + {bksp}', '{abc} {mic} {space} {done}']
 }
 
+const MIC_SVG =
+  '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Voice input"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M9 21h6"/></svg>'
+
+const STOP_SVG =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-label="Stop listening"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>'
+
+const BUSY_SVG =
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-label="Transcribing"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/></svg>'
+
 const BASE_DISPLAY = {
   '{bksp}': '⌫',
   '{shift}': '⇧',
@@ -285,16 +294,21 @@ export function OskTray() {
 
   const display = {
     ...BASE_DISPLAY,
-    '{mic}': sttState === 'listening' ? '⏹' : sttState === 'transcribing' ? '…' : '🎤'
+    '{mic}': sttState === 'listening' ? STOP_SVG : sttState === 'transcribing' ? BUSY_SVG : MIC_SVG
   }
-  const buttonTheme = micAvailable
-    ? [
-        {
-          class: sttState === 'listening' ? 'osl-mic-key osl-mic-listening' : 'osl-mic-key',
-          buttons: '{mic}'
-        }
-      ]
-    : undefined
+  const buttonTheme = [
+    { class: 'osl-row-mod', buttons: '{numbers} {abc}' },
+    { class: 'osl-row-space', buttons: '{space}' },
+    { class: 'osl-row-done', buttons: '{done}' },
+    ...(micAvailable
+      ? [
+          {
+            class: sttState === 'listening' ? 'osl-mic-key osl-mic-listening' : 'osl-mic-key',
+            buttons: '{mic}'
+          }
+        ]
+      : [])
+  ]
 
   return (
     <div className="osl-osk-tray fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-paper/95 px-3 pt-3 pb-4 shadow-float backdrop-blur-md">

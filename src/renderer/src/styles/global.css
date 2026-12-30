@@ -240,10 +240,31 @@ body::before {
   background: var(--color-paper-deep);
   font-size: 15px;
 }
+.osl-keyboard.simple-keyboard .hg-button.osl-row-mod {
+  flex: 0 0 108px;
+}
+.osl-keyboard.simple-keyboard .hg-button.osl-row-space {
+  flex: 1 1 auto;
+  min-width: 180px;
+}
+.osl-keyboard.simple-keyboard .hg-button.osl-row-done {
+  flex: 0 0 128px;
+  background: var(--color-ember);
+  color: #ffffff;
+}
+.osl-keyboard.simple-keyboard .hg-button.osl-row-done:active {
+  background: var(--color-ember-deep);
+}
 .osl-keyboard.simple-keyboard .hg-button.osl-mic-key {
+  flex: 0 0 68px;
   background: var(--color-paper-deep);
-  font-size: 22px;
-  max-width: 76px;
+  color: var(--color-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.osl-keyboard.simple-keyboard .hg-button.osl-mic-key svg {
+  pointer-events: none;
 }
 .osl-keyboard.simple-keyboard .hg-button.osl-mic-listening {
   background: #dc2626;
