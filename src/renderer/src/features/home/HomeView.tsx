@@ -24,6 +24,16 @@ import {
 } from '../../components/icons'
 import { buildExtensionTileSpecs, resolveTileMeta, TILE_REGISTRY } from './tileRegistry'
 import { useHomeGrid } from './useHomeGrid'
+import {
+  applyEdgeResistance,
+  decideSwipeDirection,
+  LONG_PRESS_MS,
+  LONG_PRESS_SLOP_PX,
+  LONG_PRESS_VISUAL_DELAY_MS,
+  SWIPE_LOCK_DX_PX,
+  SWIPE_LOCK_DY_PX,
+  SWIPE_LOCK_RATIO
+} from '@shared/homeGestures'
 import { AddTileSheet } from './AddTileSheet'
 import { useHomeBackdropInfo } from './HomeBackdrop'
 import { HomeBackgroundSheet } from './HomeBackgroundSheet'
@@ -111,6 +121,8 @@ export function HomeView() {
   const [createPageOpen, setCreatePageOpen] = useState(false)
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [swipeOffsetX, setSwipeOffsetX] = useState(0)
+  const [isSwiping, setIsSwiping] = useState(false)
+  const [pressingTileId, setPressingTileId] = useState<string | null>(null)
   const editing = draftPages !== null
   const effectivePages = draftPages ?? pages
   const backdrop = useHomeBackdropInfo()
@@ -132,9 +144,23 @@ export function HomeView() {
     pointerId: number
     startX: number
     startY: number
+    lastX: number
+    lastTime: number
+    vx: number
     locked: 'none' | 'horizontal' | 'vertical'
+    captured: boolean
+  } | null>(null)
+  const longPressRef = useRef<{
+    tileId: string
+    pointerId: number
+    startX: number
+    startY: number
+    visualTimer: number
+    fireTimer: number
   } | null>(null)
   const suppressClickRef = useRef(false)
+  const suppressTimerRef = useRef<number | null>(null)
+  const enterEditRef = useRef<() => void>(() => {})
 
   const updateActiveTiles = (nextTiles: HomeTile[]): void => {
     setDraftPages((prev) =>
@@ -165,6 +191,78 @@ export function HomeView() {
       setDraftPages(clonePages())
     }
   }
+  enterEditRef.current = enterEdit
+
+  const armClickSuppression = (): void => {
+    suppressClickRef.current = true
+    if (suppressTimerRef.current !== null) {
+      window.clearTimeout(suppressTimerRef.current)
+    }
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false
+      suppressTimerRef.current = null
+    }, 400)
+  }
+
+  const cancelLongPress = (): void => {
+    const lp = longPressRef.current
+    if (!lp) return
+    window.clearTimeout(lp.visualTimer)
+    window.clearTimeout(lp.fireTimer)
+    longPressRef.current = null
+    setPressingTileId(null)
+  }
+
+  useEffect(() => {
+    cancelLongPress()
+    if (editing) {
+      swipeRef.current = null
+      setIsSwiping(false)
+      setSwipeOffsetX(0)
+    }
+  }, [editing, activePage.id])
+
+  useEffect(() => {
+    return () => {
+      cancelLongPress()
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handleTileLongPressDown = (tileId: string, e: ReactPointerEvent<HTMLElement>): void => {
+    if (editing || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+    cancelLongPress()
+    const startX = e.clientX
+    const startY = e.clientY
+    const pointerId = e.pointerId
+    const visualTimer = window.setTimeout(() => {
+      if (longPressRef.current?.pointerId === pointerId && longPressRef.current.tileId === tileId) {
+        setPressingTileId(tileId)
+      }
+    }, LONG_PRESS_VISUAL_DELAY_MS)
+    const fireTimer = window.setTimeout(() => {
+      if (longPressRef.current?.pointerId !== pointerId || longPressRef.current.tileId !== tileId) return
+      longPressRef.current = null
+      setPressingTileId(null)
+      swipeRef.current = null
+      setIsSwiping(false)
+      setSwipeOffsetX(0)
+      armClickSuppression()
+      navigator.vibrate?.(20)
+      enterEditRef.current()
+    }, LONG_PRESS_MS)
+    longPressRef.current = { tileId, pointerId, startX, startY, visualTimer, fireTimer }
+  }
+
+  const handleTileLongPressMove = (e: ReactPointerEvent<HTMLElement>): void => {
+    const lp = longPressRef.current
+    if (!lp || e.pointerId !== lp.pointerId) return
+    if (Math.hypot(e.clientX - lp.startX, e.clientY - lp.startY) > LONG_PRESS_SLOP_PX) {
+      cancelLongPress()
+    }
+  }
 
   const relock = (): void => {
     if (auth?.pinSet) authMutations.lock.mutate(undefined)
@@ -193,19 +291,43 @@ export function HomeView() {
   }
 
   const handleSwipeDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (editing || effectivePages.length <= 1 || !e.isPrimary) return
-    swipeRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'none' }
+    if (editing || effectivePages.length <= 1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+    swipeRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      vx: 0,
+      locked: 'none',
+      captured: false
+    }
   }
 
   const handleSwipeMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
     const s = swipeRef.current
     if (!s || e.pointerId !== s.pointerId || editing) return
+    const now = performance.now()
+    const dt = now - s.lastTime
+    if (dt > 0) {
+      s.vx = (e.clientX - s.lastX) / dt
+      s.lastX = e.clientX
+      s.lastTime = now
+    }
     const dx = e.clientX - s.startX
     const dy = e.clientY - s.startY
     if (s.locked === 'none') {
-      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (Math.abs(dx) > SWIPE_LOCK_DX_PX && Math.abs(dx) > Math.abs(dy) * SWIPE_LOCK_RATIO) {
         s.locked = 'horizontal'
-      } else if (Math.abs(dy) > 16) {
+        cancelLongPress()
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          s.captured = true
+        } catch {
+          // ignore if capture is unavailable for synthetic pointers
+        }
+        setIsSwiping(true)
+      } else if (Math.abs(dy) > SWIPE_LOCK_DY_PX) {
         s.locked = 'vertical'
         return
       } else {
@@ -213,30 +335,152 @@ export function HomeView() {
       }
     }
     if (s.locked !== 'horizontal') return
-    const atLeftEdge = activeIndex === 0 && dx > 0
-    const atRightEdge = activeIndex === effectivePages.length - 1 && dx < 0
-    setSwipeOffsetX(atLeftEdge || atRightEdge ? dx * 0.35 : dx)
+    setSwipeOffsetX(applyEdgeResistance(dx, activeIndex, effectivePages.length))
   }
 
   const finishSwipe = (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean): void => {
     const s = swipeRef.current
     if (!s || e.pointerId !== s.pointerId) return
+    if (s.captured) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      } catch {
+        // ignore
+      }
+    }
     swipeRef.current = null
+    setIsSwiping(false)
+    setSwipeOffsetX(0)
     if (s.locked === 'horizontal') {
-      const dx = e.clientX - s.startX
-      suppressClickRef.current = true
-      requestAnimationFrame(() => {
-        suppressClickRef.current = false
-      })
+      armClickSuppression()
       if (!cancelled) {
-        if (dx <= -60 && activeIndex < effectivePages.length - 1) {
-          setActiveHomePageId(effectivePages[activeIndex + 1]!.id)
-        } else if (dx >= 60 && activeIndex > 0) {
-          setActiveHomePageId(effectivePages[activeIndex - 1]!.id)
+        const dx = e.clientX - s.startX
+        const viewportWidth = containerRef.current?.clientWidth || window.innerWidth
+        const delta = decideSwipeDirection({
+          dx,
+          vx: s.vx,
+          viewportWidth,
+          activeIndex,
+          pageCount: effectivePages.length
+        })
+        if (delta !== 0) {
+          setActiveHomePageId(effectivePages[activeIndex + delta]!.id)
         }
       }
     }
-    setSwipeOffsetX(0)
+  }
+
+  const renderTileCard = (tile: HomeTile, isActivePage: boolean) => {
+    const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
+    const isActive = isActivePage && grid.activeTileId === tile.id
+    const meta = resolveTileMeta(tile.type, extensions)
+    const fullBleed = !!meta.fullBleed
+    const hasColor = !fullBleed && isValidHexColor(tile.config?.color)
+    const surface = fullBleed ? {} : tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
+    const padClass = fullBleed ? 'p-0' : 'p-4'
+    const surfaceClass = fullBleed
+      ? ''
+      : `${hasColor ? 'border-2' : backdrop.isPhoto ? 'border' : ''} ${
+          backdrop.isPhoto ? 'backdrop-blur-md' : ''
+        }`
+
+    if (!editing || !isActivePage) {
+      const isPressing = isActivePage && pressingTileId === tile.id
+      const pressClass = isPressing
+        ? 'scale-[0.97] ring-2 ring-ember/60 transition-transform duration-150'
+        : ''
+      const previewClass = isActivePage ? '' : 'pointer-events-none'
+      const longPressHandlers = isActivePage
+        ? {
+            onPointerDown: (e: ReactPointerEvent<HTMLElement>) => handleTileLongPressDown(tile.id, e),
+            onPointerMove: handleTileLongPressMove,
+            onPointerUp: cancelLongPress,
+            onPointerCancel: cancelLongPress,
+            onContextMenu: (e: React.MouseEvent<HTMLElement>) => e.preventDefault()
+          }
+        : {}
+      const navTarget = meta.navTarget
+      if (meta.interactive) {
+        return (
+          <div
+            key={tile.id}
+            data-tile-id={tile.id}
+            data-tile-type={tile.type}
+            style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'pan-y' }}
+            {...longPressHandlers}
+            className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card select-none ${surfaceClass} ${pressClass} ${previewClass} overflow-hidden`}
+          >
+            <TileBody tile={tile} compact={compact} extensions={extensions} />
+          </div>
+        )
+      }
+      return (
+        <button
+          key={tile.id}
+          type="button"
+          tabIndex={isActivePage ? undefined : -1}
+          data-tile-id={tile.id}
+          data-tile-type={tile.type}
+          style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'pan-y' }}
+          onClick={() => isActivePage && navTarget && setView(navTarget)}
+          {...longPressHandlers}
+          className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card select-none ${surfaceClass} ${
+            navTarget ? 'pressable' : 'cursor-default'
+          } ${pressClass} ${previewClass} overflow-hidden`}
+        >
+          <TileBody tile={tile} compact={compact} extensions={extensions} />
+        </button>
+      )
+    }
+
+    return (
+      <div
+        key={tile.id}
+        data-tile-id={tile.id}
+        data-tile-type={tile.type}
+        style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'none' }}
+        {...grid.tileHandlers(tile.id)}
+        className={`rounded-card bg-card ${padClass} shadow-card select-none ${surfaceClass} ${
+          isActive ? 'ring-4 ring-ember' : 'ring-2 ring-ember/50'
+        } overflow-hidden`}
+      >
+        <TileBody tile={tile} compact={compact} extensions={extensions} />
+        {/* color picker */}
+        {!fullBleed && (
+          <button
+            type="button"
+            aria-label={`Color ${meta.label}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setColorTileId(tile.id)}
+            className="pressable absolute top-1.5 right-15 flex h-12 w-12 items-center justify-center rounded-full bg-card/95 text-ink shadow-card ring-1 ring-line"
+            style={hasColor ? { backgroundColor: tile.config?.color, color: '#ffffff' } : undefined}
+          >
+            <PaletteIcon size={18} />
+          </button>
+        )}
+        {/* remove */}
+        <button
+          type="button"
+          aria-label={`Remove ${meta.label}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => updateActiveTiles(effective.filter((t) => t.id !== tile.id))}
+          className="pressable absolute top-1.5 right-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-ink/80 text-paper"
+        >
+          <XIcon size={18} />
+        </button>
+        {/* resize grip */}
+        <div
+          data-resize-handle
+          {...grid.resizeHandlers(tile.id)}
+          style={{ touchAction: 'none' }}
+          className="absolute right-0 bottom-0 flex h-14 w-14 cursor-nwse-resize items-end justify-end p-2 text-ink-faint"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-paper-deep">
+            <GripIcon size={18} />
+          </span>
+        </div>
+      </div>
+    )
   }
 
   const editingPageIndex = editingPageId ? effectivePages.findIndex((p) => p.id === editingPageId) : -1
@@ -247,14 +491,13 @@ export function HomeView() {
       {/* Keep containerRef mounted across page switches so ResizeObserver never resets cellW */}
       <div
         ref={containerRef}
-        className={`relative min-h-0 flex-1 ${editing && !showPageBar ? 'mb-24' : ''}`}
+        className={`relative min-h-0 flex-1 overflow-hidden select-none ${editing && !showPageBar ? 'mb-24' : ''}`}
         data-home-grid
         data-home-page-id={activePage.id}
         style={{
-          touchAction: editing ? 'none' : 'pan-y',
-          transform: swipeOffsetX ? `translateX(${swipeOffsetX}px)` : undefined,
-          transition: swipeOffsetX === 0 ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'
+          touchAction: editing ? 'none' : 'pan-y'
         }}
+        onDragStart={(e) => e.preventDefault()}
         onPointerDown={handleSwipeDown}
         onPointerMove={handleSwipeMove}
         onPointerUp={(e) => finishSwipe(e, false)}
@@ -264,120 +507,62 @@ export function HomeView() {
             e.preventDefault()
             e.stopPropagation()
             suppressClickRef.current = false
+            if (suppressTimerRef.current !== null) {
+              window.clearTimeout(suppressTimerRef.current)
+              suppressTimerRef.current = null
+            }
           }
         }}
       >
         {/* nothing renders until settings load (the fallback default layout must
             never be mistaken for the user's) and the grid is measured */}
-        {settings != null &&
-          grid.ready &&
-          effective.map((tile) => {
-          const compact = tile.w * grid.cellW < 260 || tile.h * grid.cellH < 170
-          const isActive = grid.activeTileId === tile.id
-          const meta = resolveTileMeta(tile.type, extensions)
-          const fullBleed = !!meta.fullBleed
-          const hasColor = !fullBleed && isValidHexColor(tile.config?.color)
-          const surface = fullBleed ? {} : tileSurfaceStyle(tile.config?.color, backdrop.isPhoto)
-          const padClass = fullBleed ? 'p-0' : 'p-4'
-          const surfaceClass = fullBleed
-            ? ''
-            : `${hasColor ? 'border-2' : backdrop.isPhoto ? 'border' : ''} ${
-                backdrop.isPhoto ? 'backdrop-blur-md' : ''
-              }`
-          if (!editing) {
-            const navTarget = meta.navTarget
-            if (meta.interactive) {
+        {settings != null && grid.ready && (
+          <div
+            className="relative h-full w-full"
+            style={{
+              transform: `translate3d(calc(${-activeIndex * 100}% + ${swipeOffsetX}px), 0, 0)`,
+              transition: isSwiping ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'transform'
+            }}
+          >
+            {effectivePages.map((page, idx) => {
+              const isActivePage = idx === activeIndex
+              const shouldMount = Math.abs(idx - activeIndex) <= 1
               return (
                 <div
-                  key={tile.id}
-                  data-tile-id={tile.id}
-                  data-tile-type={tile.type}
-                  style={{ ...grid.tileStyle(tile), ...surface }}
-                  className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} overflow-hidden`}
+                  key={page.id}
+                  data-home-page-pane={page.id}
+                  className="absolute inset-0"
+                  style={{ transform: `translateX(${idx * 100}%)` }}
+                  aria-hidden={!isActivePage || undefined}
                 >
-                  <TileBody tile={tile} compact={compact} extensions={extensions} />
+                  {shouldMount && page.tiles.map((tile) => renderTileCard(tile, isActivePage))}
+
+                  {isActivePage && grid.ghost && (
+                    <div
+                      className={`pointer-events-none absolute z-10 rounded-card border-[3px] border-dashed ${
+                        grid.ghost.valid ? 'border-ember bg-ember/15' : 'border-ember-deep/60 bg-ember-deep/10'
+                      }`}
+                      style={{
+                        left: grid.ghost.left,
+                        top: grid.ghost.top,
+                        width: grid.ghost.width,
+                        height: grid.ghost.height
+                      }}
+                    />
+                  )}
+
+                  {isActivePage && page.tiles.length === 0 && !editing && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                      <div className="font-display text-3xl text-ink-faint">
+                        {effectivePages.length > 1 ? `${page.name} is empty` : 'Your home screen is empty'}
+                      </div>
+                      <BigButton onClick={enterEdit}>Customize</BigButton>
+                    </div>
+                  )}
                 </div>
               )
-            }
-            return (
-              <button
-                key={tile.id}
-                type="button"
-                data-tile-id={tile.id}
-                data-tile-type={tile.type}
-                style={{ ...grid.tileStyle(tile), ...surface }}
-                onClick={() => navTarget && setView(navTarget)}
-                className={`animate-rise rounded-card bg-card ${padClass} text-left shadow-card ${surfaceClass} ${navTarget ? 'pressable' : 'cursor-default'} overflow-hidden`}
-              >
-                <TileBody tile={tile} compact={compact} extensions={extensions} />
-              </button>
-            )
-          }
-          return (
-            <div
-              key={tile.id}
-              data-tile-id={tile.id}
-              data-tile-type={tile.type}
-              style={{ ...grid.tileStyle(tile), ...surface, touchAction: 'none' }}
-              {...grid.tileHandlers(tile.id)}
-              className={`rounded-card bg-card ${padClass} shadow-card select-none ${surfaceClass} ${
-                isActive ? 'ring-4 ring-ember' : 'ring-2 ring-ember/50'
-              } overflow-hidden`}
-            >
-              <TileBody tile={tile} compact={compact} extensions={extensions} />
-              {/* color picker */}
-              {!fullBleed && (
-                <button
-                  type="button"
-                  aria-label={`Color ${meta.label}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => setColorTileId(tile.id)}
-                  className="pressable absolute top-1.5 right-15 flex h-12 w-12 items-center justify-center rounded-full bg-card/95 text-ink shadow-card ring-1 ring-line"
-                  style={hasColor ? { backgroundColor: tile.config?.color, color: '#ffffff' } : undefined}
-                >
-                  <PaletteIcon size={18} />
-                </button>
-              )}
-              {/* remove */}
-              <button
-                type="button"
-                aria-label={`Remove ${meta.label}`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => updateActiveTiles(effective.filter((t) => t.id !== tile.id))}
-                className="pressable absolute top-1.5 right-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-ink/80 text-paper"
-              >
-                <XIcon size={18} />
-              </button>
-              {/* resize grip */}
-              <div
-                data-resize-handle
-                {...grid.resizeHandlers(tile.id)}
-                style={{ touchAction: 'none' }}
-                className="absolute right-0 bottom-0 flex h-14 w-14 cursor-nwse-resize items-end justify-end p-2 text-ink-faint"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-paper-deep">
-                  <GripIcon size={18} />
-                </span>
-              </div>
-            </div>
-          )
-        })}
-
-        {grid.ghost && (
-          <div
-            className={`pointer-events-none absolute z-10 rounded-card border-[3px] border-dashed ${
-              grid.ghost.valid ? 'border-ember bg-ember/15' : 'border-ember-deep/60 bg-ember-deep/10'
-            }`}
-            style={{ left: grid.ghost.left, top: grid.ghost.top, width: grid.ghost.width, height: grid.ghost.height }}
-          />
-        )}
-
-        {settings && effective.length === 0 && !editing && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-            <div className="font-display text-3xl text-ink-faint">
-              {effectivePages.length > 1 ? `${activePage.name} is empty` : 'Your home screen is empty'}
-            </div>
-            <BigButton onClick={enterEdit}>Customize</BigButton>
+            })}
           </div>
         )}
       </div>

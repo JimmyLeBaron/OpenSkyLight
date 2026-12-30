@@ -185,13 +185,20 @@ export function OskTray() {
   const [sttState, setSttState] = useState<SttState>('idle')
   const [level, setLevel] = useState(0)
 
-  const { data: sttStatus } = useQuery({
+  const { data: sttStatus, refetch: refetchSttStatus } = useQuery({
     queryKey: ['sttStatus'],
     queryFn: () => ipcInvoke('stt:getStatus', undefined),
     staleTime: 60_000,
-    retry: false
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.available ? false : 15_000)
   })
   const micAvailable = sttStatus?.available === true
+
+  useEffect(() => {
+    if (target && !sttStatus?.available) {
+      void refetchSttStatus()
+    }
+  }, [target?.id, sttStatus?.available, refetchSttStatus])
 
   useEffect(() => {
     if (target) keyboardRef.current?.setInput(target.get())
@@ -247,6 +254,7 @@ export function OskTray() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Speech-to-text failed'
       pushToast(msg)
+      void refetchSttStatus()
     } finally {
       finishingRef.current = false
       setSttState('idle')
