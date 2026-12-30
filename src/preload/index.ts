@@ -24,7 +24,8 @@ const ALLOWED_INVOKE_PREFIXES = [
   'camera:',
   'companion:',
   'extensions:',
-  'homeBg:'
+  'homeBg:',
+  'stt:'
 ]
 const PUSH_PREFIX = 'push:'
 

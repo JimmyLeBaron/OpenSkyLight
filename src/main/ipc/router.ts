@@ -32,6 +32,7 @@ import type { CameraService } from '../services/cameraService'
 import type { CompanionServer } from '../companion/companionServer'
 import type { ExtensionManager } from '../services/extensionManager'
 import type { HomeBackgroundService } from '../services/homeBackgroundService'
+import type { SttService } from '../services/sttService'
 
 export interface Services {
   settings: SettingsService
@@ -58,6 +59,7 @@ export interface Services {
   companion: CompanionServer
   extensions: ExtensionManager
   homeBackground: HomeBackgroundService
+  stt: SttService
 }
 
 /**
@@ -470,6 +472,9 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('homeBg:pickFile', null, () => services.homeBackground.pickFile())
   handle('homeBg:upload', s.homeBgUploadSchema, (req) => services.homeBackground.upload(req.dataUrl))
   handle('homeBg:clear', null, () => services.homeBackground.clear())
+
+  handle('stt:getStatus', null, () => services.stt.getStatus())
+  handle('stt:transcribe', s.sttTranscribeSchema, (req) => services.stt.transcribe(req.wavBase64))
 
   handle('goals:list', s.goalsListSchema, (req) => services.goals.list(req ?? undefined))
   handle('goals:create', s.goalCreateSchema, (req) => services.goals.create(req))

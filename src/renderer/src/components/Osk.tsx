@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { create } from 'zustand'
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
+import { appendDictatedText } from '@shared/stt'
+import { ipcInvoke } from '../api/client'
+import { startMicCapture, type MicCaptureHandle } from '../lib/audioCapture'
+import { useToasts } from '../stores/toastStore'
 
 interface OskTarget {
   id: string
@@ -117,7 +122,7 @@ export function OskTextarea({
   )
 }
 
-const LAYOUTS = {
+const LAYOUTS_BASIC = {
   default: [
     'q w e r t y u i o p',
     'a s d f g h j k l',
@@ -133,7 +138,23 @@ const LAYOUTS = {
   numbers: ['1 2 3 4 5 6 7 8 9 0', '- / : ; ( ) $ & @ "', '{shift} . , ? ! # % + {bksp}', '{abc} {space} {done}']
 }
 
-const DISPLAY = {
+const LAYOUTS_WITH_MIC = {
+  default: [
+    'q w e r t y u i o p',
+    'a s d f g h j k l',
+    "{shift} z x c v b n m ' {bksp}",
+    '{numbers} {mic} {space} {done}'
+  ],
+  shift: [
+    'Q W E R T Y U I O P',
+    'A S D F G H J K L',
+    '{shift} Z X C V B N M ! {bksp}',
+    '{numbers} {mic} {space} {done}'
+  ],
+  numbers: ['1 2 3 4 5 6 7 8 9 0', '- / : ; ( ) $ & @ "', '{shift} . , ? ! # % + {bksp}', '{abc} {mic} {space} {done}']
+}
+
+const BASE_DISPLAY = {
   '{bksp}': '⌫',
   '{shift}': '⇧',
   '{space}': ' ',
@@ -142,16 +163,109 @@ const DISPLAY = {
   '{abc}': 'ABC'
 }
 
+type SttState = 'idle' | 'listening' | 'transcribing'
+
 /** Bottom-anchored on-screen keyboard, shown whenever an OskInput has focus. */
 export function OskTray() {
   const { target, close, echo } = useOsk()
+  const pushToast = useToasts((s) => s.push)
   const keyboardRef = useRef<{ setInput: (v: string) => void } | null>(null)
+  const recorderRef = useRef<MicCaptureHandle | null>(null)
+  const finishingRef = useRef(false)
   const [layout, setLayout] = useState<'default' | 'shift' | 'numbers'>('default')
+  const [sttState, setSttState] = useState<SttState>('idle')
+  const [level, setLevel] = useState(0)
+
+  const { data: sttStatus } = useQuery({
+    queryKey: ['sttStatus'],
+    queryFn: () => ipcInvoke('stt:getStatus', undefined),
+    staleTime: 60_000,
+    retry: false
+  })
+  const micAvailable = sttStatus?.available === true
 
   useEffect(() => {
     if (target) keyboardRef.current?.setInput(target.get())
     setLayout('default')
   }, [target?.id, echo, target])
+
+  // Cancel any live recording whenever focus changes or the tray unmounts.
+  useEffect(() => {
+    return () => {
+      recorderRef.current?.cancel()
+      recorderRef.current = null
+      finishingRef.current = false
+      setSttState('idle')
+      setLevel(0)
+    }
+  }, [target?.id])
+
+  const cancelDictation = (): void => {
+    recorderRef.current?.cancel()
+    recorderRef.current = null
+    finishingRef.current = false
+    setSttState('idle')
+    setLevel(0)
+  }
+
+  const finishDictation = async (): Promise<void> => {
+    if (finishingRef.current) return
+    const recorder = recorderRef.current
+    const activeTarget = useOsk.getState().target
+    if (!recorder || !activeTarget) {
+      cancelDictation()
+      return
+    }
+    finishingRef.current = true
+    recorderRef.current = null
+    const activeTargetId = activeTarget.id
+    setSttState('transcribing')
+    setLevel(0)
+
+    try {
+      const wavBase64 = await recorder.stop()
+      const res = await ipcInvoke('stt:transcribe', { wavBase64 })
+      const current = useOsk.getState().target
+      if (!current || current.id !== activeTargetId) return
+      if (res.text) {
+        const next = appendDictatedText(current.get(), res.text)
+        current.set(next)
+        keyboardRef.current?.setInput(next)
+        useOsk.getState().bump()
+      } else {
+        pushToast("Didn't catch any speech — try again")
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Speech-to-text failed'
+      pushToast(msg)
+    } finally {
+      finishingRef.current = false
+      setSttState('idle')
+    }
+  }
+
+  const startDictation = async (): Promise<void> => {
+    if (sttState !== 'idle' || !target) return
+    try {
+      const handle = await startMicCapture({
+        onLevel: (v) => setLevel(v),
+        onAutoStop: () => {
+          void finishDictation()
+        }
+      })
+      // If user dismissed keyboard while getUserMedia prompt/init was pending
+      if (!useOsk.getState().target || useOsk.getState().target?.id !== target.id) {
+        handle.cancel()
+        return
+      }
+      recorderRef.current = handle
+      setSttState('listening')
+    } catch {
+      pushToast('Could not access microphone')
+      setSttState('idle')
+      setLevel(0)
+    }
+  }
 
   // Any tap that is neither on the keyboard nor on a text input dismisses the
   // tray. Listen to `click` (not pointerdown): closing earlier would reflow the
@@ -169,15 +283,80 @@ export function OskTray() {
 
   if (!target) return null
 
+  const display = {
+    ...BASE_DISPLAY,
+    '{mic}': sttState === 'listening' ? '⏹' : sttState === 'transcribing' ? '…' : '🎤'
+  }
+  const buttonTheme = micAvailable
+    ? [
+        {
+          class: sttState === 'listening' ? 'osl-mic-key osl-mic-listening' : 'osl-mic-key',
+          buttons: '{mic}'
+        }
+      ]
+    : undefined
+
   return (
     <div className="osl-osk-tray fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-paper/95 px-3 pt-3 pb-4 shadow-float backdrop-blur-md">
       <div className="mx-auto max-w-4xl">
+        {sttState !== 'idle' && (
+          <div
+            onMouseDown={(e) => e.preventDefault()}
+            className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2 shadow-card"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={`h-3 w-3 shrink-0 rounded-full ${
+                  sttState === 'listening' ? 'animate-pulse bg-red-500' : 'animate-pulse bg-ember'
+                }`}
+              />
+              <span className="truncate text-sm font-extrabold text-ink">
+                {sttState === 'listening' ? 'Listening… tap mic or Stop when done' : 'Transcribing…'}
+              </span>
+              {sttState === 'listening' && (
+                <div className="flex h-5 items-center gap-1" aria-hidden="true">
+                  {[0.35, 0.7, 1, 0.65, 0.4].map((weight, i) => {
+                    const barH = Math.max(4, Math.min(20, Math.round(4 + level * 18 * weight)))
+                    return (
+                      <span
+                        key={i}
+                        className="w-1.5 rounded-full bg-ember transition-[height] duration-75"
+                        style={{ height: `${barH}px` }}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            {sttState === 'listening' && (
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={cancelDictation}
+                  className="pressable rounded-xl bg-paper-deep px-3.5 py-1.5 text-sm font-extrabold text-ink-soft"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void finishDictation()}
+                  className="pressable rounded-xl bg-ember px-4 py-1.5 text-sm font-extrabold text-white"
+                >
+                  Stop
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <Keyboard
           keyboardRef={(r) => (keyboardRef.current = r)}
           theme="hg-theme-default osl-keyboard"
-          layout={LAYOUTS}
+          layout={micAvailable ? LAYOUTS_WITH_MIC : LAYOUTS_BASIC}
           layoutName={layout}
-          display={DISPLAY}
+          display={display}
+          buttonTheme={buttonTheme}
           preventMouseDownDefault
           stopMouseDownPropagation
           onChange={(input: string) => target.set(input)}
@@ -185,7 +364,11 @@ export function OskTray() {
             if (button === '{shift}') setLayout((l) => (l === 'shift' ? 'default' : 'shift'))
             else if (button === '{numbers}') setLayout('numbers')
             else if (button === '{abc}') setLayout('default')
-            else if (button === '{done}') {
+            else if (button === '{mic}') {
+              if (sttState === 'idle') void startDictation()
+              else if (sttState === 'listening') void finishDictation()
+            } else if (button === '{done}') {
+              cancelDictation()
               ;(document.activeElement as HTMLElement | null)?.blur()
               close()
             } else if (layout === 'shift') setLayout('default')

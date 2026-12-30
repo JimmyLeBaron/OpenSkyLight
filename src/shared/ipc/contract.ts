@@ -240,6 +240,9 @@ export type IpcContract = {
   'homeBg:upload': { req: { dataUrl: string }; res: HomeBackgroundPhotoDto }
   'homeBg:clear': { req: void; res: void }
 
+  'stt:getStatus': { req: void; res: { available: boolean } }
+  'stt:transcribe': { req: { wavBase64: string }; res: { text: string } }
+
   'goals:list': { req: { month?: string; includeArchived?: boolean } | void; res: GoalDto[] }
   'goals:create': { req: GoalCreateInput; res: GoalDto }
   'goals:update': { req: GoalUpdateInput; res: GoalDto }
@@ -298,7 +301,8 @@ export const ALLOWED_CHANNEL_PREFIXES = [
   'camera:',
   'companion:',
   'extensions:',
-  'homeBg:'
+  'homeBg:',
+  'stt:'
 ] as const
 
 /** Envelope used for every invoke result so errors cross the bridge cleanly. */

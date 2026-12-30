@@ -189,6 +189,9 @@ export const idSchema = z.object({ id })
 export const homeBgUploadSchema = z.object({
   dataUrl: z.string().min(20).max(16_000_000)
 })
+export const sttTranscribeSchema = z.object({
+  wavBase64: z.string().min(44).max(8_000_000)
+})
 export const voidSchema = z.void().or(z.undefined()).or(z.null())
 
 export const googleCredentialsSchema = z.object({

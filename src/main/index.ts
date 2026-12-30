@@ -37,6 +37,7 @@ import { createMealSync } from './sync/mealSync'
 import { createSyncManager } from './sync/scheduler'
 import { createExtensionManager } from './services/extensionManager'
 import { createHomeBackgroundService } from './services/homeBackgroundService'
+import { createSttService } from './services/sttService'
 import { resolveAppVersion, writeBootHealthyMarker } from './services/bootHealth'
 
 // Test harnesses point this at a temp dir so smoke runs never touch real data
@@ -142,7 +143,8 @@ if (!gotLock) {
       camera: cameraService,
       companion,
       extensions,
-      homeBackground
+      homeBackground,
+      stt: createSttService()
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)

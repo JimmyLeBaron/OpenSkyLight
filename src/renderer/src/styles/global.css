@@ -240,3 +240,23 @@ body::before {
   background: var(--color-paper-deep);
   font-size: 15px;
 }
+.osl-keyboard.simple-keyboard .hg-button.osl-mic-key {
+  background: var(--color-paper-deep);
+  font-size: 22px;
+  max-width: 76px;
+}
+.osl-keyboard.simple-keyboard .hg-button.osl-mic-listening {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+  animation: osl-mic-pulse 1.2s ease-in-out infinite;
+}
+@keyframes osl-mic-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}

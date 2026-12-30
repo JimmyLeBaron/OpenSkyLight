@@ -25,6 +25,11 @@ export function createMainWindow(): BrowserWindow {
   })
 
   win.once('ready-to-show', () => win.show())
+  // Allow microphone capture from the kiosk UI for local on-screen keyboard dictation
+  win.webContents.session.setPermissionCheckHandler((_wc, permission) => permission === 'media')
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media')
+  })
   // Pinch-zoom on a touchscreen must not scale the kiosk UI
   win.webContents.setVisualZoomLevelLimits(1, 1)
   // Any external link goes to the system browser, never inside the kiosk
