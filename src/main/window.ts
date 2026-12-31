@@ -1,5 +1,6 @@
 import { BrowserWindow, shell } from 'electron'
 import { join } from 'path'
+import { configureCallingWebviewSession } from './kiosk/callingSession'
 
 export function createMainWindow(): BrowserWindow {
   const isDev = !!process.env['ELECTRON_RENDERER_URL']
@@ -25,6 +26,7 @@ export function createMainWindow(): BrowserWindow {
   })
 
   win.once('ready-to-show', () => win.show())
+  configureCallingWebviewSession(win)
   // Allow microphone capture from the kiosk UI for local on-screen keyboard dictation
   win.webContents.session.setPermissionCheckHandler((_wc, permission) => permission === 'media')
   win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
