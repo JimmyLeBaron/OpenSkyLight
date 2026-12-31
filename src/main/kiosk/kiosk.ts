@@ -11,6 +11,11 @@ import { isInSleepWindow } from '@shared/sleepWindow'
 import { isLinuxAutostartEnabled, setLinuxAutostart } from './linuxAutostart'
 import { panelOff, panelOn } from './linuxDisplay'
 import { readImageDimensions } from './photoDimensions'
+import {
+  getMutterIdleSeconds,
+  isExternalMediaActive as defaultIsExternalMediaActive,
+  requestReturnToOpenSkyLight
+} from './externalActivity'
 
 const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
 const MIME_TO_EXT: Record<string, string> = {
@@ -38,8 +43,16 @@ export function createKiosk(deps: {
   settings: SettingsService
   broadcast: (ch: string, p: unknown) => void
   photosDir?: string
+  getSystemIdleSeconds?: () => Promise<number | null>
+  isExternalMediaActive?: () => Promise<boolean>
+  requestReturnToApp?: () => void
+  idlePollMs?: number
 }) {
   const { settings, broadcast } = deps
+  const getSystemIdleSeconds = deps.getSystemIdleSeconds ?? getMutterIdleSeconds
+  const checkExternalMediaActive = deps.isExternalMediaActive ?? defaultIsExternalMediaActive
+  const requestReturnToApp = deps.requestReturnToApp ?? requestReturnToOpenSkyLight
+  const idlePollMs = deps.idlePollMs ?? IDLE_POLL_MS
   const getManagedPhotosDir = (): string => deps.photosDir ?? join(app.getPath('userData'), 'screensaver-photos')
   const dimCache = new Map<string, { mtimeMs: number; size: number; width: number; height: number }>()
   let idleTimer: NodeJS.Timeout | null = null
@@ -47,6 +60,10 @@ export function createKiosk(deps: {
   let screensaverOn = false
   let sleeping = false
   let blockerId: number | null = null
+  let windowFocused = true
+  let returningForScreensaver = false
+  let returningClearTimer: NodeJS.Timeout | null = null
+  let externalCheckInFlight = false
   // Linux: powerMonitor.getSystemIdleTime is unreliable (Wayland, some X11 setups), so the
   // renderer reports pointer/touch/key activity and idle time is measured from that.
   let lastActivity = Date.now()
@@ -308,6 +325,48 @@ export function createKiosk(deps: {
     setScreensaver(false)
   }
 
+  function clearReturningFlag(): void {
+    returningForScreensaver = false
+    if (returningClearTimer) {
+      clearTimeout(returningClearTimer)
+      returningClearTimer = null
+    }
+  }
+
+  function setWindowFocused(focused: boolean): void {
+    windowFocused = focused
+    if (focused) {
+      if (returningForScreensaver) {
+        clearReturningFlag()
+      } else {
+        wakeScreensaver()
+      }
+    }
+  }
+
+  async function checkIdle(): Promise<void> {
+    const s = settings.getAll().screensaver
+    if (windowFocused) {
+      setScreensaver(s.folder !== null && idleSeconds() >= s.idleMinutes * 60)
+      return
+    }
+    if (s.folder === null || sleeping || externalCheckInFlight) return
+    externalCheckInFlight = true
+    try {
+      const sysIdle = await getSystemIdleSeconds()
+      if (sysIdle === null || sysIdle < s.idleMinutes * 60) return
+      if (await checkExternalMediaActive()) return
+      if (windowFocused || sleeping || settings.getAll().screensaver.folder === null) return
+      returningForScreensaver = true
+      if (returningClearTimer) clearTimeout(returningClearTimer)
+      returningClearTimer = setTimeout(clearReturningFlag, 5_000)
+      setScreensaver(true)
+      requestReturnToApp()
+    } finally {
+      externalCheckInFlight = false
+    }
+  }
+
   /** Used by the settings "Preview" button. */
   function previewScreensaver(): void {
     broadcast('push:kioskIdle', { state: 'screensaver' })
@@ -318,9 +377,8 @@ export function createKiosk(deps: {
     blockerId = powerSaveBlocker.start('prevent-display-sleep')
 
     idleTimer = setInterval(() => {
-      const s = settings.getAll().screensaver
-      setScreensaver(s.folder !== null && idleSeconds() >= s.idleMinutes * 60)
-    }, IDLE_POLL_MS)
+      void checkIdle()
+    }, idlePollMs)
 
     sleepTimer = setInterval(() => {
       const s = settings.getAll().sleep
@@ -337,6 +395,7 @@ export function createKiosk(deps: {
     if (idleTimer) clearInterval(idleTimer)
     if (sleepTimer) clearInterval(sleepTimer)
     if (reSleepTimer) clearTimeout(reSleepTimer)
+    clearReturningFlag()
   }
 
   function setLaunchOnStartup(enabled: boolean): void {
@@ -362,6 +421,8 @@ export function createKiosk(deps: {
     deletePhoto,
     pickFolder,
     wakeScreensaver,
+    setWindowFocused,
+    checkIdle,
     previewScreensaver,
     setLaunchOnStartup,
     getLaunchOnStartup,

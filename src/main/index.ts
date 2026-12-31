@@ -51,6 +51,8 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
+  let attachWindowFocus: ((win: BrowserWindow) => void) | null = null
+
   app.on('second-instance', () => {
     const [win] = BrowserWindow.getAllWindows()
     if (win) {
@@ -167,8 +169,15 @@ if (!gotLock) {
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
+    attachWindowFocus = (win: BrowserWindow): void => {
+      kiosk.setWindowFocused(win.isFocused())
+      win.on('focus', () => kiosk.setWindowFocused(true))
+      win.on('blur', () => kiosk.setWindowFocused(false))
+    }
+
     void extensions.start().then(() => {
       const win = createMainWindow()
+      attachWindowFocus?.(win)
       win.webContents.once('did-finish-load', () => {
         try {
           const appVersion = resolveAppVersion(app.getAppPath(), app.getVersion(), app.isPackaged)
@@ -185,7 +194,7 @@ if (!gotLock) {
     })
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+      if (BrowserWindow.getAllWindows().length === 0) attachWindowFocus?.(createMainWindow())
     })
   })
 
@@ -194,7 +203,7 @@ if (!gotLock) {
     console.error('[main] renderer gone:', details.reason)
     if (details.reason !== 'clean-exit') {
       for (const win of BrowserWindow.getAllWindows()) win.destroy()
-      createMainWindow()
+      attachWindowFocus?.(createMainWindow())
     }
   })
 
