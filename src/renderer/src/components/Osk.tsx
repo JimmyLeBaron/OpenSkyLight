@@ -64,6 +64,12 @@ export function OskInput({
         open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
         e.target.scrollIntoView({ block: 'center', behavior: 'smooth' })
       }}
+      onClick={(e) => {
+        if (useOsk.getState().target?.id !== id) {
+          open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
+          e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+      }}
       onBlur={() => {
         // keyboard keys preventDefault on mousedown, so blur means a real tap elsewhere
         window.setTimeout(() => useOsk.getState().closeIf(id), 150)
@@ -108,6 +114,12 @@ export function OskTextarea({
       onFocus={(e) => {
         open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
         e.target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }}
+      onClick={(e) => {
+        if (useOsk.getState().target?.id !== id) {
+          open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
+          e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
       }}
       onBlur={() => {
         // keyboard keys preventDefault on mousedown, so blur means a real tap elsewhere
@@ -289,13 +301,24 @@ export function OskTray() {
   // dialog mid-gesture and the tap would land on the moved layout.
   useEffect(() => {
     if (!target) return
+    // Remember where the gesture started: a mouse press on an input can reflow the
+    // dialog, so the release (and the synthesized click) may land on another element.
+    let downOnField = false
+    const isField = (el: HTMLElement | null): boolean =>
+      !!el && (!!el.closest('.osl-osk-tray') || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+    const onDown = (e: PointerEvent): void => {
+      downOnField = isField(e.target as HTMLElement | null)
+    }
     const onClick = (e: MouseEvent): void => {
-      const el = e.target as HTMLElement | null
-      if (el?.closest('.osl-osk-tray') || el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA') return
+      if (downOnField || isField(e.target as HTMLElement | null)) return
       close()
     }
+    document.addEventListener('pointerdown', onDown, true)
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('click', onClick, true)
+    }
   }, [target, close])
 
   if (!target) return null
