@@ -186,6 +186,10 @@ const BASE_DISPLAY = {
 
 type SttState = 'idle' | 'listening' | 'transcribing'
 
+function isOskField(el: HTMLElement | null): boolean {
+  return !!el && (!!el.closest('.osl-osk-tray') || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+}
+
 /** Bottom-anchored on-screen keyboard, shown whenever an OskInput has focus. */
 export function OskTray() {
   const { target, close, echo } = useOsk()
@@ -299,26 +303,27 @@ export function OskTray() {
   // Any tap that is neither on the keyboard nor on a text input dismisses the
   // tray. Listen to `click` (not pointerdown): closing earlier would reflow the
   // dialog mid-gesture and the tap would land on the moved layout.
+  // The pointerdown tracker must be always-on: the tray opens *during* the press
+  // (on focus), so a listener attached only while open would miss that gesture.
+  const downOnFieldRef = useRef(false)
   useEffect(() => {
-    if (!target) return
-    // Remember where the gesture started: a mouse press on an input can reflow the
-    // dialog, so the release (and the synthesized click) may land on another element.
-    let downOnField = false
-    const isField = (el: HTMLElement | null): boolean =>
-      !!el && (!!el.closest('.osl-osk-tray') || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
     const onDown = (e: PointerEvent): void => {
-      downOnField = isField(e.target as HTMLElement | null)
-    }
-    const onClick = (e: MouseEvent): void => {
-      if (downOnField || isField(e.target as HTMLElement | null)) return
-      close()
+      downOnFieldRef.current = isOskField(e.target as HTMLElement | null)
     }
     document.addEventListener('pointerdown', onDown, true)
-    document.addEventListener('click', onClick, true)
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true)
-      document.removeEventListener('click', onClick, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [])
+
+  useEffect(() => {
+    if (!target) return
+    const onClick = (e: MouseEvent): void => {
+      // a press that began on a field/keyboard may reflow the dialog, so the click
+      // can land on another element; don't treat that as a tap-away
+      if (downOnFieldRef.current || isOskField(e.target as HTMLElement | null)) return
+      close()
     }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
   }, [target, close])
 
   if (!target) return null
