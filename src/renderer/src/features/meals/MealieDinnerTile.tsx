@@ -131,6 +131,9 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
   const tonight = tonightList[safeIdx] ?? null
   const upcoming = dashboard?.upcoming ?? []
   const isWide = tile.w >= 6
+  const isShort = tile.h <= 3
+  const isNarrow = tile.w <= 3
+  const hideUpcomingList = isShort && !isWide
 
   // Keep detail modal completion badge in sync when toggling from detail or tile
   const syncedDetail = detailItem
@@ -216,9 +219,13 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
           </span>
         </button>
       ) : (
-        <div className={`flex min-h-0 flex-1 gap-3 overflow-hidden ${isWide ? 'flex-row' : 'flex-col'}`}>
+        <div className={`flex min-h-0 flex-1 overflow-hidden ${isShort ? 'gap-2' : 'gap-3'} ${isWide ? 'flex-row' : 'flex-col'}`}>
           {/* Tonight's Dinner Spotlight */}
-          <div className={`flex min-h-0 flex-col gap-2 ${isWide ? 'min-w-0 flex-[1.15]' : 'shrink-0'}`}>
+          <div
+            className={`flex min-h-0 flex-col gap-2 ${
+              isWide ? 'min-w-0 flex-[1.15]' : hideUpcomingList ? 'min-w-0 flex-1' : 'min-w-0 flex-[1.2]'
+            }`}
+          >
             {tonightList.length > 1 && (
               <div className="flex shrink-0 gap-1 overflow-x-auto pb-0.5">
                 {tonightList.map((entry, idx) => (
@@ -244,12 +251,12 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                   onClick={() => setDetailItem(tonight)}
                   className="pressable relative flex min-h-0 flex-1 flex-col overflow-hidden text-left"
                 >
-                  <div className="relative min-h-24 w-full flex-1 overflow-hidden">
+                  <div className="relative min-h-0 w-full flex-1 overflow-hidden">
                     <RecipePhoto
                       recipeId={tonight.recipeId}
                       hasImage={tonight.hasImage}
                       alt={tonight.recipeName}
-                      className="h-full w-full"
+                      className="absolute inset-0 h-full w-full"
                       iconClassName="h-10 w-10"
                     />
                     <span className="absolute top-2 left-2 rounded-full bg-card/92 px-2.5 py-0.5 text-xs font-extrabold text-ink shadow-xs">
@@ -261,8 +268,10 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                       </span>
                     )}
                   </div>
-                  <div className="shrink-0 px-3 pt-2 pb-1.5">
-                    <h3 className={`line-clamp-2 font-display font-bold leading-snug text-ink ${compact ? 'text-base' : 'text-xl'}`}>
+                  <div className={`shrink-0 ${isShort ? 'px-2.5 pt-1.5 pb-1' : 'px-3 pt-2 pb-1.5'}`}>
+                    <h3
+                      className={`${isShort ? 'line-clamp-1' : 'line-clamp-2'} font-display font-bold leading-snug text-ink ${compact || isShort ? 'text-base' : 'text-xl'}`}
+                    >
                       {tonight.recipeName}
                     </h3>
                     {metaChips(tonight).length > 0 && (
@@ -273,12 +282,14 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                   </div>
                 </button>
 
-                <div className="flex shrink-0 gap-2 px-2.5 pt-1 pb-2.5">
+                <div className={`flex shrink-0 ${isShort ? 'gap-1.5 px-2 pt-0.5 pb-2' : 'gap-2 px-2.5 pt-1 pb-2.5'}`}>
                   <button
                     type="button"
                     onClick={() => toggleMade(tonight)}
                     disabled={mutations.markMade.isPending || mutations.unmarkMade.isPending}
-                    className={`pressable flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-extrabold transition-colors disabled:opacity-50 ${
+                    className={`pressable flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-extrabold transition-colors disabled:opacity-50 ${
+                      isShort ? 'min-h-9' : 'min-h-10'
+                    } ${isNarrow || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'} ${
                       tonight.completed
                         ? 'border border-[#46A758] bg-[#46A758]/15 text-[#2d7a3d] dark:text-[#7cd48d]'
                         : 'bg-[#46A758] text-white shadow-xs'
@@ -290,7 +301,9 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                   <button
                     type="button"
                     onClick={() => setMoveItem(tonight)}
-                    className="pressable flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-line bg-card px-2.5 text-sm font-extrabold text-ink shadow-xs"
+                    className={`pressable flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-line bg-card font-extrabold text-ink shadow-xs ${
+                      isShort ? 'min-h-9' : 'min-h-10'
+                    } ${isNarrow || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'}`}
                   >
                     <span>Skip / Move →</span>
                   </button>
@@ -316,52 +329,71 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
           </div>
 
           {/* Upcoming Dinners (14 days) */}
-          <div className={`flex min-h-0 flex-col ${isWide ? 'min-w-0 flex-1 border-l border-line/70 pl-3' : 'flex-1'}`}>
-            <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">Upcoming</span>
-              {dashboard.stale && (
-                <span className="text-[11px] font-bold text-ember-deep">Offline cache</span>
+          {hideUpcomingList ? (
+            upcoming.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDetailItem(upcoming[0])}
+                className="pressable flex shrink-0 items-center justify-between gap-2 rounded-xl bg-paper-deep/45 px-2.5 py-1.5 text-left"
+              >
+                <span className="min-w-0 truncate text-xs font-bold text-ink-soft">
+                  <span className="font-extrabold uppercase tracking-wide text-ink-faint">Next:</span>{' '}
+                  {formatRelativeDay(upcoming[0].date, dashboard.today)} ·{' '}
+                  <span className="font-extrabold text-ink">{upcoming[0].recipeName}</span>
+                </span>
+                <span className="shrink-0 text-xs font-extrabold text-ink-faint" aria-hidden="true">
+                  →
+                </span>
+              </button>
+            )
+          ) : (
+            <div className={`flex min-h-0 flex-col ${isWide ? 'min-w-0 flex-1 border-l border-line/70 pl-3' : 'flex-1'}`}>
+              <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">Upcoming</span>
+                {dashboard.stale && (
+                  <span className="text-[11px] font-bold text-ember-deep">Offline cache</span>
+                )}
+              </div>
+              {upcoming.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/30 p-3 text-center text-xs font-bold text-ink-faint">
+                  {dashboard.error ?? 'No upcoming dinners scheduled'}
+                </div>
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
+                  {upcoming.map((item) => (
+                    <button
+                      key={`${item.mealPlanId}-${item.date}`}
+                      type="button"
+                      onClick={() => setDetailItem(item)}
+                      className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 p-1.5 text-left"
+                    >
+                      <RecipePhoto
+                        recipeId={item.recipeId}
+                        hasImage={item.hasImage}
+                        alt={item.recipeName}
+                        className="h-11 w-11 shrink-0 rounded-lg"
+                        iconClassName="h-5 w-5"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-bold text-ink-faint">
+                          {formatRelativeDay(item.date, dashboard.today)}
+                        </span>
+                        <span className="block truncate text-sm font-extrabold text-ink">{item.recipeName}</span>
+                      </span>
+                      {item.completed && (
+                        <span
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#46A758] text-white"
+                          aria-label="Made it"
+                        >
+                          <CheckIcon size={13} />
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
-            {upcoming.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center rounded-xl bg-paper-deep/30 p-3 text-center text-xs font-bold text-ink-faint">
-                {dashboard.error ?? 'No upcoming dinners scheduled'}
-              </div>
-            ) : (
-              <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
-                {upcoming.map((item) => (
-                  <button
-                    key={`${item.mealPlanId}-${item.date}`}
-                    type="button"
-                    onClick={() => setDetailItem(item)}
-                    className="pressable flex shrink-0 items-center gap-2.5 rounded-xl bg-paper-deep/45 p-1.5 text-left"
-                  >
-                    <RecipePhoto
-                      recipeId={item.recipeId}
-                      hasImage={item.hasImage}
-                      alt={item.recipeName}
-                      className="h-11 w-11 shrink-0 rounded-lg"
-                      iconClassName="h-5 w-5"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-bold text-ink-faint">
-                        {formatRelativeDay(item.date, dashboard.today)}
-                      </span>
-                      <span className="block truncate text-sm font-extrabold text-ink">{item.recipeName}</span>
-                    </span>
-                    {item.completed && (
-                      <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#46A758] text-white"
-                        aria-label="Made it"
-                      >
-                        <CheckIcon size={13} />
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
 
