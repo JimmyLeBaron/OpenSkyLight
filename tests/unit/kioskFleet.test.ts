@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 const BACKUP_SCRIPT = resolve('scripts/kiosk-backup.sh')
 const FIRSTBOOT_SCRIPT = resolve('scripts/kiosk-firstboot.sh')
 const FLEET_SCRIPT = resolve('scripts/kiosk-fleet.sh')
+const SEAL_SCRIPT = resolve('scripts/kiosk-seal.sh')
 
 describe.skipIf(process.platform === 'win32')('kiosk fleet scripts', () => {
   const temps: string[] = []
@@ -208,5 +210,53 @@ printf '0.8.0\\tactive/active/active\\t-\\t12%%\\t2 days\\tfamily-hub@1.3.1\\n'
     const logged = readFileSync(sshLog, 'utf8')
     expect(logged).toContain('root@skylight-canary')
     expect(logged).not.toContain('root@skylight-alpha')
+  })
+
+  it('kiosk-seal.sh --keep-wifi filters profiles, strips MAC/BSSID fields, and keeps 0600 permissions', () => {
+    const root = mkTmp()
+    const nmDir = join(root, 'nm')
+    mkdirSync(nmDir, { recursive: true })
+
+    const demoPath = join(nmDir, 'DemoWiFi.nmconnection')
+    const otherPath = join(nmDir, 'OldHome.nmconnection')
+
+    writeFileSync(
+      demoPath,
+      [
+        '[connection]',
+        'id=DemoWiFi',
+        'type=wifi',
+        '[wifi]',
+        'ssid=DemoWiFi',
+        'mac-address=AA:BB:CC:DD:EE:FF',
+        'cloned-mac-address=11:22:33:44:55:66',
+        'seen-bssids=00:11:22:33:44:55;',
+        '[wifi-security]',
+        'psk=supersecret'
+      ].join('\n') + '\n',
+      'utf8'
+    )
+    writeFileSync(otherPath, '[connection]\nid=OldHome\ntype=wifi\n', 'utf8')
+    chmodSync(demoPath, 0o644)
+
+    const res = spawnSync('bash', [SEAL_SCRIPT, '--yes', '--keep-wifi', 'DemoWiFi'], {
+      env: {
+        ...process.env,
+        KIOSK_SEAL_WIFI_ONLY: '1',
+        NM_CONNECTIONS_DIR: nmDir
+      },
+      encoding: 'utf8'
+    })
+    expect(res.status, res.stderr).toBe(0)
+    expect(existsSync(demoPath)).toBe(true)
+    expect(existsSync(otherPath)).toBe(false)
+
+    const cleaned = readFileSync(demoPath, 'utf8')
+    expect(cleaned).toContain('id=DemoWiFi')
+    expect(cleaned).toContain('psk=supersecret')
+    expect(cleaned).not.toContain('mac-address=')
+    expect(cleaned).not.toContain('cloned-mac-address=')
+    expect(cleaned).not.toContain('seen-bssids=')
+    expect(statSync(demoPath).mode & 0o777).toBe(0o600)
   })
 })

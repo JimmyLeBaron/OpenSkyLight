@@ -41,10 +41,28 @@ What this installs and configures:
 
 ## 3. Seal & Capture Golden Image
 
-Run `kiosk-seal.sh` on Laptop #1 right before imaging. It strips machine IDs, SSH host keys, Tailscale state, Wi-Fi credentials, databases, and logs **while preserving pre-installed extension bundles** under `~/.config/OpenSkyLight/extensions/`:
+*(Optional)* Pre-save Wi-Fi networks you want baked into the image (even if you aren't in range of them yet):
 
 ```bash
+sudo nmcli connection add type wifi \
+  con-name "DemoWiFi" \
+  ssid "DemoWiFi" \
+  wifi-sec.key-mgmt wpa-psk \
+  wifi-sec.psk "your-wifi-password" \
+  connection.autoconnect yes
+```
+
+Run `kiosk-seal.sh` on Laptop #1 right before imaging. It strips machine IDs, SSH host keys, Tailscale state, databases, and logs **while preserving pre-installed extension bundles** under `~/.config/OpenSkyLight/extensions/`:
+
+```bash
+# Default: wipes all saved Wi-Fi profiles
 sudo /usr/local/bin/openskylight-seal --yes --user <kiosk-user> --poweroff
+
+# Keep specific Wi-Fi profiles (strips hardware MAC/BSSID fields for cloning)
+sudo /usr/local/bin/openskylight-seal --yes --user <kiosk-user> --keep-wifi "DemoWiFi,HomeWiFi" --poweroff
+
+# Or keep all saved Wi-Fi profiles
+sudo /usr/local/bin/openskylight-seal --yes --user <kiosk-user> --keep-wifi --poweroff
 ```
 
 Boot **Clonezilla Live USB** and save the disk image (e.g. `openskylight-golden-v1`) onto a fast USB SSD.
