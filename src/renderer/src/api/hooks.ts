@@ -324,7 +324,7 @@ export function useMealSyncStatus() {
 }
 
 export function useMealSyncMutations() {
-  const keys = [['mealSyncStatus'], ['meals'], ['syncStatus']]
+  const keys = [['mealSyncStatus'], ['meals'], ['mealieDinner'], ['syncStatus']]
   return {
     setMealieToken: useInvalidatingMutation(
       (input: { token: string | null }) => ipcInvoke('meals:setMealieToken', input),
@@ -486,6 +486,50 @@ export function useGoalMutations() {
   }
 }
 
+export function useMealieDinnerDashboard(days = 14) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'dashboard', days],
+    queryFn: () => ipcInvoke('meals:getDinnerDashboard', { days }),
+    refetchInterval: 5 * 60_000,
+    placeholderData: (prev) => prev
+  })
+}
+
+export function useMealieRecipePhoto(recipeId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'photo', recipeId ?? null],
+    queryFn: () => ipcInvoke('meals:getRecipePhoto', { recipeId: recipeId! }),
+    enabled: enabled && Boolean(recipeId),
+    staleTime: 30 * 60_000
+  })
+}
+
+export function useMealieDinnerHistory(enabled = true, limit = 40) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'history', limit],
+    queryFn: () => ipcInvoke('meals:getDinnerHistory', { limit }),
+    enabled
+  })
+}
+
+export function useMealieDinnerMutations() {
+  const keys = [['mealieDinner'], ['meals']]
+  return {
+    markMade: useInvalidatingMutation(
+      (input: Parameters<typeof ipcInvoke<'meals:markMade'>>[1]) => ipcInvoke('meals:markMade', input),
+      keys
+    ),
+    unmarkMade: useInvalidatingMutation(
+      (input: Parameters<typeof ipcInvoke<'meals:unmarkMade'>>[1]) => ipcInvoke('meals:unmarkMade', input),
+      keys
+    ),
+    executeMove: useInvalidatingMutation(
+      (input: Parameters<typeof ipcInvoke<'meals:executeMove'>>[1]) => ipcInvoke('meals:executeMove', input),
+      keys
+    )
+  }
+}
+
 export function useHomeBackgroundPhoto() {
   return useQuery({
     queryKey: ['homeBackgroundPhoto'],
@@ -521,6 +565,7 @@ export function usePushInvalidation(): void {
         void queryClient.invalidateQueries({ queryKey: ['kioskAutoBrightness'] })
       }
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
+      if (domain === 'meals') void queryClient.invalidateQueries({ queryKey: ['mealieDinner'] })
       if (domain === 'people') void queryClient.invalidateQueries({ queryKey: ['goals'] })
       if (domain === 'chores') {
         // chore day views and star balances key off their own roots

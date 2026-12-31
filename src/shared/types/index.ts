@@ -207,6 +207,7 @@ export type BuiltinHomeTileType =
   | 'navShortcut'
   | 'goalsOverview'
   | 'goalSpotlight'
+  | 'mealieDinner'
 
 export type HomeTileType = BuiltinHomeTileType | ExtensionTileType
 
@@ -275,6 +276,66 @@ export interface MealSlotDto {
   date: string
   slot: MealSlotKind
   text: string
+}
+
+export interface MealieDinnerItemDto {
+  mealPlanId: number
+  /** YYYY-MM-DD */
+  date: string
+  title: string
+  text: string
+  recipeId: string | null
+  recipeSlug: string | null
+  recipeName: string
+  hasImage: boolean
+  servings: string | null
+  prepTime: string | null
+  cookTime: string | null
+  totalTime: string | null
+  tags: string[]
+  recipeUrl: string | null
+  completed: boolean
+  completedAt: string | null
+}
+
+export interface MealieDinnerDashboardDto {
+  configured: boolean
+  mealieUrl: string
+  today: string
+  tonight: MealieDinnerItemDto[]
+  upcoming: MealieDinnerItemDto[]
+  fetchedAt: string | null
+  stale?: boolean
+  error?: string | null
+}
+
+export interface MealieMovePreviewDto {
+  mealPlanId: number
+  recipeName: string
+  currentDate: string
+  proposedDate: string | null
+  daysForward: number | null
+  openDates: { date: string; daysForward: number }[]
+  message: string
+}
+
+export interface MealieMoveResultDto {
+  mealPlanId: number
+  recipeName: string
+  originalDate: string
+  newDate: string
+  message: string
+}
+
+export interface MealieHistoryItemDto {
+  id: string
+  kind: 'made' | 'moved'
+  mealPlanId: number
+  recipeName: string
+  date: string
+  newDate?: string | null
+  timestamp: string
+  status?: string
 }
 
 export type ChoreRoutine = 'morning' | 'evening' | null

@@ -98,7 +98,8 @@ const builtinTileTypeSchema = z.enum([
   'timer',
   'navShortcut',
   'goalsOverview',
-  'goalSpotlight'
+  'goalSpotlight',
+  'mealieDinner'
 ])
 
 const homeTileSchema = z.object({
@@ -454,3 +455,55 @@ export const goalAddMilestoneSchema = z.object({
 export const goalMilestoneIdSchema = z.object({
   milestoneId: id
 })
+
+const safeRecipeId = z.string().trim().min(1).max(120).regex(/^[a-zA-Z0-9._-]+$/, 'Invalid recipe id')
+
+export const mealieDashboardSchema = z
+  .object({
+    days: z.number().int().min(1).max(60).optional()
+  })
+  .optional()
+  .nullable()
+
+export const mealieRecipePhotoSchema = z.object({
+  recipeId: safeRecipeId
+})
+
+export const mealieMarkMadeSchema = z.object({
+  mealPlanId: z.number().int().positive(),
+  date: isoDate,
+  recipeId: safeRecipeId.nullish(),
+  recipeName: z.string().trim().min(1).max(200),
+  servings: z.string().trim().max(80).nullish()
+})
+
+export const mealieUnmarkMadeSchema = z.object({
+  mealPlanId: z.number().int().positive(),
+  date: isoDate
+})
+
+export const mealiePreviewMoveSchema = z.object({
+  mealPlanId: z.number().int().positive(),
+  currentDate: isoDate,
+  horizonDays: z.number().int().min(1).max(90).optional()
+})
+
+export const mealieExecuteMoveSchema = z.object({
+  mealPlanId: z.number().int().positive(),
+  expectedCurrentDate: isoDate,
+  targetDate: isoDate
+})
+
+export const mealieHistorySchema = z
+  .object({
+    limit: z.number().int().min(1).max(200).optional()
+  })
+  .optional()
+  .nullable()
+
+export const kioskOpenMealieSchema = z
+  .object({
+    url: z.string().trim().url().max(1000).nullish()
+  })
+  .optional()
+  .nullable()

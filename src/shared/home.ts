@@ -36,7 +36,8 @@ export const TILE_SPECS: Record<BuiltinHomeTileType, TileSpec> = {
   timer: { minW: 3, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
   navShortcut: { minW: 2, minH: 1, defaultW: 2, defaultH: 2, allowMultiple: true, configKeys: ['target', 'color'] },
   goalsOverview: { minW: 2, minH: 2, defaultW: 4, defaultH: 3, allowMultiple: false, configKeys: ['color'] },
-  goalSpotlight: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: true, configKeys: ['goalId', 'color'] }
+  goalSpotlight: { minW: 2, minH: 2, defaultW: 3, defaultH: 2, allowMultiple: true, configKeys: ['goalId', 'color'] },
+  mealieDinner: { minW: 3, minH: 3, defaultW: 6, defaultH: 4, allowMultiple: false, configKeys: ['color'] }
 }
 
 const DEFAULT_EXTENSION_TILE_SPEC: TileSpec = {

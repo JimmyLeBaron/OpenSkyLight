@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useSettings, useSettingsMutation } from '../../api/hooks'
 import { ipcInvoke } from '../../api/client'
-import { useUi } from '../../stores/uiStore'
 import { useToasts } from '../../stores/toastStore'
 
 function MealieIcon() {
@@ -38,8 +37,6 @@ function PaprikaIcon() {
 export function RecipesButton() {
   const { data: settings } = useSettings()
   const setSettings = useSettingsMutation()
-  const view = useUi((s) => s.view)
-  const setView = useUi((s) => s.setView)
   const pushToast = useToasts((s) => s.push)
 
   const mode = settings?.recipesMode ?? 'paprika'
@@ -122,7 +119,9 @@ export function RecipesButton() {
         pushToast('Could not launch Paprika')
       })
     } else {
-      setView('recipes')
+      void ipcInvoke('kiosk:openMealie', undefined).catch((err: Error) => {
+        pushToast(err?.message || 'Could not launch Mealie')
+      })
     }
   }
 
@@ -173,9 +172,7 @@ export function RecipesButton() {
           }
           openMode(mode)
         }}
-        className={`recipes-trigger pressable min-h-11 rounded-xl px-2 text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink min-[1500px]:px-3 ${
-          view === 'recipes' ? 'bg-card text-ink shadow-card' : 'text-ink-soft'
-        }`}
+        className="recipes-trigger pressable min-h-11 rounded-xl px-2 text-base font-bold text-ink-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink min-[1500px]:px-3"
       >
         Recipes
       </button>

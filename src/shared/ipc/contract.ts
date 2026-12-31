@@ -22,6 +22,10 @@ import type {
   ListKind,
   MealSlotDto,
   MealSlotKind,
+  MealieDinnerDashboardDto,
+  MealieHistoryItemDto,
+  MealieMovePreviewDto,
+  MealieMoveResultDto,
   OccurrenceDto,
   PersonCreateInput,
   PersonDto,
@@ -156,6 +160,22 @@ export type IpcContract = {
   'meals:setMealieToken': { req: { token: string | null }; res: void }
   'meals:connectPaprika': { req: { email: string; password: string }; res: { email: string } }
   'meals:disconnectPaprika': { req: void; res: void }
+  'meals:getDinnerDashboard': { req?: { days?: number }; res: MealieDinnerDashboardDto }
+  'meals:getRecipePhoto': { req: { recipeId: string }; res: { dataUrl: string | null } }
+  'meals:markMade': {
+    req: { mealPlanId: number; date: string; recipeId?: string | null; recipeName: string; servings?: string | null }
+    res: { completedAt: string }
+  }
+  'meals:unmarkMade': { req: { mealPlanId: number; date: string }; res: void }
+  'meals:previewMove': {
+    req: { mealPlanId: number; currentDate: string; horizonDays?: number }
+    res: MealieMovePreviewDto
+  }
+  'meals:executeMove': {
+    req: { mealPlanId: number; expectedCurrentDate: string; targetDate: string }
+    res: MealieMoveResultDto
+  }
+  'meals:getDinnerHistory': { req?: { limit?: number }; res: MealieHistoryItemDto[] }
 
   'rewards:list': { req: void; res: RewardDto[] }
   'rewards:create': { req: { title: string; costStars: number }; res: RewardDto }
@@ -208,6 +228,7 @@ export type IpcContract = {
   /** Renderer-reported user activity (throttled); drives idle detection on Linux. */
   'kiosk:activity': { req: void; res: void }
   'kiosk:openRecipes': { req: void; res: void }
+  'kiosk:openMealie': { req?: { url?: string | null }; res: void }
   'kiosk:openGnomeSettings': { req: void; res: void }
   'kiosk:setTheme': { req: { dark: boolean }; res: void }
   'kiosk:getBrightness': { req: void; res: { supported: boolean; value: number | null; error?: string } }

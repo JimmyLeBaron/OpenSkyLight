@@ -1,5 +1,7 @@
-import { app, ipcMain, BrowserWindow, nativeTheme } from 'electron'
+import { app, ipcMain, BrowserWindow, nativeTheme, shell } from 'electron'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { DateTime } from 'luxon'
 import type { ZodType } from 'zod'
 import { ZodError } from 'zod'
@@ -23,6 +25,7 @@ import type { GoalsService } from '../services/goalsService'
 import type { RewardsService } from '../services/rewardsService'
 import type { ListsService } from '../services/listsService'
 import type { MealsService } from '../services/mealsService'
+import type { MealieDinnerService } from '../services/mealieDinnerService'
 import type { Kiosk } from '../kiosk/kiosk'
 import type { AutoBrightnessService } from '../kiosk/autoBrightness'
 import { getDdcBrightness, setDdcBrightness } from '../kiosk/brightness'
@@ -53,6 +56,7 @@ export interface Services {
   rewards: RewardsService
   lists: ListsService
   meals: MealsService
+  mealieDinner: MealieDinnerService
   kiosk: Kiosk
   autoBrightness: AutoBrightnessService
   updater: Updater
@@ -151,6 +155,9 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'meals:setMealieToken': 'meals',
   'meals:connectPaprika': 'meals',
   'meals:disconnectPaprika': 'meals',
+  'meals:markMade': 'meals',
+  'meals:unmarkMade': 'meals',
+  'meals:executeMove': 'meals',
   'chores:create': 'chores',
   'chores:update': 'chores',
   'chores:delete': 'chores',
@@ -376,6 +383,25 @@ export function buildChannelTable(services: Services): ChannelTable {
     return res
   })
   handle('meals:disconnectPaprika', null, () => services.mealSync.disconnectPaprika())
+  handle('meals:getDinnerDashboard', s.mealieDashboardSchema, (req) =>
+    services.mealieDinner.getDashboard(req?.days ?? 14)
+  )
+  handle('meals:getRecipePhoto', s.mealieRecipePhotoSchema, (req) =>
+    services.mealieDinner.getRecipePhoto(req.recipeId)
+  )
+  handle('meals:markMade', s.mealieMarkMadeSchema, (req) => services.mealieDinner.markMade(req))
+  handle('meals:unmarkMade', s.mealieUnmarkMadeSchema, (req) =>
+    services.mealieDinner.unmarkMade(req.mealPlanId, req.date)
+  )
+  handle('meals:previewMove', s.mealiePreviewMoveSchema, (req) =>
+    services.mealieDinner.previewMove(req)
+  )
+  handle('meals:executeMove', s.mealieExecuteMoveSchema, (req) =>
+    services.mealieDinner.executeMove(req)
+  )
+  handle('meals:getDinnerHistory', s.mealieHistorySchema, (req) =>
+    services.mealieDinner.getHistory(req?.limit ?? 30)
+  )
 
   handle('rss:getFeed', s.rssFeedSchema, (req) => services.rss.getFeed(req.feedId))
 
@@ -403,6 +429,50 @@ export function buildChannelTable(services: Services): ChannelTable {
       stdio: 'ignore'
     })
     child.unref()
+  })
+  handle('kiosk:openMealie', s.kioskOpenMealieSchema, (req) => {
+    const baseRaw = services.settings.getAll().mealieUrl.trim()
+    if (!baseRaw) {
+      throw new AppError('INVALID_INPUT', 'Configure your Mealie URL in Settings → Recipes & Meals')
+    }
+    let targetUrl = baseRaw
+    if (req?.url) {
+      try {
+        const baseOrigin = new URL(baseRaw).origin
+        const reqUrl = new URL(req.url)
+        if (reqUrl.origin === baseOrigin && (reqUrl.protocol === 'https:' || reqUrl.protocol === 'http:')) {
+          targetUrl = reqUrl.toString()
+        }
+      } catch {
+        // fall back to configured base URL
+      }
+    }
+    if (process.platform === 'linux') {
+      const candidates = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable'
+      ]
+      const bin = candidates.find((p) => existsSync(p))
+      if (bin) {
+        const profileDir = join(app.getPath('userData'), 'mealie-pwa-profile')
+        const child = spawn(
+          bin,
+          [
+            `--app=${targetUrl}`,
+            '--start-fullscreen',
+            `--user-data-dir=${profileDir}`,
+            '--class=mealie-pwa',
+            '--ozone-platform-hint=auto'
+          ],
+          { detached: true, stdio: 'ignore' }
+        )
+        child.unref()
+        return
+      }
+    }
+    void shell.openExternal(targetUrl)
   })
   handle('kiosk:openGnomeSettings', null, () => {
     const child = spawn('gnome-control-center', [], {

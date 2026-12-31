@@ -256,6 +256,7 @@ export function createMealSync(deps: { db: AppDb; settings: SettingsService; dev
 
   return {
     setMealieToken,
+    getMealieToken: () => getSecret(KEY_MEALIE_TOKEN),
     connectPaprika,
     disconnectPaprika,
     getStatus,

@@ -289,3 +289,36 @@ export const goalMilestones = sqliteTable(
   },
   (t) => [index('idx_goal_milestones_goal').on(t.goalId)]
 )
+
+export const mealieDinnerCompletions = sqliteTable(
+  'mealie_dinner_completions',
+  {
+    id: text('id').primaryKey(),
+    mealPlanId: integer('meal_plan_id').notNull(),
+    planDate: text('plan_date').notNull(),
+    recipeId: text('recipe_id'),
+    recipeName: text('recipe_name').notNull(),
+    servings: text('servings'),
+    completedAt: text('completed_at').notNull()
+  },
+  (t) => [
+    index('idx_mealie_completions_date').on(t.planDate),
+    index('idx_mealie_completions_at').on(t.completedAt)
+  ]
+)
+
+export const mealieDinnerReschedules = sqliteTable(
+  'mealie_dinner_reschedules',
+  {
+    id: text('id').primaryKey(),
+    mealPlanId: integer('meal_plan_id').notNull(),
+    recipeId: text('recipe_id'),
+    recipeName: text('recipe_name').notNull(),
+    originalDate: text('original_date').notNull(),
+    newDate: text('new_date').notNull(),
+    rescheduledAt: text('rescheduled_at').notNull(),
+    status: text('status').notNull().default('success'),
+    errorMessage: text('error_message')
+  },
+  (t) => [index('idx_mealie_reschedules_at').on(t.rescheduledAt)]
+)

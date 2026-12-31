@@ -24,6 +24,7 @@ import { createGoalsService } from './services/goalsService'
 import { createRewardsService } from './services/rewardsService'
 import { createListsService } from './services/listsService'
 import { createMealsService } from './services/mealsService'
+import { createMealieDinnerService } from './services/mealieDinnerService'
 import { createKiosk } from './kiosk/kiosk'
 import { createAutoBrightnessService } from './kiosk/autoBrightness'
 import { createUpdater } from './updater'
@@ -83,6 +84,16 @@ if (!gotLock) {
     })
     const icsSync = createIcsSync({ db, deviceTz })
     const mealSync = createMealSync({ db, settings, deviceTz })
+    const mealieDinner = createMealieDinnerService({
+      db,
+      settings,
+      getMealieToken: () => mealSync.getMealieToken(),
+      deviceTz,
+      onMutated: async () => {
+        const changed = await mealSync.pullActive()
+        if (changed) broadcast('push:dataChanged', { domain: 'meals' })
+      }
+    })
     const people = createPeopleService(db)
     const extensions = createExtensionManager({
       extensionsDir: join(app.getPath('userData'), 'extensions'),
@@ -143,6 +154,7 @@ if (!gotLock) {
       rewards: createRewardsService(db, choresService),
       lists: createListsService(db),
       meals: createMealsService(db),
+      mealieDinner,
       kiosk,
       autoBrightness,
       updater,

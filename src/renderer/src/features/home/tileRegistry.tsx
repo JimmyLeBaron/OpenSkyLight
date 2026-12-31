@@ -25,6 +25,7 @@ import {
   WeekAgendaTile,
   type TileProps
 } from './tiles'
+import { MealieDinnerTile } from '../meals/MealieDinnerTile'
 
 export type TileAppGroup =
   | 'calendar'
@@ -163,6 +164,13 @@ export const TILE_REGISTRY: Record<BuiltinHomeTileType, TileMeta> = {
     group: 'goals',
     component: GoalSpotlightTile,
     navTarget: 'goals',
+    interactive: true
+  },
+  mealieDinner: {
+    label: 'Mealie Dinner Manager',
+    description: "Tonight's dinner photo, Made It, Skip / Move, and upcoming dinners",
+    group: 'kitchen',
+    component: MealieDinnerTile,
     interactive: true
   }
 }

@@ -381,6 +381,34 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX idx_goal_milestones_goal ON goal_milestones(goal_id);
+  `,
+  // 008 — Mealie Dinner Manager completion & reschedule tracking
+  `
+  CREATE TABLE mealie_dinner_completions (
+    id TEXT PRIMARY KEY,
+    meal_plan_id INTEGER NOT NULL,
+    plan_date TEXT NOT NULL,
+    recipe_id TEXT,
+    recipe_name TEXT NOT NULL,
+    servings TEXT,
+    completed_at TEXT NOT NULL,
+    UNIQUE (meal_plan_id, plan_date)
+  );
+  CREATE INDEX idx_mealie_completions_date ON mealie_dinner_completions(plan_date);
+  CREATE INDEX idx_mealie_completions_at ON mealie_dinner_completions(completed_at);
+
+  CREATE TABLE mealie_dinner_reschedules (
+    id TEXT PRIMARY KEY,
+    meal_plan_id INTEGER NOT NULL,
+    recipe_id TEXT,
+    recipe_name TEXT NOT NULL,
+    original_date TEXT NOT NULL,
+    new_date TEXT NOT NULL,
+    rescheduled_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'success',
+    error_message TEXT
+  );
+  CREATE INDEX idx_mealie_reschedules_at ON mealie_dinner_reschedules(rescheduled_at);
   `
 ]
 

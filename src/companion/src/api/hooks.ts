@@ -78,6 +78,60 @@ export function useMealMutations() {
   }
 }
 
+export function useMealSyncStatus() {
+  return useQuery({
+    queryKey: ['mealSyncStatus'],
+    queryFn: () => rpc('meals:getSyncStatus', undefined),
+    ...LIVE
+  })
+}
+
+export function useMealieDinnerDashboard(days = 14, enabled = true) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'dashboard', days],
+    queryFn: () => rpc('meals:getDinnerDashboard', { days }),
+    enabled,
+    ...LIVE
+  })
+}
+
+export function useMealieRecipePhoto(recipeId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'photo', recipeId ?? null],
+    queryFn: () => rpc('meals:getRecipePhoto', { recipeId: recipeId! }),
+    enabled: enabled && Boolean(recipeId),
+    staleTime: 30 * 60_000
+  })
+}
+
+export function useMealieDinnerHistory(enabled = true, limit = 40) {
+  return useQuery({
+    queryKey: ['mealieDinner', 'history', limit],
+    queryFn: () => rpc('meals:getDinnerHistory', { limit }),
+    enabled
+  })
+}
+
+export function useMealieDinnerMutations() {
+  const keys = [['mealieDinner'], ['meals']]
+  return {
+    markMade: useInvalidatingMutation(
+      (input: { mealPlanId: number; date: string; recipeId?: string | null; recipeName: string; servings?: string | null }) =>
+        rpc('meals:markMade', input),
+      keys
+    ),
+    unmarkMade: useInvalidatingMutation(
+      (input: { mealPlanId: number; date: string }) => rpc('meals:unmarkMade', input),
+      keys
+    ),
+    executeMove: useInvalidatingMutation(
+      (input: { mealPlanId: number; expectedCurrentDate: string; targetDate: string }) =>
+        rpc('meals:executeMove', input),
+      keys
+    )
+  }
+}
+
 export function useChoreMutations() {
   const keys = [['choresDay'], ['chores'], ['balances']]
   return {
