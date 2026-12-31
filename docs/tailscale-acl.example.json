@@ -1,0 +1,25 @@
+{
+  "tagOwners": {
+    "tag:skylight": ["autogroup:owner"]
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["autogroup:owner"],
+      "dst": ["*:*"]
+    },
+    {
+      "action": "accept",
+      "src": ["autogroup:owner"],
+      "dst": ["tag:skylight:22,8420"]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "accept",
+      "src": ["autogroup:owner"],
+      "dst": ["tag:skylight"],
+      "users": ["root", "dietpi"]
+    }
+  ]
+}

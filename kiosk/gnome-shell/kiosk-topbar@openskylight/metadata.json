@@ -1,0 +1,6 @@
+{
+  "uuid": "kiosk-topbar@openskylight",
+  "name": "OpenSkyLight Kiosk Top Bar",
+  "description": "Hides the GNOME top bar, shows floating return/OSK pills over auxiliary apps, and handles window raising for Waydroid and extensions.",
+  "shell-version": ["48"]
+}
