@@ -136,6 +136,8 @@ apt-get install -y --no-install-recommends \
   python3 \
   sqlite3 \
   ddcutil \
+  chromium \
+  geoclue-2.0 \
   network-manager \
   gdm3 \
   gnome-shell \
