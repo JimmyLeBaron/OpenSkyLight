@@ -530,20 +530,29 @@ export function useMealieDinnerMutations() {
   }
 }
 
-export function useHomeBackgroundPhoto() {
+export function useHomeBackgroundPhotos() {
   return useQuery({
-    queryKey: ['homeBackgroundPhoto'],
-    queryFn: () => ipcInvoke('homeBg:get', undefined),
+    queryKey: ['homeBackgroundPhotos'],
+    queryFn: () => ipcInvoke('homeBg:getAll', undefined),
     staleTime: Infinity
   })
 }
 
 export function useHomeBackgroundMutations() {
-  const keys = [['homeBackgroundPhoto'], ['settings']]
+  const keys = [['homeBackgroundPhotos'], ['settings']]
   return {
-    pickFile: useInvalidatingMutation(() => ipcInvoke('homeBg:pickFile', undefined), keys),
-    upload: useInvalidatingMutation((input: { dataUrl: string }) => ipcInvoke('homeBg:upload', input), keys),
-    clear: useInvalidatingMutation(() => ipcInvoke('homeBg:clear', undefined), keys)
+    pickFile: useInvalidatingMutation(
+      (input?: { variant?: 'light' | 'dark' }) => ipcInvoke('homeBg:pickFile', input),
+      keys
+    ),
+    upload: useInvalidatingMutation(
+      (input: { dataUrl: string; variant?: 'light' | 'dark' }) => ipcInvoke('homeBg:upload', input),
+      keys
+    ),
+    clear: useInvalidatingMutation(
+      (input?: { variant?: 'light' | 'dark' }) => ipcInvoke('homeBg:clear', input),
+      keys
+    )
   }
 }
 
@@ -557,7 +566,7 @@ export function usePushInvalidation(): void {
       if (domain === 'events') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
       if (domain === 'settings') {
-        void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhoto'] })
+        void queryClient.invalidateQueries({ queryKey: ['homeBackgroundPhotos'] })
         void queryClient.invalidateQueries({ queryKey: ['kioskAutoBrightness'] })
       }
       if (domain === 'brightness') {

@@ -200,8 +200,16 @@ export const settingsPatchSchema = z.object({
 })
 
 export const idSchema = z.object({ id })
+export const homeBgVariantSchema = z.enum(['light', 'dark'])
+export const homeBgVariantInputSchema = z
+  .object({
+    variant: homeBgVariantSchema.optional()
+  })
+  .optional()
+  .nullable()
 export const homeBgUploadSchema = z.object({
-  dataUrl: z.string().min(20).max(16_000_000)
+  dataUrl: z.string().min(20).max(16_000_000),
+  variant: homeBgVariantSchema.optional()
 })
 export const sttTranscribeSchema = z.object({
   wavBase64: z.string().min(44).max(8_000_000)

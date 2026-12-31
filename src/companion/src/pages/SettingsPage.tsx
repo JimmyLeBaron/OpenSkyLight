@@ -1744,30 +1744,30 @@ function CompanionHomeBackgroundControls({
 }) {
   const invalidate = useCompanionInvalidate()
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const { data: photo } = useQuery({
-    queryKey: ['homeBgPhoto'],
-    queryFn: () => rpc('homeBg:get', undefined),
+  const { data: photos } = useQuery({
+    queryKey: ['homeBgPhotos'],
+    queryFn: () => rpc('homeBg:getAll', undefined),
     staleTime: 60_000
   })
 
   const upload = useMutation({
-    mutationFn: (dataUrl: string) => rpc('homeBg:upload', { dataUrl }),
+    mutationFn: (input: { dataUrl: string; variant: 'light' | 'dark' }) => rpc('homeBg:upload', input),
     onSuccess: () => {
       setUploadError(null)
-      invalidate(['homeBgPhoto', 'settings'])
+      invalidate(['homeBgPhotos', 'settings'])
     },
     onError: (err: Error) => setUploadError(err.message)
   })
 
   const clear = useMutation({
-    mutationFn: () => rpc('homeBg:clear', undefined),
+    mutationFn: (variant: 'light' | 'dark') => rpc('homeBg:clear', { variant }),
     onSuccess: () => {
       setUploadError(null)
-      invalidate(['homeBgPhoto', 'settings'])
+      invalidate(['homeBgPhotos', 'settings'])
     }
   })
 
-  const handleFile = (file: File | null): void => {
+  const handleFile = (variant: 'light' | 'dark', file: File | null): void => {
     if (!file) return
     if (file.size > 11 * 1024 * 1024) {
       setUploadError('Please pick an image smaller than 11 MB')
@@ -1776,7 +1776,7 @@ function CompanionHomeBackgroundControls({
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        upload.mutate(reader.result)
+        upload.mutate({ dataUrl: reader.result, variant })
       }
     }
     reader.readAsDataURL(file)
@@ -1850,39 +1850,72 @@ function CompanionHomeBackgroundControls({
         </label>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-line/70 bg-paper p-2.5">
-        {photo?.dataUrl && (
-          <button
-            type="button"
-            onClick={() => onSave({ kind: 'photo' })}
-            className={`relative h-24 w-full overflow-hidden rounded-lg border-2 ${
-              current.kind === 'photo' ? 'border-ember' : 'border-line'
-            }`}
-          >
-            <img src={photo.dataUrl} alt="Home background" className="h-full w-full object-cover" />
-          </button>
-        )}
-        <div className="flex items-center gap-2">
-          <label className="pressable flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-ember px-3 text-xs font-extrabold text-white">
-            {upload.isPending ? 'Uploading…' : photo?.dataUrl ? 'Upload New Photo' : 'Upload Photo from Phone'}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          {photo?.dataUrl && (
-            <button
-              type="button"
-              disabled={clear.isPending}
-              onClick={() => clear.mutate()}
-              className="min-h-10 rounded-xl border border-line px-3 text-xs font-extrabold text-ink-soft"
+      <div className="flex flex-col gap-2.5 rounded-xl border border-line/70 bg-paper p-2.5">
+        {(['light', 'dark'] as const).map((variant) => {
+          const photo = photos?.[variant] ?? null
+          const isUploading = upload.isPending && upload.variables?.variant === variant
+          const isClearing = clear.isPending && clear.variables === variant
+          const title = variant === 'light' ? 'Light Mode Photo' : 'Dark Mode Photo'
+          const hint =
+            variant === 'light' ? 'Shown during Light mode' : 'Shown automatically in Dark mode'
+          return (
+            <div
+              key={variant}
+              className="flex flex-col gap-2 rounded-lg border border-line/60 bg-card/60 p-2.5"
             >
-              Remove
-            </button>
-          )}
-        </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-ink">{title}</span>
+                <span className="text-[11px] font-semibold text-ink-faint">{hint}</span>
+              </div>
+              {photo?.dataUrl && (
+                <button
+                  type="button"
+                  onClick={() => onSave({ kind: 'photo' })}
+                  className={`relative h-24 w-full overflow-hidden rounded-lg border-2 ${
+                    current.kind === 'photo' ? 'border-ember' : 'border-line'
+                  }`}
+                >
+                  <img
+                    src={photo.dataUrl}
+                    alt={`${title} home background`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              )}
+              <div className="flex items-center gap-2">
+                <label className="pressable flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-xl bg-ember px-3 text-xs font-extrabold text-white">
+                  {isUploading
+                    ? 'Uploading…'
+                    : photo?.dataUrl
+                      ? `Change ${variant === 'light' ? 'Light' : 'Dark'} Photo`
+                      : `Upload ${variant === 'light' ? 'Light' : 'Dark'} Photo`}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      handleFile(variant, e.target.files?.[0] ?? null)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                {photo?.dataUrl && (
+                  <button
+                    type="button"
+                    disabled={isClearing}
+                    onClick={() => clear.mutate(variant)}
+                    className="min-h-10 rounded-xl border border-line px-3 text-xs font-extrabold text-ink-soft"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+        <p className="text-[11px] font-semibold text-ink-faint">
+          If only one photo is uploaded, it is used in both Light and Dark modes.
+        </p>
         {uploadError && <p className="text-xs font-bold text-red-600">{uploadError}</p>}
       </div>
     </div>

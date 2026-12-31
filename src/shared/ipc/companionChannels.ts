@@ -87,6 +87,7 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'extensions:setSettings',
   'extensions:invoke',
   'homeBg:get',
+  'homeBg:getAll',
   'homeBg:upload',
   'homeBg:clear',
   'screensaver:listEntries',

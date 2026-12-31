@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/types'
-import { gradientPresetById, isDarkHex } from '@shared/homeTheme'
-import { useHomeBackgroundPhoto, useSettings } from '../../api/hooks'
+import { gradientPresetById, isDarkHex, resolveActiveHomeBackgroundPhoto } from '@shared/homeTheme'
+import { useHomeBackgroundPhotos, useSettings } from '../../api/hooks'
 import { useUi } from '../../stores/uiStore'
 
 function useIsDarkTheme(): boolean {
@@ -25,8 +25,9 @@ export interface HomeBackdropInfo {
 export function useHomeBackdropInfo(): HomeBackdropInfo {
   const view = useUi((s) => s.view)
   const { data: settings } = useSettings()
-  const { data: photo } = useHomeBackgroundPhoto()
+  const { data: photos } = useHomeBackgroundPhotos()
   const isDarkTheme = useIsDarkTheme()
+  const photo = resolveActiveHomeBackgroundPhoto(photos, isDarkTheme)
 
   if (view !== 'home') {
     return { active: false, isPhoto: false, isDarkSurface: false }
@@ -51,8 +52,9 @@ export function useHomeBackdropInfo(): HomeBackdropInfo {
 export function HomeBackdrop() {
   const view = useUi((s) => s.view)
   const { data: settings } = useSettings()
-  const { data: photo } = useHomeBackgroundPhoto()
+  const { data: photos } = useHomeBackgroundPhotos()
   const isDarkTheme = useIsDarkTheme()
+  const photo = resolveActiveHomeBackgroundPhoto(photos, isDarkTheme)
 
   if (view !== 'home') return null
   const bg = settings?.homeBackground ?? DEFAULT_SETTINGS.homeBackground

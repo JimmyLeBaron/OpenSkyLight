@@ -548,10 +548,11 @@ export function buildChannelTable(services: Services): ChannelTable {
     services.extensions.invoke(req.extensionId, req.method, req.payload, caller)
   )
 
-  handle('homeBg:get', null, () => services.homeBackground.get())
-  handle('homeBg:pickFile', null, () => services.homeBackground.pickFile())
-  handle('homeBg:upload', s.homeBgUploadSchema, (req) => services.homeBackground.upload(req.dataUrl))
-  handle('homeBg:clear', null, () => services.homeBackground.clear())
+  handle('homeBg:get', s.homeBgVariantInputSchema, (req) => services.homeBackground.get(req?.variant))
+  handle('homeBg:getAll', null, () => services.homeBackground.getAll())
+  handle('homeBg:pickFile', s.homeBgVariantInputSchema, (req) => services.homeBackground.pickFile(req?.variant))
+  handle('homeBg:upload', s.homeBgUploadSchema, (req) => services.homeBackground.upload(req.dataUrl, req.variant))
+  handle('homeBg:clear', s.homeBgVariantInputSchema, (req) => services.homeBackground.clear(req?.variant))
 
   handle('stt:getStatus', null, () => services.stt.getStatus())
   handle('stt:transcribe', s.sttTranscribeSchema, (req) => services.stt.transcribe(req.wavBase64))

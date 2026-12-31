@@ -6,9 +6,10 @@ import {
   isDarkHex,
   isValidHexColor,
   NAV_SHORTCUT_TARGETS,
+  resolveActiveHomeBackgroundPhoto,
   TILE_COLOR_SWATCHES
 } from '../../src/shared/homeTheme'
-import { settingsPatchSchema } from '../../src/shared/ipc/schemas'
+import { homeBgUploadSchema, homeBgVariantInputSchema, settingsPatchSchema } from '../../src/shared/ipc/schemas'
 
 describe('homeTheme and home redesign layout rules', () => {
   it('validates hex colors and perceived darkness', () => {
@@ -69,5 +70,27 @@ describe('homeTheme and home redesign layout rules', () => {
     expect(
       settingsPatchSchema.safeParse({ patch: { homePages: [{ id: 'p1', name: '   ', tiles: [] }] } }).success
     ).toBe(false)
+  })
+
+  it('resolves light/dark wallpaper photos with cross-mode fallback and validates upload schemas', () => {
+    const light = { mimeType: 'image/png', dataUrl: 'data:image/png;base64,LIGHT' }
+    const dark = { mimeType: 'image/png', dataUrl: 'data:image/png;base64,DARK' }
+
+    expect(resolveActiveHomeBackgroundPhoto(null, false)).toBeNull()
+    expect(resolveActiveHomeBackgroundPhoto({ light: null, dark: null }, true)).toBeNull()
+    expect(resolveActiveHomeBackgroundPhoto({ light, dark }, false)).toBe(light)
+    expect(resolveActiveHomeBackgroundPhoto({ light, dark }, true)).toBe(dark)
+    expect(resolveActiveHomeBackgroundPhoto({ light, dark: null }, true)).toBe(light)
+    expect(resolveActiveHomeBackgroundPhoto({ light: null, dark }, false)).toBe(dark)
+
+    expect(homeBgVariantInputSchema.safeParse(undefined).success).toBe(true)
+    expect(homeBgVariantInputSchema.safeParse({ variant: 'light' }).success).toBe(true)
+    expect(homeBgVariantInputSchema.safeParse({ variant: 'dark' }).success).toBe(true)
+    expect(homeBgVariantInputSchema.safeParse({ variant: 'sepia' }).success).toBe(false)
+
+    const sampleUrl = 'data:image/png;base64,iVBORw0KGgo='
+    expect(homeBgUploadSchema.safeParse({ dataUrl: sampleUrl }).success).toBe(true)
+    expect(homeBgUploadSchema.safeParse({ dataUrl: sampleUrl, variant: 'dark' }).success).toBe(true)
+    expect(homeBgUploadSchema.safeParse({ dataUrl: sampleUrl, variant: 'other' }).success).toBe(false)
   })
 })

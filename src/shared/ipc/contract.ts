@@ -3,6 +3,8 @@ import type {
   AppSettings,
   AutoBrightnessStatus,
   HomeBackgroundPhotoDto,
+  HomeBackgroundPhotosDto,
+  HomeBackgroundVariant,
   CalendarCreateInput,
   CalendarDto,
   CalendarUpdateInput,
@@ -259,10 +261,11 @@ export type IpcContract = {
   'extensions:setSettings': { req: { id: string; patch: Record<string, unknown> }; res: Record<string, unknown> }
   'extensions:invoke': { req: { extensionId: string; method: string; payload?: unknown }; res: unknown }
 
-  'homeBg:get': { req: void; res: HomeBackgroundPhotoDto | null }
-  'homeBg:pickFile': { req: void; res: HomeBackgroundPhotoDto | null }
-  'homeBg:upload': { req: { dataUrl: string }; res: HomeBackgroundPhotoDto }
-  'homeBg:clear': { req: void; res: void }
+  'homeBg:get': { req: { variant?: HomeBackgroundVariant } | void; res: HomeBackgroundPhotoDto | null }
+  'homeBg:getAll': { req: void; res: HomeBackgroundPhotosDto }
+  'homeBg:pickFile': { req: { variant?: HomeBackgroundVariant } | void; res: HomeBackgroundPhotoDto | null }
+  'homeBg:upload': { req: { dataUrl: string; variant?: HomeBackgroundVariant }; res: HomeBackgroundPhotoDto }
+  'homeBg:clear': { req: { variant?: HomeBackgroundVariant } | void; res: void }
 
   'stt:getStatus': { req: void; res: { available: boolean } }
   'stt:transcribe': { req: { wavBase64: string }; res: { text: string } }

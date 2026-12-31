@@ -1,4 +1,4 @@
-import type { NavShortcutTarget } from './types'
+import type { HomeBackgroundPhotoDto, HomeBackgroundPhotosDto, NavShortcutTarget } from './types'
 
 export interface ColorSwatch {
   id: string
@@ -116,4 +116,14 @@ export function isDarkHex(hex: string): boolean {
   const b = parseInt(hex.slice(5, 7), 16) / 255
   const lum = 0.299 * r + 0.587 * g + 0.114 * b
   return lum < 0.48
+}
+
+/** Selects the wallpaper for the current theme, falling back to the other variant if only one is set. */
+export function resolveActiveHomeBackgroundPhoto(
+  photos: HomeBackgroundPhotosDto | null | undefined,
+  isDarkTheme: boolean
+): HomeBackgroundPhotoDto | null {
+  if (!photos) return null
+  if (isDarkTheme) return photos.dark ?? photos.light ?? null
+  return photos.light ?? photos.dark ?? null
 }

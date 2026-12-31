@@ -186,9 +186,16 @@ export type HomeBackgroundSetting =
   | { kind: 'gradient'; presetId: string }
   | { kind: 'photo' }
 
+export type HomeBackgroundVariant = 'light' | 'dark'
+
 export interface HomeBackgroundPhotoDto {
   mimeType: string
   dataUrl: string
+}
+
+export interface HomeBackgroundPhotosDto {
+  light: HomeBackgroundPhotoDto | null
+  dark: HomeBackgroundPhotoDto | null
 }
 
 export type BuiltinHomeTileType =
