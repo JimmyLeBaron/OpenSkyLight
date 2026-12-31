@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { XIcon } from './icons'
 import { useOsk } from './Osk'
 
@@ -124,8 +125,15 @@ export function Sheet({
     return () => useOsk.getState().close()
   }, [open])
   if (!open) return null
-  return (
-    <div className="fixed inset-0 z-40">
+  const content = (
+    <div
+      className="fixed inset-0 z-40"
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerMove={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onPointerCancel={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className={MODAL_BACKDROP} onClick={onClose} />
       <div
         className={`animate-sheet-up absolute inset-x-0 bottom-0 mx-auto ${
@@ -146,6 +154,7 @@ export function Sheet({
       </div>
     </div>
   )
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content
 }
 
 export function Dialog({
@@ -174,8 +183,15 @@ export function Dialog({
     lg: 'max-w-2xl',
     xl: 'max-w-5xl'
   }[size]
-  return (
-    <div className={`fixed inset-0 z-50 flex justify-center p-6 ${oskOpen ? 'items-start pt-4' : 'items-center'}`}>
+  const content = (
+    <div
+      className={`fixed inset-0 z-50 flex justify-center p-6 ${oskOpen ? 'items-start pt-4' : 'items-center'}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerMove={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onPointerCancel={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className={MODAL_BACKDROP} onClick={onClose} />
       <div
         className={`animate-pop relative w-full ${widthClass} overflow-y-auto rounded-3xl bg-card p-6 shadow-float ${
@@ -187,6 +203,7 @@ export function Dialog({
       </div>
     </div>
   )
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content
 }
 
 export function FieldLabel({ children }: { children: ReactNode }) {

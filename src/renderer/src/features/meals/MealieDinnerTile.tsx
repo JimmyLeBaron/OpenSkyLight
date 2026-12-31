@@ -134,6 +134,7 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
   const isShort = tile.h <= 3
   const isNarrow = tile.w <= 3
   const hideUpcomingList = isShort && !isWide
+  const narrowTonightCol = isNarrow || (isWide && tile.w <= 7)
 
   // Keep detail modal completion badge in sync when toggling from detail or tile
   const syncedDetail = detailItem
@@ -170,7 +171,7 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+      <div className={`${isShort ? 'mb-1.5' : 'mb-2'} flex shrink-0 items-center justify-between gap-2`}>
         <span
           className={`truncate font-display font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'}`}
           style={{ color: 'var(--tile-title-color, var(--color-ink))' }}
@@ -195,7 +196,7 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                 className="pressable flex h-8 items-center gap-1 rounded-full bg-paper-deep/60 px-2.5 text-xs font-extrabold text-ink-soft"
               >
                 <HistoryIcon className="h-3.5 w-3.5" />
-                {!compact && <span>History</span>}
+                {!compact && !isNarrow && <span>History</span>}
               </button>
             </>
           )}
@@ -287,25 +288,25 @@ export function MealieDinnerTile({ tile, compact }: { tile: HomeTile; compact: b
                     type="button"
                     onClick={() => toggleMade(tonight)}
                     disabled={mutations.markMade.isPending || mutations.unmarkMade.isPending}
-                    className={`pressable flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-extrabold transition-colors disabled:opacity-50 ${
+                    className={`pressable flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-extrabold transition-colors disabled:opacity-50 ${
                       isShort ? 'min-h-9' : 'min-h-10'
-                    } ${isNarrow || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'} ${
+                    } ${narrowTonightCol || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'} ${
                       tonight.completed
                         ? 'border border-[#46A758] bg-[#46A758]/15 text-[#2d7a3d] dark:text-[#7cd48d]'
                         : 'bg-[#46A758] text-white shadow-xs'
                     }`}
                   >
-                    <CheckIcon size={15} />
-                    <span>{tonight.completed ? 'Undo' : 'Made It'}</span>
+                    <CheckIcon size={15} className="shrink-0" />
+                    <span className="truncate">{tonight.completed ? 'Undo' : 'Made It'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMoveItem(tonight)}
-                    className={`pressable flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-line bg-card font-extrabold text-ink shadow-xs ${
+                    className={`pressable flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-line bg-card font-extrabold text-ink shadow-xs ${
                       isShort ? 'min-h-9' : 'min-h-10'
-                    } ${isNarrow || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'}`}
+                    } ${narrowTonightCol || compact ? 'px-2 text-xs' : 'px-2.5 text-sm'}`}
                   >
-                    <span>Skip / Move →</span>
+                    <span className="truncate">{narrowTonightCol || compact ? 'Skip / Move' : 'Skip / Move →'}</span>
                   </button>
                 </div>
               </div>
@@ -573,7 +574,7 @@ function SkipMoveDialog({
   }
 
   return (
-    <Dialog open onClose={onClose} title="Skip / Move Dinner" size="md">
+    <Dialog open onClose={onClose} title="Skip / Move Dinner" size="lg">
       <div className="flex w-full flex-col gap-4">
         <div className="rounded-2xl bg-paper-deep/45 p-3.5">
           <p className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">Moving</p>
@@ -600,11 +601,11 @@ function SkipMoveDialog({
                     key={opt.date}
                     type="button"
                     onClick={() => setSelectedDate(opt.date)}
-                    className={`pressable flex min-h-12 flex-col items-start justify-center rounded-xl border-2 px-3 py-1.5 text-left transition-colors ${
+                    className={`pressable flex min-h-12 min-w-0 flex-col items-start justify-center rounded-xl border-2 px-3 py-1.5 text-left transition-colors ${
                       active ? 'border-ember bg-ember/10 text-ink' : 'border-line bg-card text-ink-soft'
                     }`}
                   >
-                    <span className="text-sm font-extrabold">{formatShortDate(opt.date)}</span>
+                    <span className="max-w-full truncate text-sm font-extrabold">{formatShortDate(opt.date)}</span>
                     <span className="text-[11px] font-bold text-ink-faint">
                       +{opt.daysForward} {opt.daysForward === 1 ? 'day' : 'days'}
                     </span>
@@ -638,7 +639,7 @@ function DinnerHistoryDialog({ open, onClose }: { open: boolean; onClose: () => 
   const { data: items = [], isPending } = useMealieDinnerHistory(open, 40)
 
   return (
-    <Dialog open={open} onClose={onClose} title="Dinner History" size="md">
+    <Dialog open={open} onClose={onClose} title="Dinner History" size="lg">
       <div className="flex w-full flex-col gap-3">
         {isPending ? (
           <p className="py-6 text-center text-sm font-bold text-ink-faint">Loading history…</p>
