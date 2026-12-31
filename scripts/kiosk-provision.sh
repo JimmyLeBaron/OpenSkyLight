@@ -145,6 +145,35 @@ apt-get install -y --no-install-recommends \
   ca-certificates \
   gnupg
 
+log "1b/11 Kiosk hardware access: NetworkManager ownership, DDC/CI (i2c), theme sudoers..."
+# DietPi ships ifupdown; let NetworkManager manage Wi-Fi/Ethernet so GNOME Settings Wi-Fi works.
+mkdir -p /etc/NetworkManager/conf.d
+cat >/etc/NetworkManager/conf.d/10-openskylight.conf <<'EOF'
+[main]
+plugins=keyfile
+
+[connection]
+# Wi-Fi power saving can make the kiosk miss phones trying to reach the Phone Companion.
+wifi.powersave=2
+EOF
+
+# External-monitor brightness uses ddcutil (DDC/CI over VGA/HDMI/DP), which needs /dev/i2c-*.
+echo "i2c-dev" >/etc/modules-load.d/i2c-dev.conf
+modprobe i2c-dev || true
+getent group i2c >/dev/null || groupadd --system i2c
+usermod -aG i2c,video "$KIOSK_USER"
+cat >/etc/udev/rules.d/60-openskylight-i2c.rules <<'EOF'
+KERNEL=="i2c-[0-9]*", GROUP="i2c", MODE="0660"
+EOF
+udevadm control --reload-rules || true
+
+# OpenSkyLight (running as the kiosk user) switches Waydroid light/dark mode; allow only that command.
+cat >/etc/sudoers.d/openskylight-theme <<EOF
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/bin/waydroid shell -- cmd uimode night yes, /usr/bin/waydroid shell -- cmd uimode night no
+EOF
+chmod 0440 /etc/sudoers.d/openskylight-theme
+visudo -cf /etc/sudoers.d/openskylight-theme >/dev/null
+
 log "2/11 Configuring GDM3 Wayland autologin for ${KIOSK_USER}..."
 mkdir -p /etc/gdm3
 cat >/etc/gdm3/daemon.conf <<EOF

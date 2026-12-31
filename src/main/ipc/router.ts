@@ -29,6 +29,7 @@ import type { MealieDinnerService } from '../services/mealieDinnerService'
 import type { Kiosk } from '../kiosk/kiosk'
 import type { AutoBrightnessService } from '../kiosk/autoBrightness'
 import { getDdcBrightness, setDdcBrightness } from '../kiosk/brightness'
+import { syncKioskTheme } from '../kiosk/theme'
 import { secretsStoredAsPlainText } from '../secretStorage'
 import type { Updater } from '../updater'
 import type { RssService } from '../services/rssService'
@@ -483,11 +484,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   })
   handle('kiosk:setTheme', s.themeSetSchema, (req) => {
     nativeTheme.themeSource = req.dark ? 'dark' : 'light'
-    void fetch('http://127.0.0.1:8099/api/theme', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dark: req.dark })
-    }).catch(() => undefined)
+    void syncKioskTheme(req.dark)
   })
   handle('kiosk:getBrightness', null, () => getDdcBrightness())
   handle('kiosk:setBrightness', s.brightnessSetSchema, async (req) => {
