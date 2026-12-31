@@ -145,7 +145,7 @@ rm -f /etc/ssh/ssh_host_*
 handle_wifi_connections
 
 log "Cleaning personal app data while preserving pre-installed extensions..."
-for data_dir in "${KIOSK_HOME}/.config/OpenSkyLight" "${KIOSK_HOME}/.config/Electron"; do
+for data_dir in "${KIOSK_HOME}/.config/openskylight" "${KIOSK_HOME}/.config/OpenSkyLight" "${KIOSK_HOME}/.config/Electron"; do
   if [[ -d "$data_dir" ]]; then
     rm -f "${data_dir}/openskylight.db" "${data_dir}/openskylight.db-wal" "${data_dir}/openskylight.db-shm"
     rm -f "${data_dir}/last-healthy-boot.json"

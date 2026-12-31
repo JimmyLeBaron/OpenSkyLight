@@ -139,7 +139,7 @@ if [[ "$CONFIGURE_SERVICE" -eq 1 ]]; then
     echo "Backed up ${UNIT_PATH} to ${BACKUP_PATH}"
 
     MIGRATE_ENV=""
-    if [[ -f "${KIOSK_HOME}/.config/Electron/openskylight.db" && ! -f "${KIOSK_HOME}/.config/OpenSkyLight/openskylight.db" ]]; then
+    if [[ -f "${KIOSK_HOME}/.config/Electron/openskylight.db" && ! -f "${KIOSK_HOME}/.config/openskylight/openskylight.db" && ! -f "${KIOSK_HOME}/.config/OpenSkyLight/openskylight.db" ]]; then
       MIGRATE_ENV="OSL_USER_DATA=${KIOSK_HOME}/.config/Electron"
       printf 'BOOT_MARKER_PATH="%s"\n' "${KIOSK_HOME}/.config/Electron/last-healthy-boot.json" >>"$ENV_PATH"
       echo "Detected existing DB under .config/Electron — preserving via OSL_USER_DATA."

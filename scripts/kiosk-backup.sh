@@ -15,7 +15,9 @@ if [[ -z "${KIOSK_HOME:-}" ]]; then
 fi
 
 if [[ -z "${DATA_DIR:-}" ]]; then
-  if [[ -f "${KIOSK_HOME}/.config/OpenSkyLight/openskylight.db" ]]; then
+  if [[ -f "${KIOSK_HOME}/.config/openskylight/openskylight.db" ]]; then
+    DATA_DIR="${KIOSK_HOME}/.config/openskylight"
+  elif [[ -f "${KIOSK_HOME}/.config/OpenSkyLight/openskylight.db" ]]; then
     DATA_DIR="${KIOSK_HOME}/.config/OpenSkyLight"
   else
     DATA_DIR="${KIOSK_HOME}/.config/Electron"

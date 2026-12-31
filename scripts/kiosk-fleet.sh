@@ -124,7 +124,7 @@ stt_svc = svc_state("whisper-stt.service", "user")
 wd_svc = svc_state("waydroid-container.service", "system")
 
 exts = []
-for base in [f"/home/{user}/.config/OpenSkyLight/extensions", f"/home/{user}/.config/Electron/extensions"]:
+for base in [f"/home/{user}/.config/openskylight/extensions", f"/home/{user}/.config/OpenSkyLight/extensions", f"/home/{user}/.config/Electron/extensions"]:
     if os.path.isdir(base):
         for mf in sorted(glob.glob(os.path.join(base, "*", "manifest.json"))):
             try:

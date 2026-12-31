@@ -332,6 +332,24 @@ describe.skipIf(process.platform === 'win32')('kiosk-autoupdate.sh', () => {
     expect(readFileSync(stableCtx.argsLog, 'utf8')).toContain('--user -M testuser@ restart openskylight.service')
     expect(readFileSync(betaCtx.argsLog, 'utf8')).not.toContain('--user')
   })
+
+  it('STAGE_ONLY=1 installs and symlinks release without restarting service or writing failed-versions', async () => {
+    const root = mkTmp()
+    const badV1 = buildReleaseArchive(root, '1.0.0', false)
+    const activeReleases: MockRelease[] = [{ tag_name: 'v1.0.0', ...badV1 }]
+
+    const { server, baseUrl } = await startMockServer(() => activeReleases)
+    servers.push(server)
+    const ctx = makeEnv(root, baseUrl)
+
+    const res = await runUpdater({ ...ctx.env, STAGE_ONLY: '1' })
+    expect(res.status, res.stderr).toBe(0)
+    expect(res.stdout).toMatch(/STAGE_ONLY=1/)
+    expect(basename(readlinkSync(ctx.currentLink))).toBe('1.0.0')
+    expect(readFileSync(join(ctx.stateDir, 'current-version'), 'utf8').trim()).toBe('1.0.0')
+    expect(existsSync(ctx.argsLog)).toBe(false)
+    expect(existsSync(join(ctx.stateDir, 'failed-versions'))).toBe(false)
+  })
 })
 
 describe('bootHealth', () => {

@@ -31,6 +31,7 @@ SYSTEMCTL_CMD="${SYSTEMCTL_CMD:-systemctl}"
 SKIP_CHOWN="${SKIP_CHOWN:-0}"
 ASSET_NAME="${ASSET_NAME:-openskylight-linux-x64.tar.gz}"
 SHA_NAME="${SHA_NAME:-${ASSET_NAME}.sha256}"
+STAGE_ONLY="${STAGE_ONLY:-0}"
 
 BOOT_MARKER_CANDIDATES=()
 if [[ -n "${BOOT_MARKER_PATH:-}" ]]; then
@@ -41,6 +42,7 @@ else
     KIOSK_HOME="/home/${KIOSK_USER}"
   fi
   BOOT_MARKER_CANDIDATES+=(
+    "${KIOSK_HOME}/.config/openskylight/last-healthy-boot.json"
     "${KIOSK_HOME}/.config/OpenSkyLight/last-healthy-boot.json"
     "${KIOSK_HOME}/.config/Electron/last-healthy-boot.json"
   )
@@ -237,6 +239,31 @@ if [[ -n "$OLD_TARGET" && -d "$OLD_TARGET" && "$OLD_TARGET" != "$NEW_REAL" ]]; t
 fi
 atomic_symlink "$NEW_DIR" "$CURRENT_LINK"
 
+prune_old_releases() {
+  local prev_real=""
+  if [[ -L "$PREV_LINK" ]]; then
+    prev_real="$(readlink -f "$PREV_LINK" || true)"
+  fi
+  local entry base entry_real
+  for entry in "$RELEASES_DIR"/*; do
+    [[ -d "$entry" ]] || continue
+    base="$(basename "$entry")"
+    [[ "$base" == .* ]] && continue
+    entry_real="$(readlink -f "$entry")"
+    if [[ "$entry_real" != "$NEW_REAL" && "$entry_real" != "$prev_real" ]]; then
+      log "Pruning old release directory: $base"
+      rm -rf "$entry"
+    fi
+  done
+}
+
+if [[ "$STAGE_ONLY" == "1" ]]; then
+  printf '%s\n' "$VERSION" >"${STATE_DIR}/current-version"
+  prune_old_releases
+  log "Staged version $VERSION at $CURRENT_LINK (STAGE_ONLY=1; skipped service restart and health check)."
+  exit 0
+fi
+
 RESTART_EPOCH="$(date +%s)"
 log "Swapped current release to $VERSION; restarting $KIOSK_SERVICE..."
 
@@ -318,21 +345,7 @@ fi
 
 printf '%s\n' "$VERSION" >"${STATE_DIR}/current-version"
 
-PREV_REAL=""
-if [[ -L "$PREV_LINK" ]]; then
-  PREV_REAL="$(readlink -f "$PREV_LINK" || true)"
-fi
-
-for entry in "$RELEASES_DIR"/*; do
-  [[ -d "$entry" ]] || continue
-  base="$(basename "$entry")"
-  [[ "$base" == .* ]] && continue
-  entry_real="$(readlink -f "$entry")"
-  if [[ "$entry_real" != "$NEW_REAL" && "$entry_real" != "$PREV_REAL" ]]; then
-    log "Pruning old release directory: $base"
-    rm -rf "$entry"
-  fi
-done
+prune_old_releases
 
 log "Successfully updated kiosk to version $VERSION."
 exit 0

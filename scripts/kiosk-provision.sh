@@ -118,7 +118,7 @@ KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6 || true)"
 if [[ -z "$KIOSK_HOME" ]]; then
   KIOSK_HOME="/home/${KIOSK_USER}"
 fi
-EXT_DIR="${KIOSK_HOME}/.config/OpenSkyLight/extensions"
+EXT_DIR="${KIOSK_HOME}/.config/openskylight/extensions"
 
 log() {
   printf '[openskylight-provision %s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -156,6 +156,16 @@ plugins=keyfile
 # Wi-Fi power saving can make the kiosk miss phones trying to reach the Phone Companion.
 wifi.powersave=2
 EOF
+
+# Move DietPi ifupdown interface configs aside so they do not fight NetworkManager on next boot.
+# Do NOT run ifdown here so an active SSH session is not disrupted mid-provision.
+for iface_cfg in /etc/network/interfaces.d/wlan0.conf /etc/network/interfaces.d/eth0.conf; do
+  if [[ -f "$iface_cfg" ]]; then
+    mkdir -p /etc/network/interfaces.d.dietpi-bak
+    mv -f "$iface_cfg" /etc/network/interfaces.d.dietpi-bak/
+    log "Moved ${iface_cfg} to /etc/network/interfaces.d.dietpi-bak/ (NetworkManager will own interface on reboot)."
+  fi
+done
 
 # External-monitor brightness uses ddcutil (DDC/CI over VGA/HDMI/DP), which needs /dev/i2c-*.
 echo "i2c-dev" >/etc/modules-load.d/i2c-dev.conf
@@ -216,6 +226,9 @@ Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 EOF
 systemctl enable --now unattended-upgrades || true
+# DietPi masks apt-daily timers by default; unmask them so security unattended-upgrades actually run.
+systemctl unmask apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer 2>/dev/null || true
+systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 
 log "4/11 Installing kiosk-topbar@openskylight GNOME Shell extension and dconf defaults..."
 GNOME_EXT_DST="${KIOSK_HOME}/.local/share/gnome-shell/extensions/kiosk-topbar@openskylight"
@@ -259,6 +272,10 @@ EOF
 dconf update
 
 log "5/11 Preparing systemd --user directory and lingering..."
+# DietPi masks systemd-logind.service by default, which blocks GDM3, pam_systemd, loginctl, and user units.
+systemctl unmask systemd-logind.service 2>/dev/null || true
+systemctl daemon-reload
+systemctl start systemd-logind.service || true
 USER_UNIT_DIR="${KIOSK_HOME}/.config/systemd/user"
 mkdir -p "$USER_UNIT_DIR" "${KIOSK_HOME}/.config/autostart" "${KIOSK_HOME}/.local/bin"
 loginctl enable-linger "$KIOSK_USER" || true
@@ -344,8 +361,27 @@ if [[ "$SKIP_WAYDROID" -eq 0 ]]; then
     curl -fsSL https://repo.waydro.id | bash
     apt-get install -y waydroid
   fi
+  echo "binder_linux" >/etc/modules-load.d/waydroid.conf
+  cat >/etc/modprobe.d/waydroid.conf <<'EOF'
+options binder_linux devices=anbox-binder,anbox-hwbinder,anbox-vndbinder
+EOF
+  modprobe binder_linux || true
   if [[ ! -d /var/lib/waydroid/overlay ]]; then
     waydroid init -s GAPPS || true
+  fi
+  if [[ -f /var/lib/waydroid/waydroid.cfg ]] && ! grep -q "gralloc.gbm.legacy" /var/lib/waydroid/waydroid.cfg; then
+    python3 - <<'PY'
+p = "/var/lib/waydroid/waydroid.cfg"
+with open(p, "r", encoding="utf-8") as fh:
+    txt = fh.read()
+if "[properties]" in txt:
+    txt = txt.replace("[properties]", "[properties]\ngralloc.gbm.legacy = true", 1)
+else:
+    txt = txt.rstrip() + "\n\n[properties]\ngralloc.gbm.legacy = true\n"
+with open(p, "w", encoding="utf-8") as fh:
+    fh.write(txt)
+PY
+    waydroid upgrade -o || true
   fi
 
   cat >/usr/local/bin/waydroid-kiosk-ctl <<EOF
@@ -497,8 +533,8 @@ Exec=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNT
 X-GNOME-Autostart-enabled=true
 EOF
 
-log "Pulling initial OpenSkyLight release via /usr/local/bin/openskylight-autoupdate..."
-/usr/local/bin/openskylight-autoupdate || log "WARNING: Initial release pull did not complete; re-run sudo /usr/local/bin/openskylight-autoupdate once a GitHub Release is published."
+log "Staging initial OpenSkyLight release via /usr/local/bin/openskylight-autoupdate (STAGE_ONLY=1)..."
+STAGE_ONLY=1 /usr/local/bin/openskylight-autoupdate || log "WARNING: Initial release pull did not complete; re-run sudo /usr/local/bin/openskylight-autoupdate once a GitHub Release is published."
 
 log "10/11 Pre-installing extensions and nightly SQLite backup timer..."
 mkdir -p "$EXT_DIR"
