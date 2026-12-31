@@ -28,7 +28,7 @@ sudo bash scripts/kiosk-provision.sh \
 What this installs and configures:
 - **Desktop & Kiosk Hardening:** `gdm3` autologin to GNOME Wayland, `NetworkManager`, `kiosk-topbar@openskylight` GNOME Shell 48 extension (hidden top bar, floating return/OSK pill, `raise-waydroid` watcher), `dconf` kiosk defaults (no idle sleep/lock, automatic timezone, location enabled, OSK enabled), `logind` lid-switch ignore, `journald` `200M` cap, and security-only `unattended-upgrades` (`04:00` reboot when required).
 - **OpenSkyLight + Auto-Update:** `openskylight.service`, autostart entry, `openskylight-autoupdate.timer` (`03:30` with SHA-256 verification and automatic rollback), and all pre-installed extensions under `~/.config/OpenSkyLight/extensions/` (preserved across sealing and auto-updated every 6 hours if they carry a GitHub `repo`).
-- **Voice Dictation:** Local `whisper.cpp` server (`/opt/whisper-cpp`, `ggml-small.en-q5_1.bin`), `whisper-stt.service`, and 2-minute watchdog timer.
+- **Voice Dictation:** Local `whisper.cpp` server (`/opt/whisper-cpp`, `ggml-base.en-q5_1.bin`), `whisper-stt.service`, and 2-minute watchdog timer.
 - **Waydroid + Recipes:** Waydroid container + `waydroid-native.service` + `/usr/local/bin/waydroid-kiosk-ctl`.
 - **Backups:** `openskylight-backup.timer` (nightly `03:00` online SQLite backup, gzipped, 7-day rolling retention).
 - **Loopback RDP:** `gnome-remote-desktop` with port `3389` restricted to `127.0.0.1` via nftables (reachable only through an SSH tunnel).

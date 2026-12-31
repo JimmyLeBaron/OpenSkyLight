@@ -241,8 +241,8 @@ if [[ "$SKIP_WHISPER" -eq 0 ]]; then
   fi
   cmake -S /opt/whisper-cpp -B /opt/whisper-cpp/build -DWHISPER_BUILD_SERVER=ON
   cmake --build /opt/whisper-cpp/build --target whisper-server -j"$(nproc)"
-  if [[ ! -f /opt/whisper-cpp/models/ggml-small.en-q5_1.bin ]]; then
-    bash /opt/whisper-cpp/models/download-ggml-model.sh small.en-q5_1
+  if [[ ! -f /opt/whisper-cpp/models/ggml-base.en-q5_1.bin ]]; then
+    bash /opt/whisper-cpp/models/download-ggml-model.sh base.en-q5_1
   fi
   chown -R "${KIOSK_USER}:${KIOSK_USER}" /opt/whisper-cpp
 
@@ -275,7 +275,7 @@ After=network.target
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart=/opt/whisper-cpp/build/bin/whisper-server --host 127.0.0.1 --port 8178 -t 4 -m /opt/whisper-cpp/models/ggml-small.en-q5_1.bin -l en -sns
+ExecStart=/opt/whisper-cpp/build/bin/whisper-server --host 127.0.0.1 --port 8178 -t 4 -m /opt/whisper-cpp/models/ggml-base.en-q5_1.bin -l en -sns
 Restart=always
 RestartSec=3
 
