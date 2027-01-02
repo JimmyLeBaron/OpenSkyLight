@@ -75,6 +75,7 @@ export const COMPANION_CHANNELS: ReadonlySet<IpcChannel> = new Set<IpcChannel>([
   'kiosk:setBrightness',
   'kiosk:getAutoBrightnessStatus',
   'kiosk:resetAutoBrightnessCurve',
+  'kiosk:powerOff',
   'auth:getStatus',
   'auth:verifyPin',
   'auth:lock',

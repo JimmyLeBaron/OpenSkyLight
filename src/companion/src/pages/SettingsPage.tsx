@@ -204,6 +204,7 @@ export function SettingsPage() {
                 onSelect={(loc) => patchSettings.mutate({ weather: loc })}
               />
             )}
+            <DevicePowerPhoneSection onNotify={setStatusMsg} />
           </>
         )}
 
@@ -625,6 +626,78 @@ function ClockFormatSection({
           ))}
         </div>
       </fieldset>
+    </section>
+  )
+}
+
+function DevicePowerPhoneSection({ onNotify }: { onNotify: (msg: string) => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const powerOff = useMutation({
+    mutationFn: () => rpc('kiosk:powerOff', undefined),
+    onSuccess: () => {
+      setConfirming(false)
+      setError(null)
+      onNotify('Powering off display…')
+    },
+    onError: (err: Error) => {
+      setError(err.message || 'Could not power off display.')
+    }
+  })
+
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <h2 className="mb-1 font-display text-lg font-semibold">Device Power</h2>
+      <p className="mb-3 text-xs font-semibold text-ink-soft">
+        Shut down the wall display remotely.
+      </p>
+      {error && (
+        <p
+          role="alert"
+          className="mb-3 rounded-xl border border-ember-soft bg-ember-soft/30 px-3 py-2 text-xs font-bold text-ember-deep"
+        >
+          {error}
+        </p>
+      )}
+      {!confirming ? (
+        <button
+          type="button"
+          onClick={() => {
+            setError(null)
+            setConfirming(true)
+          }}
+          className="pressable min-h-12 w-full rounded-xl border-2 border-ember-soft bg-transparent px-4 py-2 text-sm font-extrabold text-ember-deep"
+        >
+          Power Off Display
+        </button>
+      ) : (
+        <div className="flex flex-col gap-3 rounded-xl border border-ember-soft/60 bg-paper p-3">
+          <p className="text-xs font-semibold text-ink-soft">
+            You&apos;ll need to press the power button on the display to turn it back on.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={powerOff.isPending}
+              onClick={() => {
+                setConfirming(false)
+                setError(null)
+              }}
+              className="pressable min-h-11 rounded-xl border border-line bg-paper-deep px-3 text-sm font-extrabold text-ink disabled:opacity-40"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={powerOff.isPending}
+              onClick={() => powerOff.mutate()}
+              className="pressable min-h-11 rounded-xl bg-ember px-3 text-sm font-extrabold text-white disabled:opacity-40"
+            >
+              {powerOff.isPending ? 'Powering off…' : 'Confirm Power Off'}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

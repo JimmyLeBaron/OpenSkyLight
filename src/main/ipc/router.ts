@@ -29,6 +29,7 @@ import type { MealieDinnerService } from '../services/mealieDinnerService'
 import type { Kiosk } from '../kiosk/kiosk'
 import type { AutoBrightnessService } from '../kiosk/autoBrightness'
 import { getDdcBrightness, setDdcBrightness } from '../kiosk/brightness'
+import { powerOffSystem } from '../kiosk/power'
 import { syncKioskTheme } from '../kiosk/theme'
 import { secretsStoredAsPlainText } from '../secretStorage'
 import type { Updater } from '../updater'
@@ -113,7 +114,8 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'extensions:setEnabled',
   'extensions:uninstall',
   'extensions:setSettings',
-  'kiosk:resetAutoBrightnessCurve'
+  'kiosk:resetAutoBrightnessCurve',
+  'kiosk:powerOff'
 ])
 
 /** Channels that mutate data, mapped to the domain the renderer should refetch. */
@@ -494,6 +496,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   })
   handle('kiosk:getAutoBrightnessStatus', null, () => services.autoBrightness.getStatus())
   handle('kiosk:resetAutoBrightnessCurve', null, () => services.autoBrightness.resetCurve())
+  handle('kiosk:powerOff', null, () => powerOffSystem())
 
   handle('companion:getStatus', null, () => services.companion.getStatus())
   handle('companion:issueToken', null, () => services.companion.issueToken())

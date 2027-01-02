@@ -237,6 +237,7 @@ export type IpcContract = {
   'kiosk:setBrightness': { req: { value: number }; res: { value: number } }
   'kiosk:getAutoBrightnessStatus': { req: void; res: AutoBrightnessStatus }
   'kiosk:resetAutoBrightnessCurve': { req: void; res: AutoBrightnessStatus }
+  'kiosk:powerOff': { req: void; res: void }
 
   'companion:getStatus': {
     req: void

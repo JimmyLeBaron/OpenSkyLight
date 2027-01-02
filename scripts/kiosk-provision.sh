@@ -186,6 +186,13 @@ EOF
 chmod 0440 /etc/sudoers.d/openskylight-theme
 visudo -cf /etc/sudoers.d/openskylight-theme >/dev/null
 
+# Allow OpenSkyLight to power off or reboot the kiosk cleanly without a password prompt.
+cat >/etc/sudoers.d/openskylight-power <<EOF
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+EOF
+chmod 0440 /etc/sudoers.d/openskylight-power
+visudo -cf /etc/sudoers.d/openskylight-power >/dev/null
+
 log "2/11 Configuring GDM3 Wayland autologin for ${KIOSK_USER}..."
 mkdir -p /etc/gdm3
 cat >/etc/gdm3/daemon.conf <<EOF

@@ -1612,7 +1612,23 @@ function GeneralTab() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  const [confirmPowerOff, setConfirmPowerOff] = useState(false)
+  const [powerOffBusy, setPowerOffBusy] = useState(false)
+  const [powerOffError, setPowerOffError] = useState<string | null>(null)
   if (!settings) return null
+
+  const handlePowerOff = async (): Promise<void> => {
+    setPowerOffBusy(true)
+    setPowerOffError(null)
+    try {
+      await ipcInvoke('kiosk:powerOff', undefined)
+      setConfirmPowerOff(false)
+    } catch (err) {
+      setPowerOffError(err instanceof Error ? err.message : 'Could not power off automatically.')
+    } finally {
+      setPowerOffBusy(false)
+    }
+  }
   return (
     <div className="flex flex-col gap-6">
       <DisplaySection />
@@ -1667,7 +1683,61 @@ function GeneralTab() {
         >
           Open Device Settings (Wi-Fi, Display, Audio)
         </BigButton>
+        <BigButton
+          variant="danger"
+          onClick={() => {
+            setPowerOffError(null)
+            setConfirmPowerOff(true)
+          }}
+        >
+          Power Off Display
+        </BigButton>
       </div>
+
+      <Dialog
+        open={confirmPowerOff}
+        onClose={() => {
+          if (powerOffBusy) return
+          setConfirmPowerOff(false)
+          setPowerOffError(null)
+        }}
+        title="Power off display?"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-base font-semibold text-ink-soft">
+            The display will shut down completely. You&apos;ll need to press the power button on the device to turn it
+            back on.
+          </p>
+          {powerOffError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-ember-soft bg-ember-soft/30 px-4 py-3 text-sm font-bold text-ember-deep"
+            >
+              {powerOffError}
+            </p>
+          )}
+          <div className="mt-2 flex gap-3">
+            <div className="flex-1" />
+            <BigButton
+              variant="ghost"
+              disabled={powerOffBusy}
+              onClick={() => {
+                setConfirmPowerOff(false)
+                setPowerOffError(null)
+              }}
+            >
+              Cancel
+            </BigButton>
+            <BigButton
+              variant="danger"
+              disabled={powerOffBusy}
+              onClick={() => void handlePowerOff()}
+            >
+              {powerOffBusy ? 'Powering off…' : 'Power off'}
+            </BigButton>
+          </div>
+        </div>
+      </Dialog>
     </div>
   )
 }
